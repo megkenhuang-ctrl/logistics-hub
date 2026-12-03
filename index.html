@@ -6,6 +6,12 @@
   <title>廠區物流時刻表資料庫戰情網 | Fab Fleet Logistics Hub</title>
   <!-- Offline Embedded Data (Instant Load & Safe for file://) -->
   <script src="db_data.js"></script>
+  <link rel="stylesheet" href="static/css/warroom.css">
+  <script src="static/js/month_context.js"></script>
+  <script src="static/js/monthly_hub.js"></script>
+  <script src="static/js/import_wizard.js"></script>
+  <script src="static/js/demand_editor.js"></script>
+  <script src="static/js/roster_and_trend.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
@@ -173,6 +179,20 @@
 
       <!-- Quick Shift Toggles & DB Status -->
       <div class="flex items-center gap-3 flex-wrap">
+        <!-- Unified Top Context Bar (月份 + 新增月份 + 動態日期 + 稽核徽章 + 匯入精靈) -->
+        <div class="bg-slate-900/95 border border-cyan-500/40 rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-xs shadow-inner flex-wrap">
+          <span class="text-cyan-300 font-bold flex items-center gap-1"><i class="fa-solid fa-calendar-days"></i>月份</span>
+          <select id="globalMonthSelect" onchange="LogisticsMonthCtx.setMonth(this.value)" class="bg-slate-800 text-white border border-slate-600 rounded-lg px-2 py-1 text-xs font-mono font-bold outline-none focus:border-cyan-400 cursor-pointer"></select>
+          <button id="addMonthBtn" onclick="LogisticsMonthCtx.openAddMonthModal()" class="px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs transition shadow" title="建立新月份蜂巢">+ 新增月份</button>
+          <span class="text-slate-600">|</span>
+          <span class="text-slate-400 font-semibold hidden md:inline">📆 日期</span>
+          <select id="globalDateSelect" onchange="LogisticsMonthCtx.setDate(this.value)" class="bg-slate-800 text-amber-300 border border-slate-600 rounded-lg px-2 py-1 text-xs font-mono font-bold outline-none focus:border-amber-400 cursor-pointer"></select>
+          <span id="topAuditBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-600">🛡️ 稽核</span>
+          <button id="openImportWizardBtn" onclick="LogisticsImportWizard.open()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition flex items-center gap-1 shadow">
+            <i class="fa-solid fa-file-import"></i> 月度匯入中心
+          </button>
+        </div>
+
         <!-- Global Plan Selector (原方案 / 方案二 / 方案三) -->
         <div class="bg-slate-900/90 border border-emerald-500/40 rounded-lg p-1 flex items-center text-xs font-bold shadow-inner" title="切換時刻表與統計報表之排程方案 (原方案 / 方案二 / 方案三)">
           <span class="px-2 text-[11px] text-slate-400 font-semibold hidden xl:inline">排程方案：</span>
@@ -191,16 +211,16 @@
               <span>🟣 實際營運出勤</span>
             </button>
             <div class="flex items-center gap-1 px-1.5">
-              <input type="date" id="topOpsDateInput" min="2026-11-01" max="2026-11-30" value="2026-11-09" onchange="changeGlobalOpsDate(this.value)" class="bg-purple-900/60 hover:bg-purple-900 text-purple-100 border border-purple-400/50 hover:border-purple-300 rounded px-1.5 py-0.5 text-xs font-mono font-bold outline-none cursor-pointer" title="自由選擇出勤營運日期 (2026-11-01 ~ 2026-11-30)">
-              <span id="topOpsTodayBadge" onclick="changeGlobalOpsDate(TODAY_ACTUAL_DATE)" class="font-mono text-amber-300 bg-amber-950/80 px-1.5 py-0.5 rounded text-[10px] border border-amber-500/40 font-bold whitespace-nowrap cursor-pointer hover:bg-amber-900 transition-all" title="點擊快速切換為今日 (2026-11-09)">今日</span>
+              <input type="date" id="topOpsDateInput" onchange="changeGlobalOpsDate(this.value)" class="bg-purple-900/60 hover:bg-purple-900 text-purple-100 border border-purple-400/50 hover:border-purple-300 rounded px-1.5 py-0.5 text-xs font-mono font-bold outline-none cursor-pointer" title="自由選擇出勤營運日期">
+              <span id="topOpsTodayBadge" onclick="changeGlobalOpsDate(TODAY_ACTUAL_DATE)" class="font-mono text-amber-300 bg-amber-950/80 px-1.5 py-0.5 rounded text-[10px] border border-amber-500/40 font-bold whitespace-nowrap cursor-pointer hover:bg-amber-900 transition-all" title="點擊快速切換為當月基準日期">今日</span>
             </div>
           </div>
         </div>
 
-                <!-- Demand Upload Recompute Quick Button -->
-        <button onclick="openDemandUploadModal()" title="上傳需求矩陣 Excel 並重新求解運能與排程" class="px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 bg-gradient-to-r from-indigo-600/40 to-blue-600/40 hover:from-indigo-600 hover:to-blue-600 text-indigo-200 hover:text-white border border-indigo-500/40 font-bold text-xs shadow cursor-pointer">
+        <!-- Demand Upload Quick Button -->
+        <button onclick="openDemandUploadModal()" title="上傳需求矩陣 Excel" class="px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 bg-gradient-to-r from-indigo-600/40 to-blue-600/40 hover:from-indigo-600 hover:to-blue-600 text-indigo-200 hover:text-white border border-indigo-500/40 font-bold text-xs shadow cursor-pointer">
           <i class="fa-solid fa-cloud-arrow-up text-indigo-400"></i>
-          <span class="hidden md:inline">上傳需求重算</span>
+          <span class="hidden md:inline">上傳需求 Excel</span>
         </button>
 
         <!-- Shift Selector (預設 24H 全日) -->
@@ -287,7 +307,7 @@
           <i class="fa-solid fa-truck-fast text-purple-400"></i>
           <span>實際營運出勤看板</span>
           <span class="text-slate-500">|</span>
-          <span class="font-mono text-purple-300 font-semibold" id="topActualBarDateBadge">2026-11-08 (今日)</span>
+          <span class="font-mono text-purple-300 font-semibold" id="topActualBarDateBadge">-- (今日)</span>
         </div>
 
         <!-- Option B: Dual Switching Base Selector -->
@@ -320,6 +340,8 @@
 
   <!-- Main Content Container -->
   <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 space-y-6">
+    <!-- Monthly Hub (3-Card Readiness Strip) -->
+    <div id="monthlyHubStrip"></div>
 
     <!-- ========================================== -->
     <!-- TAB 1: 班車車班查詢 (Fleet Schedules)        -->
@@ -328,6 +350,10 @@
       
       <!-- Vehicle Select Buttons & Filters Bar -->
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-lg">
+        <div class="mb-3 px-3 py-2 rounded-xl bg-slate-900/80 border border-emerald-500/30 text-xs text-slate-300 flex items-center gap-2">
+          <i class="fa-solid fa-square-parking text-emerald-400"></i>
+          <span>營運合規規範：司機午／晚餐與跨班交接各 60 分鐘，休息時車輛移置本廠「專屬停車區／司機休息室旁（不佔據碼頭裝卸作業泊位）」，嘉晶外廠嚴禁安排休息。</span>
+        </div>
         <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           
           <!-- Car Selector Buttons -->
@@ -395,15 +421,15 @@
         <div id="carMetaCard" class="mt-5 p-4 rounded-xl bg-slate-900/80 border border-slate-700/80 grid grid-cols-1 md:grid-cols-4 gap-4">
           <!-- Populated by JS -->
         </div>
-        <!-- 2026-11 On-Duty Driver & Fleet Roster Widget -->
+        <!-- Dynamic Monthly On-Duty Driver & Fleet Roster Widget -->
         <div id="carDriverRosterWidget" class="mt-3.5 pt-3 border-t border-slate-700/50 bg-slate-900/70 p-3.5 rounded-xl border border-slate-700/80 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div class="flex flex-wrap items-center gap-3">
             <span class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 flex items-center gap-1.5">
-              <i class="fa-solid fa-id-card-clip text-amber-400"></i> 2026/11 執勤排班
+              <i class="fa-solid fa-id-card-clip text-amber-400"></i> 當月執勤排班
             </span>
             <div class="flex items-center gap-1.5">
               <label class="text-slate-400 font-medium">排班日期：</label>
-              <input type="date" id="rosterWidgetDate" value="2026-11-08" min="2026-11-01" max="2026-11-30" onchange="onRosterDateChange(this.value)" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-slate-200 text-xs font-mono outline-none focus:border-amber-400">
+              <input type="date" id="rosterWidgetDate" onchange="onRosterDateChange(this.value)" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-slate-200 text-xs font-mono outline-none focus:border-amber-400">
             </div>
           </div>
           <div id="rosterWidgetDriverInfo" class="flex flex-wrap items-center gap-3 text-xs">
@@ -922,7 +948,7 @@
               <div class="flex items-center gap-2 text-xs bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-purple-200">
                 <i class="fa-regular fa-calendar-check text-purple-400"></i>
                 <span class="text-slate-400">營運基準:</span>
-                <span class="font-mono font-bold text-white" id="tab4ActualDateBadge">2026-11-08 (今日)</span>
+                <span class="font-mono font-bold text-white" id="tab4ActualDateBadge">-- (今日)</span>
               </div>
 
               <!-- Shift Selector (Default: 24H) -->
@@ -1344,23 +1370,23 @@
           <div>
             <div class="flex items-center gap-2.5">
               <span class="w-3 h-3 rounded-full bg-amber-400 animate-pulse"></span>
-              <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <h2 id="rosterHubTitle" class="text-lg font-bold text-white flex items-center gap-2">
                 <i class="fa-solid fa-id-card-clip text-amber-400"></i>
-                2026 年 11 月 司機與車輛排班管理看板 (Driver & Fleet Roster Hub)
+                司機與車輛排班管理看板 (Driver & Fleet Roster Hub)
               </h2>
             </div>
-            <p class="text-xs text-slate-400 mt-1">完整數位化 2026/11 全月車輛調度、執勤司機排班、日夜班輪替及出勤工時統計分析。</p>
+            <p id="rosterHubSub" class="text-xs text-slate-400 mt-1">完整數位化全月車輛調度、執勤司機排班、日夜班輪替及出勤工時統計分析。</p>
           </div>
 
           <!-- Export buttons -->
           <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            <a href="driver_roster_202611.xlsx" download class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow">
+            <a id="btnRosterExportXlsx" href="#" download class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow">
               <i class="fa-solid fa-file-excel"></i> 下載 Excel 排班表 (.xlsx)
             </a>
-            <a href="driver_roster_202611.csv" download class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+            <a id="btnRosterExportCsv" href="#" download class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
               <i class="fa-solid fa-file-csv"></i> CSV
             </a>
-            <a href="driver_roster_202611.json" download class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+            <a id="btnRosterExportJson" href="#" download class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
               <i class="fa-solid fa-code"></i> JSON
             </a>
           </div>
@@ -1369,10 +1395,10 @@
         <!-- Shift Filter & Synchronized Date Display (無須重複選擇日期) -->
         <div class="pt-4 border-t border-slate-700/60 flex flex-wrap items-center justify-between gap-4">
           <div class="flex flex-wrap items-center gap-3">
-            <input type="hidden" id="rosterMainDate" value="2026-11-09">
+            <input type="hidden" id="rosterMainDate" value="">
             <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs">
               <span class="text-slate-400"><i class="fa-solid fa-calendar-day text-amber-400 mr-1"></i>排班執勤日期：</span>
-              <span id="tab4ActiveDateDisplay" class="font-bold text-amber-400 font-mono text-sm">2026-11-09 (週一)</span>
+              <span id="tab4ActiveDateDisplay" class="font-bold text-amber-400 font-mono text-sm">--</span>
               <span class="text-[10px] text-purple-300 bg-purple-950/80 px-2 py-0.5 rounded border border-purple-500/40 font-semibold">聯動頂端營運日期</span>
             </div>
 
@@ -1384,17 +1410,20 @@
           </div>
 
           <div class="flex items-center gap-2 text-xs text-slate-400 font-mono">
-            <span id="rosterDateLabel" class="text-amber-400 font-bold text-sm hidden">2026-11-09</span>
+            <span id="rosterDateLabel" class="text-amber-400 font-bold text-sm hidden">--</span>
             <span id="rosterShiftSummaryBadge" class="bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 font-bold">執勤車輛：5 輛</span>
           </div>
         </div>
       </div>
 
+      <!-- 連七黃燈告警與計畫暫停切換列 -->
+      <div id="rosterAuditAlertsStrip"></div>
+
       <!-- Fleet Roster Grid (Selected Day) -->
       <div class="space-y-3">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
           <i class="fa-solid fa-truck-ramp-box text-cyan-400"></i>
-          <span id="rosterGridTitle">2026-11-01 各車執勤司機與車輛調度看板</span>
+          <span id="rosterGridTitle">各車執勤司機與車輛調度看板</span>
         </h3>
         <div id="rosterCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <!-- Filled by JS -->
@@ -1469,13 +1498,13 @@
           <div>
             <div class="flex items-center gap-2.5">
               <span class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse"></span>
-              <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <h3 id="trendChartTitle" class="text-base font-bold text-white flex items-center gap-2">
                 <i class="fa-solid fa-chart-area text-cyan-400"></i>
-                2026 年 11 月 30 天實際動態運能趨勢 (30-Day Actual Fleet Capacity vs. Demand)
+                全月實際動態運能趨勢 (Actual Fleet Capacity vs. Demand)
               </h3>
             </div>
             <p class="text-xs text-slate-400 mt-1">
-              結合司機排班出勤/調休狀態與機動車 (Car U)，動態計算每日「<span class="text-amber-400 font-bold">☀️ 日運量</span>」、「<span class="text-indigo-400 font-bold">🌙 夜運量</span>」、「<span class="text-cyan-400 font-bold">🕒 24H 總運量</span>」與「<span class="text-rose-400 font-bold">🔴 基準需求量 (5,742 批)</span>」。<strong class="text-slate-200">點擊折線上的任意日期節點可一鍵切換全站檢視！</strong>
+              結合司機排班出勤/調休狀態與機動車 (Car U)，動態計算每日「<span class="text-amber-400 font-bold">☀️ 日運量</span>」、「<span class="text-indigo-400 font-bold">🌙 夜運量</span>」、「<span class="text-cyan-400 font-bold">🕒 24H 總運量</span>」與「<span class="text-rose-400 font-bold">🔴 基準需求量</span>」。<strong class="text-slate-200">點擊折線上的任意日期節點可一鍵切換全站檢視！</strong>
             </p>
           </div>
 
@@ -1483,26 +1512,27 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full lg:w-auto">
             <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-center">
               <div class="text-[10px] text-slate-400 uppercase font-mono">基準需求量</div>
-              <div id="trendKpiDemand" class="text-sm font-bold text-rose-400 font-mono">5,742 批</div>
+              <div id="trendKpiDemand" class="text-sm font-bold text-rose-400 font-mono">-- 批</div>
             </div>
             <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-center">
               <div class="text-[10px] text-slate-400 uppercase font-mono">月均總運能</div>
-              <div id="trendKpiAvgCap" class="text-sm font-bold text-cyan-400 font-mono">5,883 批</div>
+              <div id="trendKpiAvgCap" class="text-sm font-bold text-cyan-400 font-mono">-- 批</div>
             </div>
             <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-center">
               <div class="text-[10px] text-slate-400 uppercase font-mono">月均達標率</div>
-              <div id="trendKpiAvgRate" class="text-sm font-bold text-emerald-400 font-mono">102.5%</div>
+              <div id="trendKpiAvgRate" class="text-sm font-bold text-emerald-400 font-mono">--%</div>
             </div>
             <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-center">
               <div class="text-[10px] text-slate-400 uppercase font-mono">達標天數</div>
-              <div id="trendKpiPassDays" class="text-sm font-bold text-amber-400 font-mono">25天 / 30天</div>
+              <div id="trendKpiPassDays" class="text-sm font-bold text-amber-400 font-mono">--</div>
             </div>
           </div>
         </div>
 
         <!-- Chart Container -->
         <div class="relative w-full h-[320px] bg-slate-900/60 rounded-xl p-3 border border-slate-700/60">
-          <canvas id="monthlyCapacityTrendChart"></canvas>
+          <canvas id="monthlyDynamicTrendChart"></canvas>
+          <canvas id="monthlyCapacityTrendChart" class="hidden"></canvas>
         </div>
 
         <!-- Legend / Footer note -->
@@ -1511,7 +1541,7 @@
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-400/80 border border-amber-500"></span>☀️ 日班實際運能</span>
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-500/80 border border-indigo-600"></span>🌙 夜班實際運能</span>
             <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-cyan-400"></span>🕒 24H 實際總運能</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 border-b-2 border-dashed border-rose-500"></span>🔴 24H 基準需求線 (5,742 批)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 border-b-2 border-dashed border-rose-500"></span>🔴 24H 基準需求線</span>
           </div>
           <div class="text-slate-400 italic">
             💡 提示：點擊圖表數據點或下方日期，可直接切換全站至該日之實際出勤與路徑分析。
@@ -1523,10 +1553,10 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-5 space-y-2">
           <h4 class="text-sm font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-shield-check text-emerald-400"></i> 聯倉車隊 (13位) 排班與工時合規
+            <i class="fa-solid fa-shield-check text-emerald-400"></i> 聯倉車隊排班與工時合規
           </h4>
           <p class="text-xs text-slate-300 leading-relaxed">
-            聯倉 13 位司機負責 Car A～Car E 主力車隊，全月執勤 15～24 班（日班主力：謝芳羽、陳紹群、詹桂榮、李煒、張立辰、李本彬、何峻哲；夜班主力：王顥鈞、陳盈忠、陳紹豐、葉天誠、黃浩銓、黃煜程），排休均符合一例一休規範。
+            聯倉司機負責 Car A～Car E 主力車隊，依一例一休規範輪值日夜班，連續執勤達 7 天即自動觸發黃燈預警。
           </p>
         </div>
         <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-5 space-y-2">
@@ -1534,15 +1564,15 @@
             <i class="fa-solid fa-people-arrows text-cyan-400"></i> UM 車隊 (Car U) 專責調度
           </h4>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Car U（車牌 RGE-2107）由 UM 車隊 4 位司機執勤：日班由吳忠信（12班）支援週一至週五；夜班由洪志成（19班）、何學禮（7班）、陳俊宏（4班）30天全月無休輪值。
+            Car U（車牌 RGE-2107）由 UM 車隊支援，全月依實際請假與缺口日機動投入日班與夜班運能補齊。
           </p>
         </div>
         <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-5 space-y-2">
           <h4 class="text-sm font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-truck-fast text-amber-400"></i> 跨車機動代班與車牌定錨
+            <i class="fa-solid fa-truck-fast text-amber-400"></i> 跨車機動代班與車牌動態綁定
           </h4>
           <p class="text-xs text-slate-300 leading-relaxed">
-            全車隊固定配屬車牌（Car A: KPC-6593、Car B: KPC-6586、Car C: KPC-6588、Car D: KPA-7309、Car E: KPC-6131、Car U: RGE-2107），並由謝芳羽、張立辰、黃浩銓、黃煜程進行跨車機動輪替。
+            各車牌號隨當月司機班表動態綁定（於上方月度總控台即時顯示），確保排班切換零誤差。
           </p>
         </div>
       </div>
@@ -1554,6 +1584,8 @@
       
     <!-- Demand Dashboard Container -->
     <div id="demand-view-container" class="space-y-6">
+      <!-- 線上需求矩陣編輯器 (M3) -->
+      <div id="onlineDemandEditorContainer"></div>
 
       <!-- Header & Filter Bar -->
       <div class="bg-gradient-to-r from-slate-850 via-slate-800 to-cyan-950/40 border border-slate-750 rounded-2xl p-6 shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
@@ -1566,8 +1598,8 @@
             </h2>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">官方整日搬運量基準</span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
-            依據運籌與生管需求清冊數位化建置，展示全廠 <b>7 大廠區節點</b>、<b>22 條跨廠活躍走廊</b> 之整日晶圓與物料搬運需求（總計 <b>5,742 批/天</b>）。
+          <p id="demandHeaderSubtitle" class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
+            依據當月運籌與生管需求清冊數位化建置，展示全廠 <b>7 大廠區節點</b>、<b>22 條跨廠活躍走廊</b> 之整日晶圓與物料搬運需求。
           </p>
         </div>
 
@@ -1586,7 +1618,7 @@
           <!-- Dynamic Demand Recomputation Buttons -->
           <button onclick="openDemandUploadModal()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-xs font-bold text-white transition flex items-center gap-1.5 shadow-lg shadow-indigo-600/30 cursor-pointer">
             <i class="fa-solid fa-cloud-arrow-up"></i>
-            <span>上傳需求 Excel (重算方案)</span>
+            <span>上傳需求 Excel (導入求解)</span>
           </button>
 
           <button onclick="downloadDemandTemplate()" class="px-3 py-1.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/80 text-xs font-bold text-emerald-300 border border-emerald-500/40 transition flex items-center gap-1.5 shadow-md cursor-pointer" title="下載官方標準 Demand_from_to.xlsx 範本">
@@ -1639,8 +1671,8 @@
             <span>全廠第一大運輸動脈</span>
             <i class="fa-solid fa-fire-flame-curved text-rose-400 text-base"></i>
           </div>
-          <div id="kpi-demand-top-val" class="text-2xl sm:text-3xl font-black text-rose-400 font-mono">1,716 <span class="text-xs font-normal text-slate-400">批 (雙向)</span></div>
-          <div class="text-[11px] text-slate-300 mt-1.5"><b>FAB8F ⇄ FAB8S</b> ｜ 佔全廠總需求 <b>29.9%</b></div>
+          <div id="kpi-demand-top-val" class="text-2xl sm:text-3xl font-black text-rose-400 font-mono">-- <span class="text-xs font-normal text-slate-400">批 (雙向)</span></div>
+          <div id="kpi-demand-top-sub" class="text-[11px] text-slate-300 mt-1.5">--</div>
           <div class="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 to-amber-500"></div>
         </div>
 
@@ -2198,14 +2230,22 @@
   <!-- Application Logic -->
   <script>
     // --- Global State ---
-    const TODAY_ACTUAL_DATE = (() => {
+    function _getActiveYmFallback() {
+      if (window.LogisticsMonthCtx && LogisticsMonthCtx.state.activeMonth) {
+        return LogisticsMonthCtx.state.activeMonth;
+      }
+      if (typeof EMBEDDED_LOGISTICS_DATA !== 'undefined' && EMBEDDED_LOGISTICS_DATA.default_month) {
+        return EMBEDDED_LOGISTICS_DATA.default_month;
+      }
       const d = new Date();
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const s = `${year}-${month}-${day}`;
-      if (s >= '2026-11-01' && s <= '2026-11-30') return s;
-      return '2026-11-09';
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    const TODAY_ACTUAL_DATE = (() => {
+      const ym = _getActiveYmFallback();
+      const d = new Date();
+      const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return s.startsWith(ym + '-') ? s : `${ym}-01`;
     })();
 
     let currentOpsDate = TODAY_ACTUAL_DATE;
@@ -2282,7 +2322,7 @@
     }
     
     function syncAllActualDateLabels() {
-      const dateVal = (typeof currentOpsDate !== 'undefined') ? currentOpsDate : ((typeof TODAY_ACTUAL_DATE !== 'undefined') ? TODAY_ACTUAL_DATE : '2026-11-09');
+      const dateVal = (typeof currentOpsDate !== 'undefined') ? currentOpsDate : `${_getActiveYmFallback()}-01`;
       const isToday = (dateVal === TODAY_ACTUAL_DATE);
       const weekdayNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
       const dt = new Date(dateVal);
@@ -2308,7 +2348,8 @@
     let selectedCar = 'Car_B';
     let selectedFab = 'FAB8F';
     let isLiveServer = false;
-    let fallbackData = (typeof window !== "undefined" && window.EMBEDDED_LOGISTICS_DATA) ? window.EMBEDDED_LOGISTICS_DATA : null;
+    let fallbackData = (typeof EMBEDDED_LOGISTICS_DATA !== "undefined") ? EMBEDDED_LOGISTICS_DATA : null;
+    if (fallbackData && typeof window !== "undefined") window.EMBEDDED_LOGISTICS_DATA = fallbackData;
 
     let actualOpsBaseTable = 'schedules'; // 'schedules' (As-Is 原方案現況) or 'schedules_plan3' (To-Be 方案三模擬)
 
@@ -2380,7 +2421,7 @@
         });
 
         const baseKey = (typeof actualOpsBaseTable !== 'undefined') ? actualOpsBaseTable : 'schedules';
-        const baseRows = fallbackData[baseKey] || fallbackData.schedules || [];
+        const baseRows = (fallbackData && (fallbackData[baseKey] || fallbackData.schedules)) || [];
         return baseRows.filter(r => {
           const k = `${r.car_id}_${(r.shift || '').toLowerCase()}`;
           return activeKeys.has(k);
@@ -2398,7 +2439,7 @@
       }
 
       // Plans 1, 2, 3: standard 5-car fleet, exclude Car U
-      const rows = fallbackData[currentPlanTable] || fallbackData.schedules || [];
+      const rows = (fallbackData && (fallbackData[currentPlanTable] || fallbackData.schedules)) || [];
       return rows.filter(r => r.car_id !== 'Car_U');
     }
 
@@ -2705,11 +2746,57 @@
       }
     }
 
-    // --- Initialization ---
+    // --- Initialization & Multi-Month Context Bridge ---
+    window.onLogisticsMonthChanged = async function (ym, dateStr, bundle) {
+      if (!ym) return;
+      currentOpsDate = dateStr || `${ym}-01`;
+      if (typeof currentRosterDate !== 'undefined') currentRosterDate = currentOpsDate;
+      if (typeof currentActualDate !== 'undefined') currentActualDate = currentOpsDate;
+
+      // 同步切換 fallbackData 為當月快照資料，確保離線與舊版元件皆無縫連動
+      if (bundle) {
+        if (!fallbackData) fallbackData = {};
+        if (bundle.demand_matrix) fallbackData.demand_matrix = bundle.demand_matrix;
+        if (bundle.driver_roster) fallbackData.driver_roster = bundle.driver_roster;
+        if (bundle.schedules_by_plan) {
+          if (bundle.schedules_by_plan.original && bundle.schedules_by_plan.original.length) fallbackData.schedules = bundle.schedules_by_plan.original;
+          if (bundle.schedules_by_plan.plan2 && bundle.schedules_by_plan.plan2.length) fallbackData.schedules_plan2 = bundle.schedules_by_plan.plan2;
+          if (bundle.schedules_by_plan.plan3 && bundle.schedules_by_plan.plan3.length) fallbackData.schedules_plan3 = bundle.schedules_by_plan.plan3;
+        }
+        const plateMap = (bundle.roster && bundle.roster.plate_map) || (bundle.meta && bundle.meta.plate_map) || {};
+        if (Array.isArray(fallbackData.cars)) {
+          fallbackData.cars = fallbackData.cars.map(c => ({
+            ...c,
+            plate_no: plateMap[c.id] || c.plate_no || c.plate || '',
+            plate: plateMap[c.id] || c.plate || c.plate_no || '',
+          }));
+        }
+      }
+
+      syncAllActualDateLabels();
+      if (typeof renderDemandView === 'function') renderDemandView();
+      if (typeof renderCarSchedules === 'function') renderCarSchedules();
+      if (typeof renderFabAnalysis === 'function') renderFabAnalysis();
+      if (typeof renderSummaryReport === 'function') renderSummaryReport();
+      if (typeof renderDriverRosterView === 'function') renderDriverRosterView();
+      if (typeof updateTab1DriverWidget === 'function') updateTab1DriverWidget();
+      if (typeof updateTopActualOpsBar === 'function') updateTopActualOpsBar();
+      if (typeof updateActualOperationsView === 'function') updateActualOperationsView();
+    };
+
+    window.refreshAllViewsForMonth = async function (ym) {
+      if (window.LogisticsMonthCtx) {
+        await LogisticsMonthCtx.setMonth(ym);
+      }
+    };
+
     window.addEventListener('DOMContentLoaded', async () => {
       checkAuthStatus();
       startLiveClock();
       await checkServerConnection();
+      if (window.LogisticsMonthCtx) {
+        await LogisticsMonthCtx.init();
+      }
       syncAllActualDateLabels();
       setGlobalShift('all');
       setGlobalPlan('actual');
@@ -2858,9 +2945,10 @@
 
     async function fetchSchedules(carId, shift, mode, search) {
       if (isLiveServer) {
-        let url = `/api/schedules?car_id=${carId}&shift=${shift}&table=${currentPlanTable}`;
+        const ym = _getActiveYmFallback();
+        let url = `/api/schedules?car_id=${carId}&shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`;
         if (currentPlanTable === 'actual') {
-          url += `&date=${encodeURIComponent(currentActualDate || '2026-11-01')}&base_table=${actualOpsBaseTable || 'schedules'}`;
+          url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
         }
         if (mode && mode !== 'ALL') url += `&mode=${encodeURIComponent(mode)}`;
         if (search) url += `&search=${encodeURIComponent(search)}`;
@@ -3282,7 +3370,7 @@
           </div>
           <div class="mt-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300 leading-relaxed">
             • 有效發車載運：<strong class="text-emerald-400 font-mono">${s12_dep} 趟/班</strong> (24H: ${s24_dep}趟)<br>
-            • 到站純卸清：<strong class="text-amber-300 font-mono">${s12_unl} 站/班</strong> ${data.unload_stops_detail.length ? `<span class="text-slate-400">(${data.unload_stops_detail[0].split(' ')[0]})</span>` : ''}
+            • 到站純卸清：<strong class="text-amber-300 font-mono">${s12_unl} 站/班</strong> ${(data.unload_stops_detail && data.unload_stops_detail.length) ? `<span class="text-slate-400">(${data.unload_stops_detail[0].split(' ')[0]})</span>` : ''}
           </div>
         </div>
 
@@ -3324,8 +3412,8 @@
             </div>
           </div>
           <div class="mt-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300 leading-relaxed">
-            • 服務 OD 走廊：<strong class="text-white font-mono">${data.corridors.length} 條</strong><br>
-            • 跨廠 OD 流向筆數：<strong class="text-cyan-300 font-mono">${Math.round(data.od_flow_records / div12)} 筆/班</strong> (${data.od_flow_records * mult24} 筆/24H)
+            • 服務 OD 走廊：<strong class="text-white font-mono">${(data.corridors || []).length} 條</strong><br>
+            • 跨廠 OD 流向筆數：<strong class="text-cyan-300 font-mono">${Math.round((data.od_flow_records || 0) / div12)} 筆/班</strong> (${(data.od_flow_records || 0) * mult24} 筆/24H)
           </div>
         </div>
 
@@ -3339,24 +3427,25 @@
             </div>
           </div>
           <div class="mt-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300 leading-relaxed">
-            • 用餐：<span class="font-mono text-amber-300">${data.meal_break_detail.join(', ') || '—'}</span><br>
+            • 用餐：<span class="font-mono text-amber-300">${(data.meal_break_detail || []).join(', ') || '—'}</span><br>
             • 營運作業 <strong class="font-mono text-white">${s12_dwell_m}m</strong> ｜ 純開車 <strong class="font-mono text-cyan-300">${s12_trans_m}m</strong>/班
           </div>
         </div>
       `;
 
       // Render Per-Car OD Breakdown Table
+      const corridorsList = Array.isArray(data.corridors) ? data.corridors : [];
       document.getElementById('carOdTableSubtitle').innerText = `${carLabel} 各段 OD (起迄流向) 趟次與載運量 (Capacity) 彙總表`;
-      document.getElementById('carOdTableSummaryBadge').innerText = `共 ${data.corridors.length} 條 OD 走廊 ｜ 單班 ${s12_dep} 趟發車 (${s12_cap} 批) ｜ 24H ${s24_dep} 趟發車 (${s24_cap} 批)`;
+      document.getElementById('carOdTableSummaryBadge').innerText = `共 ${corridorsList.length} 條 OD 走廊 ｜ 單班 ${s12_dep} 趟發車 (${s12_cap} 批) ｜ 24H ${s24_dep} 趟發車 (${s24_cap} 批)`;
 
       const odTbody = document.getElementById('carOdSummaryTableBody');
-      if (!data.corridors || data.corridors.length === 0) {
+      if (corridorsList.length === 0) {
         odTbody.innerHTML = `<tr><td colspan="11" class="py-6 text-center text-slate-500">無 OD 載運資料</td></tr>`;
         return;
       }
 
       let rowsHtml = '';
-      data.corridors.forEach((c, idx) => {
+      corridorsList.forEach((c, idx) => {
         const contribPct = c.demand_24h > 0 ? Math.round((c.cap_24h / c.demand_24h) * 1000) / 10 : 0;
         const contribBadge = c.demand_24h > 0
           ? `<span class="px-2 py-0.5 rounded font-mono font-bold text-xs ${contribPct >= 100 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'}">${contribPct.toFixed(1)}%</span>`
@@ -3389,7 +3478,7 @@
       rowsHtml += `
         <tr class="bg-slate-950/90 border-t-2 border-indigo-500/40 font-bold text-white">
           <td class="py-3 px-3 text-center font-mono text-indigo-400">合計</td>
-          <td class="py-3 px-3 text-indigo-300">共 ${data.corridors.length} 條跨廠 OD 走廊</td>
+          <td class="py-3 px-3 text-indigo-300">共 ${corridorsList.length} 條跨廠 OD 走廊</td>
           <td class="py-3 px-3 text-center text-xs text-slate-400">專車 ${s12_dir_dep} + 環車 ${s12_loop_dep} 趟/班</td>
           <td class="py-3 px-3 text-center font-mono text-white">${s12_dep} 趟發車<br><span class="text-[10px] text-slate-400 font-normal">(${Math.round(data.od_flow_records / div12)} 筆流向)</span></td>
           <td class="py-3 px-3 text-center font-mono text-amber-400 text-sm">${s12_cap} 批</td>
@@ -4989,11 +5078,11 @@
     // ==========================================
     // 6. DRIVER & FLEET ROSTER JAVASCRIPT LOGIC
     // ==========================================
-    let currentRosterDate = (typeof TODAY_ACTUAL_DATE !== 'undefined') ? TODAY_ACTUAL_DATE : '2026-11-08';
+    let currentRosterDate = (typeof TODAY_ACTUAL_DATE !== 'undefined') ? TODAY_ACTUAL_DATE : `${_getActiveYmFallback()}-01`;
     let currentRosterShift = 'Day';
 
     function setRosterDateToday() {
-      currentRosterDate = '2026-11-01';
+      currentRosterDate = `${_getActiveYmFallback()}-01`;
       document.getElementById('rosterMainDate').value = currentRosterDate;
       const wDate = document.getElementById('rosterWidgetDate');
       if (wDate) wDate.value = currentRosterDate;
@@ -5002,13 +5091,17 @@
     }
 
     function stepRosterDate(offset) {
+      const ym = _getActiveYmFallback();
+      const maxDay = (window.LogisticsMonthCtx ? LogisticsMonthCtx.daysInMonth(ym) : 30);
+      const minD = `${ym}-01`;
+      const maxD = `${ym}-${String(maxDay).padStart(2, '0')}`;
       const dt = new Date(currentRosterDate);
       dt.setDate(dt.getDate() + offset);
       const year = dt.getFullYear();
       const month = String(dt.getMonth() + 1).padStart(2, '0');
       const day = String(dt.getDate()).padStart(2, '0');
       const newDateStr = `${year}-${month}-${day}`;
-      if (newDateStr >= '2026-11-01' && newDateStr <= '2026-11-30') {
+      if (newDateStr >= minD && newDateStr <= maxD) {
         currentRosterDate = newDateStr;
         document.getElementById('rosterMainDate').value = currentRosterDate;
         const wDate = document.getElementById('rosterWidgetDate');
@@ -5045,7 +5138,7 @@
 
     async function fetchRosterData(date, shift, carId) {
       if (isLiveServer) {
-        let url = '/api/roster?';
+        let url = `/api/roster?month=${encodeURIComponent(_getActiveYmFallback())}&`;
         if (date) url += `date=${date}&`;
         if (shift && shift !== 'all') url += `shift=${shift}&`;
         if (carId && carId !== 'ALL') url += `car_id=${carId}&`;
@@ -5070,7 +5163,7 @@
     async function updateTab1DriverWidget() {
       const wDate = document.getElementById('rosterWidgetDate');
       if (!wDate) return;
-      const dateVal = wDate.value || '2026-11-01';
+      const dateVal = wDate.value || `${_getActiveYmFallback()}-01`;
       const shiftVal = currentShift === 'night' ? 'Night' : 'Day';
       const container = document.getElementById('rosterWidgetDriverInfo');
       if (!container) return;
@@ -5131,7 +5224,7 @@
     }
 
     async function renderDriverRosterView() {
-      const dateVal = (typeof currentOpsDate !== 'undefined' ? currentOpsDate : (document.getElementById('rosterMainDate') ? document.getElementById('rosterMainDate').value : '2026-11-09'));
+      const dateVal = (typeof currentOpsDate !== 'undefined' ? currentOpsDate : (document.getElementById('rosterMainDate') ? document.getElementById('rosterMainDate').value : `${_getActiveYmFallback()}-01`));
       const shiftVal = currentRosterShift;
       
       const weekdayNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
@@ -5325,10 +5418,15 @@
     }
 
     async function renderRosterMatrix() {
+      if (window.LogisticsRosterTrend && window.LogisticsMonthCtx && LogisticsMonthCtx.state.activeMonth) {
+        const ym = LogisticsMonthCtx.state.activeMonth;
+        LogisticsRosterTrend.renderRosterAndCalendar(ym, LogisticsMonthCtx.state.monthDetails[ym]);
+        return;
+      }
       let rows = [];
       if (isLiveServer) {
         try {
-          const res = await fetch('/api/roster');
+          const res = await fetch(`/api/roster?month=${encodeURIComponent(_getActiveYmFallback())}`);
           rows = await res.json();
         } catch(e) {}
       }
@@ -5348,12 +5446,15 @@
             <th class="py-2.5 px-2 sticky left-[70px] z-30 bg-slate-900 border-r border-slate-700 min-w-[50px]">班別</th>
       `;
 
-      for (let d = 1; d <= 30; d++) {
+      const ym = _getActiveYmFallback();
+      const daysCnt = window.LogisticsMonthCtx ? LogisticsMonthCtx.daysInMonth(ym) : 30;
+      const mStr = ym.split('-')[1] || '01';
+      for (let d = 1; d <= daysCnt; d++) {
         const dStr = String(d).padStart(2, '0');
-        const dt = new Date(`2026-11-${dStr}`);
+        const dt = new Date(`${ym}-${dStr}`);
         const wName = weekdayNames[dt.getDay()];
         const isWeekend = (dt.getDay() === 0 || dt.getDay() === 6);
-        html += `<th class="py-2 px-1 min-w-[65px] border-r border-slate-800 ${isWeekend ? 'bg-slate-800/80 text-amber-400' : 'text-slate-300'}">11/${dStr}<br><span class="text-[9px] font-normal">${wName}</span></th>`;
+        html += `<th class="py-2 px-1 min-w-[65px] border-r border-slate-800 ${isWeekend ? 'bg-slate-800/80 text-amber-400' : 'text-slate-300'}">${mStr}/${dStr}<br><span class="text-[9px] font-normal">${wName}</span></th>`;
       }
       html += `</tr></thead><tbody class="divide-y divide-slate-800 font-mono text-[11px]">`;
 
@@ -5368,8 +5469,8 @@
               <td class="py-2 px-1 sticky left-[70px] z-10 bg-slate-850 font-bold ${shiftColor} border-r border-slate-700">${shiftZh}</td>
           `;
 
-          for (let d = 1; d <= 30; d++) {
-            const dateStr = `2026-11-${String(d).padStart(2, '0')}`;
+          for (let d = 1; d <= daysCnt; d++) {
+            const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
             const item = rows.find(r => r.date === dateStr && r.car_id === carKey && r.shift === shiftKey);
             let cellContent = '—';
             let cellStyle = 'text-slate-600 bg-slate-900/30';
@@ -5475,7 +5576,7 @@
         monthlyCapacityTrendChartInstance.destroy();
       }
 
-      const activeDate = (typeof currentOpsDate !== 'undefined') ? currentOpsDate : ((typeof TODAY_ACTUAL_DATE !== 'undefined') ? TODAY_ACTUAL_DATE : '2026-11-09');
+      const activeDate = (typeof currentOpsDate !== 'undefined') ? currentOpsDate : `${_getActiveYmFallback()}-01`;
 
       const ctx = canvas.getContext('2d');
       monthlyCapacityTrendChartInstance = new Chart(ctx, {
@@ -5641,7 +5742,7 @@
     function computeOfflineMonthlyTrend(baseTable = 'schedules') {
       if (!fallbackData || !fallbackData.driver_roster) return null;
       const roster = fallbackData.driver_roster;
-      const schedRows = (fallbackData[baseTable] || fallbackData.schedules || []).filter(r => r.is_break === 0);
+      const schedRows = ((fallbackData && (fallbackData[baseTable] || fallbackData.schedules)) || []).filter(r => r.is_break === 0);
       
       const carShiftCap = { day: {}, night: {} };
       ['day', 'night'].forEach(s => {
@@ -6804,7 +6905,7 @@
   // Actual Operations Mode (實際營運出勤模式與司機班表聯動)
   // =========================================================================
   let isActualOpsMode = false;
-  let currentActualDate = (typeof TODAY_ACTUAL_DATE !== 'undefined') ? TODAY_ACTUAL_DATE : '2026-11-08';
+  let currentActualDate = (typeof TODAY_ACTUAL_DATE !== 'undefined') ? TODAY_ACTUAL_DATE : `${_getActiveYmFallback()}-01`;
   let currentActualShift = 'all';
   let filterOnlyOverload = false;
   let actualOpsCachedData = null;
@@ -6812,7 +6913,8 @@
   async function fetchActualOperationsData(date, shift, plan) {
     if (isLiveServer) {
       try {
-        const res = await fetch(`/api/actual_operations?date=${date}&shift=${shift}&table=${plan}`);
+        const ym = _getActiveYmFallback();
+        const res = await fetch(`/api/actual_operations?date=${date}&shift=${shift}&table=${plan}&month=${encodeURIComponent(ym)}`);
         if (res.ok) {
           return await res.json();
         }
@@ -6872,11 +6974,25 @@
         }
       });
 
+      let totalCap = 0;
+      const baseScheds = (fallbackData[plan === 'actual' ? (actualOpsBaseTable || 'schedules') : plan] || fallbackData.schedules || []);
+      for (const sr of baseScheds) {
+        if (sr.is_break === 1) continue;
+        const sh = (sr.shift || '').toLowerCase();
+        if (shift !== 'all' && sh !== shift.toLowerCase()) continue;
+        if (activeCars.has(sr.car_id)) totalCap += Number(sr.capacity_batches || 0);
+      }
+      const totalDem = (fallbackData.demand_matrix || []).reduce((acc, d) => acc + Number(d.demand_batches || 0), 0);
+
       return {
         date: date,
         shift: shift,
         active_cars: Array.from(activeCars),
         total_active_cars: activeCars.size,
+        total_capacity: totalCap,
+        total_demand: totalDem,
+        max_utilization: totalCap > 0 ? Number((totalDem / totalCap * 100).toFixed(1)) : 0,
+        corridors: [],
         u_car_active: activeCars.has('Car_U'),
         u_boost_batches: activeCars.has('Car_U') ? 912 : 0,
         car_roster: carRosterMap,
@@ -7164,5 +7280,58 @@
     }
   }
 </script>
+  <!-- Add Month Modal -->
+  <div id="addMonthModal" class="hidden fixed inset-0 z-[90] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-cyan-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white"><i class="fa-solid fa-calendar-plus text-cyan-400 mr-2"></i>新增月份蜂巢</h3>
+        <button onclick="LogisticsMonthCtx.closeAddMonthModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-bold mb-1">目標月份 (YYYY-MM)</label>
+          <input id="newMonthInput" name="year_month" type="text" placeholder="YYYY-MM (例如 2028-02)" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white font-mono">
+        </div>
+        <div>
+          <label class="block text-slate-300 font-bold mb-1">複製基準需求（選填）</label>
+          <select id="cloneFromMonthSelect" name="clone_from" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-slate-200 font-mono"></select>
+        </div>
+        <div id="addMonthError" class="hidden text-rose-400 font-bold"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="LogisticsMonthCtx.closeAddMonthModal()" class="px-4 py-2 rounded-lg bg-slate-700 text-slate-200 text-xs font-bold">取消</button>
+        <button id="confirmAddMonthBtn" onclick="LogisticsMonthCtx.submitAddMonth()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">建立月份</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-Step Monthly Import Wizard Modal -->
+  <div id="importWizardModal" role="dialog" class="hidden fixed inset-0 z-[90] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-indigo-500/40 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-file-import text-indigo-400"></i>
+          三步驟月度匯入精靈 — <span id="wizardTargetMonthBadge" class="font-mono text-cyan-300"></span>
+        </h3>
+        <button onclick="LogisticsImportWizard.close()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="wizardTabDemand" onclick="LogisticsImportWizard.setKind('demand')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 text-white">📦 運輸需求矩陣 (.xlsx)</button>
+        <button id="wizardTabRoster" onclick="LogisticsImportWizard.setKind('roster')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">🧑‍✈️ 司機排班表 (.xlsx / .csv)</button>
+      </div>
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-700 space-y-2 text-xs">
+        <div class="font-bold text-slate-200">Step 1：選擇上傳檔案（自動偵測格式 1 / 格式 2 與橫/縱向班表）</div>
+        <input id="wizardDemandFileInput" type="file" accept=".xlsx,.csv" class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold cursor-pointer">
+      </div>
+      <div id="wizardErrorBox" class="hidden p-3 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-300 text-xs font-bold"></div>
+      <div id="wizardPreviewBox" class="hidden"></div>
+      <div class="flex flex-wrap justify-end gap-2 pt-2">
+        <button onclick="LogisticsImportWizard.close()" class="px-3.5 py-2 rounded-lg bg-slate-700 text-slate-200 text-xs font-bold">關閉</button>
+        <button id="wizardPreviewBtn" onclick="LogisticsImportWizard.preview()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">🔍 預檢差異 (Dry-Run)</button>
+        <button id="wizardCommitBtn" onclick="LogisticsImportWizard.commit()" class="hidden px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">✅ 確認寫入資料庫</button>
+        <button id="wizardOptimizeBtn" onclick="LogisticsImportWizard.optimize()" class="hidden px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">⚡ 一鍵重算最佳化</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

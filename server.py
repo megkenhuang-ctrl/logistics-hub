@@ -18,6 +18,7 @@ import re
 import socket
 import socketserver
 import sqlite3
+import threading
 import urllib.parse
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -51,6 +52,16 @@ from validator import ScheduleValidator
 PORT = int(os.environ.get('PORT', '5000'))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'logistics.db')
+_SYNC_LOCK = threading.Lock()
+
+
+def _sync_db_exports_locked() -> None:
+    with _SYNC_LOCK:
+        sync_db_exports(DB_PATH)
+
+
+def _async_sync_db_exports() -> None:
+    threading.Thread(target=_sync_db_exports_locked, daemon=True).start()
 
 # 靜態檔案資安白名單 (CHK-R02)
 _ALLOWED_STATIC_EXTS = {
@@ -93,20 +104,23 @@ def _validate_plan_param(plan_code: str) -> str:
 
 def _month_exists(conn: sqlite3.Connection, ym: str) -> bool:
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monthly_plans'").fetchone():
-        return ym == '2026-11'
+        return bool(conn.execute("SELECT 1 FROM demand_matrix LIMIT 1").fetchone())
     row = conn.execute("SELECT 1 FROM monthly_plans WHERE year_month = ?", (ym,)).fetchone()
     return row is not None
 
 
 def _get_default_month(conn: sqlite3.Connection) -> str:
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monthly_plans'").fetchone():
-        has_nov = conn.execute("SELECT 1 FROM monthly_plans WHERE year_month='2026-11'").fetchone()
-        if has_nov:
-            return '2026-11'
-        first = conn.execute("SELECT year_month FROM monthly_plans ORDER BY year_month LIMIT 1").fetchone()
+        first = conn.execute("SELECT year_month FROM monthly_plans ORDER BY year_month ASC LIMIT 1").fetchone()
         if first:
             return first[0]
-    return '2026-11'
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='demand_matrix'").fetchone():
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(demand_matrix)").fetchall()]
+        if 'year_month' in cols:
+            row = conn.execute("SELECT MIN(year_month) FROM demand_matrix").fetchone()
+            if row and row[0]:
+                return row[0]
+    return dt.date.today().strftime('%Y-%m')
 
 
 def _resolve_legacy_month(qs: Dict[str, List[str]]) -> Tuple[str, str]:
@@ -342,7 +356,9 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                 table = qs.get('table', ['schedules_plan3'])[0]
                 _validate_table_param(table)
                 ym, _ = _resolve_legacy_month(qs)
-                strict = (ym != '2026-11')
+                with sqlite3.connect(DB_PATH) as _c_def:
+                    base_ym = _get_default_month(_c_def)
+                strict = (ym != base_ym)
                 val = ScheduleValidator(DB_PATH, table_name=table, year_month=ym, strict_loop=strict)
                 try:
                     rep = val.audit()
@@ -382,6 +398,8 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                 plan_code = TABLE_TO_PLAN[table]
                 extra_where = []
                 params: List[Any] = []
+                if not car_id or car_id == 'ALL':
+                    extra_where.append("car_id != 'Car_U'")
                 if car_id and car_id != 'ALL':
                     extra_where.append("car_id = ?")
                     params.append(car_id)
@@ -538,7 +556,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                                    SUM(CASE WHEN is_break=0 THEN capacity_batches ELSE 0 END) as total_cap,
                                    SUM(CASE WHEN is_break=0 THEN 1 ELSE 0 END) as active_stops,
                                    SUM(is_break) as break_stops
-                            FROM plan_schedules WHERE year_month=? AND plan_code=? GROUP BY car_id ORDER BY car_id
+                            FROM plan_schedules WHERE year_month=? AND plan_code=? AND car_id != 'Car_U' GROUP BY car_id ORDER BY car_id
                             """,
                             (ym, plan_code),
                         ).fetchall()
@@ -551,7 +569,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                                    SUM(CASE WHEN is_break=0 THEN capacity_batches ELSE 0 END) as total_cap,
                                    SUM(CASE WHEN is_break=0 THEN 1 ELSE 0 END) as active_stops,
                                    SUM(is_break) as break_stops
-                            FROM {table} GROUP BY car_id ORDER BY car_id
+                            FROM {table} WHERE car_id != 'Car_U' GROUP BY car_id ORDER BY car_id
                             """
                         ).fetchall()
                     return self.send_json([dict(r) for r in rows])
@@ -1028,7 +1046,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
         finally:
             conn.close()
 
-        sync_db_exports(DB_PATH)
+        _async_sync_db_exports()
         return self.send_json(
             {
                 'status': 'created',
@@ -1358,7 +1376,8 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
         finally:
             conn.close()
 
-        sync_db_exports(DB_PATH)
+        import threading
+        _async_sync_db_exports()
         return self.send_json({
             'status': 'success',
             'year_month': ym,
@@ -1417,7 +1436,9 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
         else:
             body = self._read_json_body()
             plan_code = _validate_plan_param(str(body.get('plan_code', 'plan3')))
-            inherit_from = _validate_ym_str(str(body.get('inherit_from', '2026-11')))
+            with sqlite3.connect(DB_PATH) as _c_def:
+                fallback_ym = _get_default_month(_c_def)
+            inherit_from = _validate_ym_str(str(body.get('inherit_from') or fallback_ym))
             res = inherit_month_schedule(DB_PATH, ym, source_month=inherit_from, plan_code=plan_code)
 
         sync_db_exports(DB_PATH)

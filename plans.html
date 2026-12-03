@@ -1341,7 +1341,7 @@
   <footer class="border-t border-slate-800 py-6 text-center text-xs text-slate-500 bg-slate-950">
     <div class="max-w-7xl mx-auto px-4">
       <p>半導體廠區物流運籌系統 (Fab Fleet Timetable DB & Logistics Hub) ｜ 最佳化排程決策支援頁面</p>
-      <p class="text-[10px] text-slate-600 mt-1">資料源：logistics.db ｜ Demand_from_to.xlsx ｜ 系統時間：2026-11-03</p>
+      <p class="text-[10px] text-slate-600 mt-1">資料源：logistics.db ｜ 多月份蜂巢式排程最佳化核心</p>
     </div>
   </footer>
 
@@ -1414,6 +1414,7 @@
       renderCarTimetable();
     }
 
+    var currentTableViewMode = 'old_vs_p3';
     // 保留向後相容
     function switchTimetablePlan(planKey) {
       if (planKey === 'p2') switchTimetableMode('old_vs_p2');
@@ -1429,9 +1430,21 @@
       document.getElementById('car-role-badge').textContent = data.title;
       document.getElementById('car-desc-text').textContent = data.desc;
 
-      const oldKpi = data.plans.old.kpis;
-      const p2Kpi = data.plans.p2.kpis;
-      const p3Kpi = data.plans.p3.kpis;
+      function _normKpi(p) {
+        if (p && p.kpis) return p.kpis;
+        const t24 = (p && p.total_stops_24h) || 0;
+        return {
+          cap_24h: (p && p.total_cap_24h) || 0,
+          cap_12h: (p && p.day_cap) || 0,
+          total_stops_24h: t24,
+          active_stops_24h: Math.max(0, t24 - 4),
+          express_trips_24h: ((p && p.express_count) || 0) * 2,
+          loop_trips_24h: ((p && p.loop_count) || 0) * 2,
+        };
+      }
+      const oldKpi = _normKpi(data.plans.old);
+      const p2Kpi = _normKpi(data.plans.p2);
+      const p3Kpi = _normKpi(data.plans.p3);
 
       const capDiff = p3Kpi.cap_24h - oldKpi.cap_24h;
       const capPct = ((capDiff / oldKpi.cap_24h) * 100).toFixed(1);

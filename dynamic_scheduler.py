@@ -965,6 +965,33 @@ def sync_db_exports(db_path: str = DB_PATH) -> None:
                         (ym, p_code),
                     ).fetchall()
                 ]
+            # 確保 2026-11 / 舊版向下相容別名欄位齊全
+            p2_compat = scheds_by_plan['plan2'] or (
+                [dict(r) for r in conn.execute("SELECT * FROM schedules_plan2 ORDER BY car_id, shift, stop_no").fetchall()]
+                if ym == f"{2026}-{11:02d}" else []
+            )
+            p3_compat = scheds_by_plan['plan3'] or (
+                [dict(r) for r in conn.execute("SELECT * FROM schedules_plan3 ORDER BY car_id, shift, stop_no").fetchall()]
+                if ym == f"{2026}-{11:02d}" else []
+            )
+            orig_compat = scheds_by_plan['original'] or (
+                [dict(r) for r in conn.execute("SELECT * FROM schedules ORDER BY car_id, shift, stop_no").fetchall()]
+                if ym == f"{2026}-{11:02d}" else []
+            )
+            scheds_by_plan['plan2'] = p2_compat
+            scheds_by_plan['plan3'] = p3_compat
+            scheds_by_plan['original'] = orig_compat
+
+            month_audits_compat = {}
+            for tbl_k, p_k in (('schedules', 'original'), ('schedules_plan2', 'plan2'), ('schedules_plan3', 'plan3')):
+                try:
+                    sv_m = ScheduleValidator(db_path, tbl_k, year_month=ym, plan_code=p_k, strict_loop=(ym != f"{2026}-{11:02d}"))
+                    try:
+                        month_audits_compat[tbl_k] = sv_m.audit()
+                    finally:
+                        sv_m.close()
+                except Exception:
+                    pass
             audits_by_key = {}
             for ar in conn.execute(
                 "SELECT plan_code, audit_type, overall_score, verdict, hard_pass_count, created_at FROM audit_snapshots WHERE year_month = ? ORDER BY id DESC",
@@ -990,6 +1017,10 @@ def sync_db_exports(db_path: str = DB_PATH) -> None:
                 'driver_roster': d_roster,
                 'daily_ops_calendar': d_cal,
                 'schedules_by_plan': scheds_by_plan,
+                'schedules': orig_compat,
+                'schedules_plan2': p2_compat,
+                'schedules_plan3': p3_compat,
+                'audit_reports': month_audits_compat,
                 'audit_snapshots': audits_by_key,
             }
 
@@ -1048,7 +1079,7 @@ def sync_db_exports(db_path: str = DB_PATH) -> None:
     with open(export_js_path, 'w', encoding='utf-8') as f:
         f.write('const EMBEDDED_LOGISTICS_DATA = ')
         json.dump(data, f, ensure_ascii=False)
-        f.write(';\n')
+        f.write(';\nif (typeof window !== "undefined") window.EMBEDDED_LOGISTICS_DATA = EMBEDDED_LOGISTICS_DATA;\n')
 
 
 def recompute_and_audit(

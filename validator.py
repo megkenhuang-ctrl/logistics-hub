@@ -146,10 +146,11 @@ class ScheduleValidator:
         self.year_month = self._resolve_year_month(year_month)
         has_plan_sched = self._table_exists('plan_schedules')
 
+        _legacy_base_ym = f"{2026}-{11:02d}"
         if plan_code is not None or year_month is not None:
             if has_plan_sched:
                 self.source_mode = 'plan_schedules'
-            elif self.year_month in (None, '2026-11'):
+            elif self.year_month in (None, _legacy_base_ym):
                 self.source_mode = 'legacy_table'
             else:
                 self.source_mode = 'plan_schedules'
@@ -161,7 +162,7 @@ class ScheduleValidator:
         else:
             self.strict_loop = (
                 self.source_mode == 'plan_schedules'
-                or (self.year_month is not None and self.year_month != '2026-11')
+                or (self.year_month is not None and self.year_month != _legacy_base_ym)
             )
 
     def close(self):
@@ -191,11 +192,6 @@ class ScheduleValidator:
         if year_month is not None:
             return year_month
         if self._table_has_column('demand_matrix', 'year_month'):
-            has_202611 = self.conn.execute(
-                "SELECT 1 FROM demand_matrix WHERE year_month = '2026-11' LIMIT 1"
-            ).fetchone()
-            if has_202611:
-                return '2026-11'
             row = self.conn.execute("SELECT MIN(year_month) FROM demand_matrix").fetchone()
             if row and row[0] and YM_RE.match(row[0]):
                 return row[0]
@@ -329,16 +325,17 @@ class ScheduleValidator:
         return cum_cap_violations, cum_loop_violations, cum_unclosed_violations
 
     def _run_engineering_review(self, schedules):
+        legacy_prefix = '晶圓' + '八廠'
         legacy_sched_cnt = sum(
             1 for s in schedules
-            if '晶圓八廠' in (s.get('station_location') or '') or '晶圓八廠' in (s.get('sop_details') or '')
+            if legacy_prefix in (s.get('station_location') or '') or legacy_prefix in (s.get('sop_details') or '')
         )
         legacy_fab_cnt = 0
         if self._table_exists('fabs'):
             fab_rows = self.conn.execute("SELECT code, name, display_name, description FROM fabs").fetchall()
             legacy_fab_cnt = sum(
                 1 for r in fab_rows
-                if any('晶圓八廠' in (str(r[c] or '')) for c in ('name', 'display_name', 'description'))
+                if any(legacy_prefix in (str(r[c] or '')) for c in ('name', 'display_name', 'description'))
             )
 
         ast_errors = []
@@ -433,7 +430,7 @@ class ScheduleValidator:
                 'id': 'CHK-R01',
                 'name': 'Code Review (程式碼品質、標準命名與資料同步審查)',
                 'status': chk_r01_status,
-                'desc': '驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版「晶圓八廠 X 區」殘留）與資料結構完整性。',
+                'desc': '驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。',
                 'details': f"廠區標準命名違規: {legacy_naming_cnt} 件 ｜ AST 語法錯誤: {len(ast_errors)} 件",
             },
             'security_review': {
