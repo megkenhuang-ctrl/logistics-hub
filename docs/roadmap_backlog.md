@@ -27,10 +27,10 @@
 
 ### M1 — 資料層月度化、基準遷移與實戰月建檔（資料架構師）
 - [x] **先跑四關審查**：依 `four-gate-logistics-review` 鎖定多月份 SQLite Schema 與 REST API 契約（審查定案：docs/four_gate_review_pr2.md，commit 8dbf1b4）
-- [ ] 新增月度控制與擴充資料表：`monthly_plans`、`demand_raw_inputs`、`plan_schedules`、`daily_ops_calendar`、`audit_snapshots`，並為 `demand_matrix` 與 `driver_roster` 加上 `year_month` 索引；清理庫內過時 `schedules_test*` 暫存表
-- [ ] 無損遷移既有 `2026-11` 資料（30 天 / 360 筆班表 / 5,742 批需求 / 原方案 5,952 批 / 方案三 100.0 分）至 `year_month = '2026-11'`
-- [ ] 建檔 `2026-12` 實戰月份（31 天）：寫入格式 2 單向委工原表（3,083 批 → 內廠往返 6,166 批＋嘉晶外廠 288 批＝ 6,454 批）、31 天司機班表（18 位司機與月度輪調車牌 `A:KPC-6586` 等），並於 `daily_ops_calendar` 將 `2026-12-07`～`2026-12-10` 標記為 `planned_suspend`（計畫暫停運送）
-- [ ] 升級 `actual_operations_engine.py` 支援 `year_month`、動態天數（28～31 天）、月度綁定車牌與正常日／計畫暫停日雙口徑趨勢計算
+- [x] 新增月度控制與擴充資料表：`monthly_plans`、`demand_raw_inputs`、`plan_schedules`、`daily_ops_calendar`、`audit_snapshots`，並為 `demand_matrix` 與 `driver_roster` 加上 `year_month` 索引；清理庫內過時 `schedules_test*` 暫存表 (commit 1373a5e)
+- [x] 無損遷移既有 `2026-11` 資料（30 天 / 360 筆班表 / 5,742 批需求 / 原方案 5,952 批 / 方案三 100.0 分）至 `year_month = '2026-11'` (commit 1373a5e)
+- [x] 建檔 `2026-12` 實戰月份（31 天）：寫入格式 2 單向委工原表（3,083 批 → 內廠往返 6,166 批＋嘉晶外廠 288 批＝ 6,454 批）、31 天司機班表（18 位司機與月度輪調車牌 `A:KPC-6586` 等），並於 `daily_ops_calendar` 將 `2026-12-07`～`2026-12-10` 標記為 `planned_suspend`（計畫暫停運送） (commit 1373a5e)
+- [x] 升級 `actual_operations_engine.py` 支援 `year_month`、動態天數（28～31 天）、月度綁定車牌與正常日／計畫暫停日雙口徑趨勢計算 (commit 1373a5e)
 
 ### M2 — 三大月度匯入器、線上需求編輯儲存與求解引擎升級（後端與 OR 工程師）
 - [ ] 升級 `demand_importer.py`：自動偵測「格式 1（7×7 對稱）」與「格式 2（6×6 單向委工原表，自動合併 `8C+8D ➔ FAB8CD`＋往返對稱換算）」，保留可編輯之嘉晶外廠配額與 `lot size` 紀錄
