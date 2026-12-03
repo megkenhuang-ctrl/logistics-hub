@@ -33,10 +33,10 @@
 - [x] 升級 `actual_operations_engine.py` 支援 `year_month`、動態天數（28～31 天）、月度綁定車牌與正常日／計畫暫停日雙口徑趨勢計算 (commit 1373a5e)
 
 ### M2 — 三大月度匯入器、線上需求編輯儲存與求解引擎升級（後端與 OR 工程師）
-- [ ] 升級 `demand_importer.py`：自動偵測「格式 1（7×7 對稱）」與「格式 2（6×6 單向委工原表，自動合併 `8C+8D ➔ FAB8CD`＋往返對稱換算）」，保留可編輯之嘉晶外廠配額與 `lot size` 紀錄
-- [ ] 新增 `roster_importer.py`（支援橫向月曆矩陣與縱向明細表匯入，含撞車、24H 連班、連續出勤 $\ge 7$ 天一例一休檢核）與 `schedule_importer.py`（支援方案繼承複製、Excel 匯入與月度綁定）
-- [ ] 升級 `server.py` 月度 REST API：`/api/months`、`/api/months/<ym>/demand`（含 `PUT` 線上編輯儲存與預檢試算）、`/roster`、`/schedule`、`/calendar`（切換計畫暫停運送日）、`/optimize`、`/export/roster` 動態 Excel/CSV/JSON 產出，以及既有端點全面支援 `?month=YYYY-MM`
-- [ ] 升級動態重算管線（`dynamic_scheduler.py` / 求解器）：依當月 `demand_matrix` 真實重配走廊趟次與泊位時序並產生 `2026-12` 優化方案，通過 `validator.py` 與月度雙口徑稽核
+- [x] 升級 `demand_importer.py`：自動偵測「格式 1（7×7 對稱）」與「格式 2（6×6 單向委工原表，自動合併 `8C+8D ➔ FAB8CD`＋往返對稱換算）」，保留可編輯之嘉晶外廠配額與 `lot size` 紀錄 (commit d64ada4)
+- [x] 新增 `roster_importer.py`（支援橫向月曆矩陣與縱向明細表匯入，含撞車、24H 連班、連續出勤 $\ge 7$ 天一例一休檢核）與 `schedule_importer.py`（支援方案繼承複製、Excel 匯入與月度綁定） (commit d64ada4)
+- [x] 升級 `server.py` 月度 REST API：`/api/months`、`/api/months/<ym>/demand`（含 `PUT` 線上編輯儲存與預檢試算）、`/roster`、`/schedule`、`/calendar`（切換計畫暫停運送日）、`/optimize`、`/export/roster` 動態 Excel/CSV/JSON 產出，以及既有端點全面支援 `?month=YYYY-MM` (commit d64ada4)
+- [x] 升級動態重算管線（`dynamic_scheduler.py` / 求解器）：依當月 `demand_matrix` 真實重配走廊趟次與泊位時序並產生 `2026-12` 優化方案，通過 `validator.py` 與月度雙口徑稽核 (commit d64ada4)
 
 ### M3 — UX/UI 模組化改版與互動編輯體驗（UX/UI 設計師）
 - [ ] 拆分 `static/js/` 與 `static/css/` 模組，消除 `index.html` 與 `plans.html` 所有 `2026-11` / `30天` / `202611` 硬編碼殘留
