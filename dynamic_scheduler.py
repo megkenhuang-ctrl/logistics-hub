@@ -1,321 +1,1081 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-=============================================================================
-動態排程重算與稽核管道模組 (Dynamic Scheduler & Audit Pipeline)
-=============================================================================
-當使用者上傳新運輸需求矩陣時：
-  1. 重新裝載 SQLite logistics.db 中的 demand_matrix。
-  2. 動態評估並構建 方案二 (Plan 2) 與 方案三 (Plan 3) 之排程站次資料。
-  3. 寫入 schedules_plan2 與 schedules_plan3 資料表。
-  4. 啟動 ScheduleValidator 獨立稽核引擎驗證全部 6 大硬約束與 2 大軟約束。
-  5. 重新生成 audit_report_plan2/3.json 與 .html。
-  6. 同步更新 db_export.json、db_data.js 與 plans.html 內嵌資料。
-  7. 回傳完整重算摘要指標。
-=============================================================================
+多月份純 Python 兩階段作業研究最佳化引擎與匯出同步管線 (Dynamic Scheduler)
+--------------------------------------------------------------------------
+Stage 1 (Corridor Fleet Allocation + ΔZ₂ Express Fill):
+  - 依當月 demand_matrix 各走廊 24H 需求，求取滿足 24H 利用率 <= 85.0% 且
+    日/夜每 12H 至少服務 1 趟之最小必要往返次數 K_min(e)。
+  - 於 5 部常規車隊 (Car_A..Car_E) 有限有效工時預算內，進行 Min-Max 負載均衡指派；
+    若主責母港車輛超出工時預算，自動觸發跨廠轉派或 3 站閉合環路 / 調度支援；
+    若常規 5 車總運能仍不足以覆蓋全部需求紅線，直接回傳 INFEASIBLE_NEED_CAR_U（不異動資料庫）。
+  - 剩餘預算依邊際等候縮減係數 ΔZ₂ = D_e / [n_e (n_e + 1) · cost_e] 投入加開直達專車，
+    最大化安全裕度並極小化總體加權等候時間 (Z₂)。
+
+Stage 2 (Sequencing + Dock Headway SA + Physical Constraint Builder):
+  - 依車次目的地交錯排序，確保連兩班不重複 (Soft-2)。
+  - 自動插入母港專屬停車區 60 分鐘午/晚餐與跨班交接（Hard-5；嘉晶外廠嚴禁休息）。
+  - 單調連續分鐘線性時序（日班 455..1175、夜班 1175..1895）與精確物理行車時間（Slack = 0）。
+  - 退火微調各站駐留緩衝（dwell_mins >= 15），消除跨車碼頭進站 < 10 分鐘衝突 (Soft-1 = 100)。
+  - 全程保留 Car_U 既有機動支援站點，並寫入 plan_schedules 與 audit_snapshots，
+    再由 sync_db_exports() 同步多月份 db_export.json 與 db_data.js。
 """
 
-import os
-import sys
+import calendar
+import datetime as dt
 import json
 import math
-import re
+import os
+import random
+import shutil
 import sqlite3
-from datetime import datetime
-from collections import Counter
+import tempfile
+import time
+from typing import Any, Dict, List, Optional, Tuple
 
-from optimizer_plan2 import build_plan_rows, save_to_database
-from validator import ScheduleValidator
+from actual_operations_engine import ALLOWED_PLANS, DB_PATH, PLAN_TO_TABLE, TABLE_TO_PLAN, YM_RE
+from validator import ScheduleValidator, norm_fab
 
-if hasattr(sys.stdout, 'reconfigure'):
-    try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    except Exception:
-        pass
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-DB_PATH = 'logistics.db'
-SOLVED_STATES_PATH = os.path.join('scratch', 'solved_states.json')
+REGULAR_FLEET: List[Dict[str, str]] = [
+    {'car_id': 'Car_A', 'car_name': 'Car A', 'hub': 'FAB8E', 'short': '8E', 'hub_loc': '8E 廠大廳'},
+    {'car_id': 'Car_B', 'car_name': 'Car B', 'hub': 'FAB8F', 'short': '8F', 'hub_loc': '8F 廠代工出入口'},
+    {'car_id': 'Car_C', 'car_name': 'Car C', 'hub': 'FAB8AB', 'short': '8AB', 'hub_loc': '8AB 廠大廳'},
+    {'car_id': 'Car_D', 'car_name': 'Car D', 'hub': 'FAB8CD', 'short': '8CD', 'hub_loc': '8CD 廠碼頭'},
+    {'car_id': 'Car_E', 'car_name': 'Car E', 'hub': 'FAB8S', 'short': '8S', 'hub_loc': '8S 廠大廳'},
+]
+HUB_TO_CAR: Dict[str, Dict[str, str]] = {c['hub']: c for c in REGULAR_FLEET}
+CAR_META_BY_ID: Dict[str, Dict[str, str]] = {c['car_id']: c for c in REGULAR_FLEET}
+
+FAB_SHORT_MAP: Dict[str, str] = {
+    'FAB8AB': '8AB',
+    'FAB8CD': '8CD',
+    'FAB8E': '8E',
+    'FAB8F': '8F',
+    'FAB8S': '8S',
+    '嘉晶篤行': '嘉晶篤行',
+    '嘉晶創新': '嘉晶創新',
+}
+
+FAB_DOCK_LOC: Dict[str, str] = {
+    'FAB8AB': '8AB 廠大廳',
+    'FAB8CD': '8CD 廠碼頭',
+    'FAB8E': '8E 廠大廳',
+    'FAB8F': '8F 廠代工出入口',
+    'FAB8S': '8S 廠大廳',
+    '嘉晶篤行': '嘉晶電子篤行廠區碼頭',
+    '嘉晶創新': '嘉晶電子創新廠區碼頭',
+}
+
+BASE_DWELL_MINS = 15
+BREAK_MINS = 60
+SHIFT_TOTAL_MINS = 720
+# 固定工時開銷：午/晚餐前卸貨 15m + 用餐 60m + 終點回廠 15m + 跨班交接 60m = 150m
+# 保留 25m 餘裕供跨車碼頭錯峰微調 -> 可排班往返預算 545m (上限 570m)
+MAX_CYCLE_BUDGET_HARD = 570
+SOFT_CYCLE_BUDGET_PLAN3 = 485
+SOFT_CYCLE_BUDGET_PLAN2 = 448
 
 
-def sync_db_exports(db_path=DB_PATH):
+def _transit_mins(f1: str, f2: str) -> int:
+    if f1 == f2:
+        return 0
+    return ScheduleValidator.MIN_TRANSIT_MINS.get((f1, f2), 10)
+
+
+def _fmt_time(abs_mins: int) -> str:
+    m = abs_mins % 1440
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def _corridor_rt_cost(u: str, v: str) -> int:
+    return 2 * BASE_DWELL_MINS + 2 * _transit_mins(u, v)
+
+
+def _excursion_cost(hub: str, u: str, v: str) -> int:
+    if hub == u or hub == v:
+        other = v if hub == u else u
+        return _corridor_rt_cost(hub, other)
+    # 雙向對稱 4 站外派支援：hub -> u -> v -> u -> hub（兼顧雙向 u<->v 各 48 批）
+    near = u if _transit_mins(hub, u) <= _transit_mins(hub, v) else v
+    return 4 * BASE_DWELL_MINS + 2 * _transit_mins(hub, near) + 2 * _transit_mins(u, v)
+
+
+def _order_trips_for_diversity(trips: List[Tuple[str, ...]]) -> List[Tuple[str, ...]]:
+    """交錯排列目的地，促成空間分流與連續出發多樣性。"""
+    if len(trips) <= 2:
+        return list(trips)
+    remaining = list(trips)
+    ordered: List[Tuple[str, ...]] = []
+    last_sig = None
+    while remaining:
+        # 選下一個與前次不同目的地且剩餘次數最多的目的地
+        counts: Dict[Tuple[str, ...], int] = {}
+        for t in remaining:
+            counts[t] = counts.get(t, 0) + 1
+        candidates = sorted(
+            remaining,
+            key=lambda x: (0 if x != last_sig else 1, -counts[x], x),
+        )
+        pick = candidates[0]
+        ordered.append(pick)
+        remaining.remove(pick)
+        last_sig = pick
+    return ordered
+
+
+def _build_car_shift_timeline(
+    car_meta: Dict[str, str],
+    shift: str,
+    ordered_trips: List[Tuple[str, str, int, int]],
+    dem24_map: Dict[Tuple[str, str], int],
+    dwell_extras: List[int],
+) -> Tuple[List[Dict[str, Any]], int]:
     """
-    同步 logistics.db 到 db_export.json, db_data.js 以及 plans.html 的 CAR_COMPARE_DATA
+    由有序任務清單建構單車單班停靠站序列 (dict 清單)。
+    ordered_trips 元素格式:
+      ('rt', target_fab, out_cap, ret_cap)  -- 從 hub 往 target_fab 再返 hub
+      ('tri', u_fab, v_fab, leg1_cap, leg2_cap, leg3_cap) -- hub -> u -> v -> hub
     """
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
+    hub = car_meta['hub']
+    hub_short = car_meta['short']
+    shift_label = '日班' if shift == 'day' else '夜班'
+    shift_start = 455 if shift == 'day' else 1175
+    shift_end = shift_start + SHIFT_TOTAL_MINS
 
-    # 確保 fabs 表單 display_name 統一遵循「8XX 廠」精簡標準規格
-    FAB_DISPLAY_UPDATES = [
-        ('8AB 廠大廳', 'FAB8AB'),
-        ('8CD 廠碼頭', 'FAB8CD'),
-        ('8E 廠大廳', 'FAB8E'),
-        ('8F 廠代工碼頭', 'FAB8F'),
-        ('8S 廠大廳', 'FAB8S'),
-    ]
-    for disp, code in FAB_DISPLAY_UPDATES:
-        conn.execute("UPDATE fabs SET display_name = ? WHERE code = ?", (disp, code))
-    conn.commit()
-
-    val_base = ScheduleValidator(db_path, 'schedules')
-    val_p2 = ScheduleValidator(db_path, 'schedules_plan2')
-    val_p3 = ScheduleValidator(db_path, 'schedules_plan3')
-
-    rep_base = val_base.audit()
-    rep_p2 = val_p2.audit()
-    rep_p3 = val_p3.audit()
-
-    export_data = {
-        'cars': [dict(r) for r in conn.execute("SELECT * FROM cars WHERE id != 'Car_U' ORDER BY id").fetchall()],
-        'fabs': [dict(r) for r in conn.execute('SELECT * FROM fabs ORDER BY code').fetchall()],
-        'schedules': [dict(r) for r in conn.execute("SELECT * FROM schedules").fetchall()],
-        'schedules_plan2': [dict(r) for r in conn.execute("SELECT * FROM schedules_plan2 WHERE car_id != 'Car_U'").fetchall()],
-        'schedules_plan3': [dict(r) for r in conn.execute("SELECT * FROM schedules_plan3").fetchall()],
-        'demand_matrix': [dict(r) for r in conn.execute('SELECT * FROM demand_matrix ORDER BY demand_batches DESC').fetchall()],
-        'driver_roster': [dict(r) for r in conn.execute('SELECT * FROM driver_roster').fetchall()],
-        'driver_stats': [
-            {
-                'driver': d,
-                'type': shifts[0]['driver_type'],
-                'total': len(shifts),
-                'day': sum(1 for s in shifts if s['shift'] == 'Day'),
-                'night': sum(1 for s in shifts if s['shift'] == 'Night'),
-                'cars': ', '.join(f"{c}({cnt})" for c, cnt in Counter(s['car_name'] for s in shifts).most_common()),
-                'top_car': Counter(s['car_name'] for s in shifts).most_common(1)[0][0] if shifts else '',
-                'hours': len(shifts) * 12
-            }
-            for d, shifts in [
-                (d, [s for s in [dict(r) for r in conn.execute("SELECT * FROM driver_roster WHERE status = '執勤'").fetchall()] if s['driver'] == d])
-                for d in sorted(set(r['driver'] for r in conn.execute("SELECT DISTINCT driver FROM driver_roster WHERE status = '執勤' AND driver != ''").fetchall()))
-            ]
-        ],
-        'audit_reports': {
-            'schedules': rep_base,
-            'schedules_plan2': rep_p2,
-            'schedules_plan3': rep_p3
-        },
-        'exported_at': datetime.now().isoformat()
-    }
-
-    with open('db_export.json', 'w', encoding='utf-8') as ef:
-        json.dump(export_data, ef, ensure_ascii=False, indent=2)
-
-    with open('db_data.js', 'w', encoding='utf-8') as jf:
-        jf.write('window.EMBEDDED_LOGISTICS_DATA = ' + json.dumps(export_data, ensure_ascii=False) + ';')
-
-    # 同步更新 plans.html 內嵌之 CAR_COMPARE_DATA
-    car_compare = {}
-    for cid in ['Car_A', 'Car_B', 'Car_C', 'Car_D', 'Car_E']:
-        car_compare[cid] = {'plans': {}}
-        for pkey, tbl in [('old', 'schedules'), ('p2', 'schedules_plan2'), ('p3', 'schedules_plan3')]:
-            rows_all = [dict(r) for r in conn.execute(f"SELECT * FROM {tbl} WHERE car_id = ? ORDER BY shift, stop_no", (cid,)).fetchall()]
-            day_stops = [r for r in rows_all if r['shift'] == 'day']
-            night_stops = [r for r in rows_all if r['shift'] == 'night']
-            day_cap = sum(r['capacity_batches'] for r in day_stops)
-            tot_cap = sum(r['capacity_batches'] for r in rows_all)
-            exp_cnt = sum(1 for r in day_stops if '專車' in r['mode'] and r['is_break'] == 0)
-            loop_cnt = sum(1 for r in day_stops if '環' in r['mode'] and r['is_break'] == 0)
-            car_compare[cid]['plans'][pkey] = {
-                'stops': day_stops,
-                'stops_night': night_stops,
-                'day_cap': day_cap,
-                'total_cap_24h': tot_cap,
-                'express_count': exp_cnt,
-                'loop_count': loop_cnt,
-                'total_stops_shift': len(day_stops),
-                'total_stops_24h': len(rows_all)
-            }
-
-    if os.path.exists('plans.html'):
-        with open('plans.html', 'r', encoding='utf-8') as pf:
-            p_html = pf.read()
-        new_line = '    const CAR_COMPARE_DATA = ' + json.dumps(car_compare, ensure_ascii=False) + ';'
-        p_html_new = re.sub(r'^\s*const CAR_COMPARE_DATA = \{.*?\};', new_line, p_html, flags=re.MULTILINE)
-        with open('plans.html', 'w', encoding='utf-8') as pf:
-            pf.write(p_html_new)
-
-    # 同步更新 index.html 內嵌之 RAW_DEMAND_DATA
-    if os.path.exists('index.html'):
-        fabs_list = ['FAB8AB', 'FAB8CD', 'FAB8E', 'FAB8F', 'FAB8S', '嘉晶 (篤行)', '嘉晶 (創新)']
-        disp_map = {'嘉晶篤行': '嘉晶 (篤行)', '嘉晶創新': '嘉晶 (創新)'}
-        matrix_obj = {f: {t: 0 for t in fabs_list} for f in fabs_list}
-        row_sums = {f: 0 for f in fabs_list}
-        col_sums = {t: 0 for t in fabs_list}
-        tot_sum = 0
-        db_demands = conn.execute("SELECT * FROM demand_matrix").fetchall()
-        for r in db_demands:
-            f_disp = disp_map.get(r['from_fab'], r['from_fab'])
-            t_disp = disp_map.get(r['to_fab'], r['to_fab'])
-            b = r['demand_batches']
-            if f_disp in matrix_obj and t_disp in matrix_obj[f_disp]:
-                matrix_obj[f_disp][t_disp] = b
-                row_sums[f_disp] += b
-                col_sums[t_disp] += b
-                tot_sum += b
-
-        raw_demand_payload = {
-            'fabs': fabs_list,
-            'matrix': matrix_obj,
-            'row_sums': row_sums,
-            'col_sums': col_sums,
-            'total_sum': tot_sum
+    # 若無任務，仍產生合法雙休息停靠以合規
+    if not ordered_trips:
+        t0 = shift_start
+        s1 = {
+            'car_id': car_meta['car_id'], 'car_name': car_meta['car_name'], 'stop_no': 1,
+            'shift': shift, 'shift_label': shift_label, 'fab_code': hub,
+            'station_raw': hub_short, 'station_location': car_meta['hub_loc'],
+            'mode': '終點站', 'od_flow': '待命未發車', 'origin_fab': hub, 'dest_fab': '',
+            'time_range': f"{_fmt_time(t0)}~{_fmt_time(t0 + 15)}",
+            'arr_time': _fmt_time(t0), 'dep_time': _fmt_time(t0 + 15),
+            'arr_min': t0, 'dep_min': t0 + 15, 'dwell_mins': 15, 'transit_mins': 0,
+            'cargo_cmd': '待命預檢', 'sop_details': '母港待命', 'capacity_batches': 0, 'is_break': 0,
         }
-        with open('index.html', 'r', encoding='utf-8') as inf:
-            idx_html = inf.read()
-        new_raw_line = 'let RAW_DEMAND_DATA = ' + json.dumps(raw_demand_payload, ensure_ascii=False) + ';'
-        idx_html_new = re.sub(r'(const|let)\s+RAW_DEMAND_DATA\s*=\s*\{.*?\};', new_raw_line, idx_html)
-        with open('index.html', 'w', encoding='utf-8') as inf:
-            inf.write(idx_html_new)
+        b1 = {
+            'car_id': car_meta['car_id'], 'car_name': car_meta['car_name'], 'stop_no': 2,
+            'shift': shift, 'shift_label': shift_label, 'fab_code': hub,
+            'station_raw': f"{hub_short} (專屬停車區/休息室)", 'station_location': f"{hub_short} 停車區",
+            'mode': '休息', 'od_flow': '休息交接', 'origin_fab': hub, 'dest_fab': '',
+            'time_range': f"{_fmt_time(t0 + 300)}~{_fmt_time(t0 + 360)}",
+            'arr_time': _fmt_time(t0 + 300), 'dep_time': _fmt_time(t0 + 360),
+            'arr_min': t0 + 300, 'dep_min': t0 + 360, 'dwell_mins': 60, 'transit_mins': 0,
+            'cargo_cmd': '司機午餐與法定休息 (60分鐘足額保障｜移至專屬停車區，不佔碼頭泊位)',
+            'sop_details': '專屬停車區休息', 'capacity_batches': 0, 'is_break': 1,
+        }
+        s2 = dict(s1)
+        s2.update({
+            'stop_no': 3,
+            'arr_min': shift_end - 75, 'dep_min': shift_end - 60,
+            'arr_time': _fmt_time(shift_end - 75), 'dep_time': _fmt_time(shift_end - 60),
+            'time_range': f"{_fmt_time(shift_end - 75)}~{_fmt_time(shift_end - 60)}",
+        })
+        b2 = {
+            'car_id': car_meta['car_id'], 'car_name': car_meta['car_name'], 'stop_no': 4,
+            'shift': shift, 'shift_label': shift_label, 'fab_code': hub,
+            'station_raw': f"{hub_short} (母港專屬停車區)", 'station_location': f"{hub_short} 停車區",
+            'mode': '休息', 'od_flow': '休息交接', 'origin_fab': hub, 'dest_fab': '',
+            'time_range': f"{_fmt_time(shift_end - 60)}~{_fmt_time(shift_end)}",
+            'arr_time': _fmt_time(shift_end - 60), 'dep_time': _fmt_time(shift_end),
+            'arr_min': shift_end - 60, 'dep_min': shift_end, 'dwell_mins': 60, 'transit_mins': 0,
+            'cargo_cmd': '跨班交接、車輛充電與休息 (60分鐘｜移至母港專屬停車區，不佔碼頭泊位)',
+            'sop_details': '跨班交接休息', 'capacity_batches': 0, 'is_break': 1,
+        }
+        return [s1, b1, s2, b2], shift_end
 
-    conn.close()
-    return rep_base, rep_p2, rep_p3
+    # 分半切出午/晚餐休息點（確保前後至少各有一半任務若總數>=2）
+    if len(ordered_trips) >= 2:
+        split_idx = max(1, len(ordered_trips) // 2)
+    else:
+        split_idx = 1
+
+    part1 = ordered_trips[:split_idx]
+    part2 = ordered_trips[split_idx:]
+
+    stops: List[Dict[str, Any]] = []
+    cur_t = shift_start
+    stop_no = 0
+    extra_ptr = 0
+
+    def _next_dwell() -> int:
+        nonlocal extra_ptr
+        ex = dwell_extras[extra_ptr] if extra_ptr < len(dwell_extras) else 0
+        extra_ptr += 1
+        return BASE_DWELL_MINS + max(0, ex)
+
+    def _append_leg_stop(f_cur: str, f_next: str, cap: int, next_transit: int, is_terminal: bool = False):
+        nonlocal cur_t, stop_no
+        stop_no += 1
+        dwell = BASE_DWELL_MINS if is_terminal else _next_dwell()
+        arr_m = cur_t
+        dep_m = arr_m + dwell
+        f_short = FAB_SHORT_MAP.get(f_cur, f_cur)
+        t_short = FAB_SHORT_MAP.get(f_next, f_next) if f_next else ''
+
+        if is_terminal:
+            mode = '終點站'
+            od_flow = '終點回廠 (卸貨淨空)'
+            cargo_cmd = f"卸下前站載運貨物 ｜ 全車籠車淨空返回 {hub_short} 母港待命"
+            sop_det = '終點淨空回廠'
+            dest_f = ''
+            cap_val = 0
+        elif cap > 0:
+            mode = '專車'
+            od_flow = f"{f_short} ➔ {t_short} ({cap}批)"
+            cargo_cmd = f"滿載上貨 {cap} 批 (4籠×12儲位) 直達 {t_short}"
+            sop_det = f"專車直達 {t_short}"
+            dest_f = f_next
+            cap_val = cap
+        else:
+            mode = '專車'
+            od_flow = '終點回廠 (空車調度)'
+            cargo_cmd = f"空車調度移往 {t_short}"
+            sop_det = f"空車移防 {t_short}"
+            dest_f = f_next
+            cap_val = 0
+
+        stops.append({
+            'car_id': car_meta['car_id'],
+            'car_name': car_meta['car_name'],
+            'stop_no': stop_no,
+            'shift': shift,
+            'shift_label': shift_label,
+            'fab_code': f_cur,
+            'station_raw': f_short,
+            'station_location': FAB_DOCK_LOC.get(f_cur, f_short),
+            'mode': mode,
+            'od_flow': od_flow,
+            'origin_fab': f_cur,
+            'dest_fab': dest_f,
+            'time_range': f"{_fmt_time(arr_m)}~{_fmt_time(dep_m)}",
+            'arr_time': _fmt_time(arr_m),
+            'dep_time': _fmt_time(dep_m),
+            'arr_min': arr_m,
+            'dep_min': dep_m,
+            'dwell_mins': dwell,
+            'transit_mins': next_transit,
+            'cargo_cmd': cargo_cmd,
+            'sop_details': sop_det,
+            'capacity_batches': cap_val,
+            'is_break': 0,
+        })
+        cur_t = dep_m + next_transit
+
+    def _emit_segment(segment_trips):
+        for tr in segment_trips:
+            if tr[0] == 'rt':
+                _, tgt, out_cap, ret_cap = tr
+                t_go = _transit_mins(hub, tgt)
+                t_back = _transit_mins(tgt, hub)
+                _append_leg_stop(hub, tgt, out_cap, t_go)
+                _append_leg_stop(tgt, hub, ret_cap, t_back)
+            else:
+                _, u, v, c_hu, c_uv, c_vu, c_uh = tr
+                t1 = _transit_mins(hub, u)
+                t2 = _transit_mins(u, v)
+                t3 = _transit_mins(v, u)
+                t4 = _transit_mins(u, hub)
+                _append_leg_stop(hub, u, c_hu, t1)
+                _append_leg_stop(u, v, c_uv, t2)
+                _append_leg_stop(v, u, c_vu, t3)
+                _append_leg_stop(u, hub, c_uh, t4)
+
+    _emit_segment(part1)
+
+    # 午/晚餐前在母港淨空卸貨（15m），保證車廂 onboard == 0 再進入停車區休息
+    _append_leg_stop(hub, '', 0, 0, is_terminal=True)
+
+    # 午/晚餐法定休息 60 分鐘 (移置專屬停車區，不佔碼頭泊位)
+    stop_no += 1
+    b1_arr = cur_t
+    b1_dep = b1_arr + BREAK_MINS
+    meal_label = '午餐' if shift == 'day' else '晚餐'
+    stops.append({
+        'car_id': car_meta['car_id'],
+        'car_name': car_meta['car_name'],
+        'stop_no': stop_no,
+        'shift': shift,
+        'shift_label': shift_label,
+        'fab_code': hub,
+        'station_raw': f"{hub_short} (專屬停車區/休息室)",
+        'station_location': f"{hub_short} 停車區",
+        'mode': '休息',
+        'od_flow': '休息交接',
+        'origin_fab': hub,
+        'dest_fab': '',
+        'time_range': f"{_fmt_time(b1_arr)}~{_fmt_time(b1_dep)}",
+        'arr_time': _fmt_time(b1_arr),
+        'dep_time': _fmt_time(b1_dep),
+        'arr_min': b1_arr,
+        'dep_min': b1_dep,
+        'dwell_mins': BREAK_MINS,
+        'transit_mins': 0,
+        'cargo_cmd': f"司機{meal_label}與法定休息 (60分鐘足額保障｜車輛移至專屬停車區，不佔據碼頭裝卸泊位)",
+        'sop_details': f"{meal_label}休息 (不佔泊位)",
+        'capacity_batches': 0,
+        'is_break': 1,
+    })
+    cur_t = b1_dep
+
+    if part2:
+        _emit_segment(part2)
+        # 末站淨空回廠 (dwell >= 15)
+        _append_leg_stop(hub, '', 0, 0, is_terminal=True)
+
+    # 跨班交接 60 分鐘：貼齊 shift_end - 60 ~ shift_end（若前置提早結束，最後非休息站補延或直接停駐於專屬停車區前段，確保單調不逆轉且 slack = 0）
+    end_of_ops = cur_t
+    if end_of_ops < shift_end - BREAK_MINS:
+        gap = (shift_end - BREAK_MINS) - end_of_ops
+        # 將多餘餘裕歸於最後一個非休息停靠點停留（slack 仍為 0！）
+        stops[-1]['dep_min'] += gap
+        stops[-1]['dwell_mins'] += gap
+        stops[-1]['dep_time'] = _fmt_time(stops[-1]['dep_min'])
+        stops[-1]['time_range'] = f"{stops[-1]['arr_time']}~{stops[-1]['dep_time']}"
+        cur_t = stops[-1]['dep_min']
+
+    stop_no += 1
+    h_arr = cur_t
+    h_dep = h_arr + BREAK_MINS
+    stops.append({
+        'car_id': car_meta['car_id'],
+        'car_name': car_meta['car_name'],
+        'stop_no': stop_no,
+        'shift': shift,
+        'shift_label': shift_label,
+        'fab_code': hub,
+        'station_raw': f"{hub_short} (母港專屬停車區)",
+        'station_location': f"{hub_short} 停車區",
+        'mode': '休息',
+        'od_flow': '休息交接',
+        'origin_fab': hub,
+        'dest_fab': '',
+        'time_range': f"{_fmt_time(h_arr)}~{_fmt_time(h_dep)}",
+        'arr_time': _fmt_time(h_arr),
+        'dep_time': _fmt_time(h_dep),
+        'arr_min': h_arr,
+        'dep_min': h_dep,
+        'dwell_mins': BREAK_MINS,
+        'transit_mins': 0,
+        'cargo_cmd': '跨班交接、車輛充電檢修與休息 (60分鐘｜移至母港專屬停車區，不佔據碼頭裝卸泊位)',
+        'sop_details': '跨班交接休息',
+        'capacity_batches': 0,
+        'is_break': 1,
+    })
+    return stops, h_dep
 
 
-def get_reoptimized_metrics(matrix):
+def _find_dock_conflicts(stops_by_car: Dict[str, List[Dict[str, Any]]]) -> List[Tuple[int, str, int, str, str, int]]:
+    """回傳 [(arr_b, car_b, arr_a, car_a, fab, needed_delta), ...] 跨車進站間隔 < 10m 之衝突清單。"""
+    by_fab: Dict[str, List[Dict[str, Any]]] = {}
+    for stops in stops_by_car.values():
+        for s in stops:
+            if s['is_break'] == 0:
+                by_fab.setdefault(s['fab_code'], []).append(s)
+    conflicts: List[Tuple[int, str, int, str, str, int]] = []
+    for fab, fstops in by_fab.items():
+        fstops.sort(key=lambda x: (x['arr_min'], x['car_id']))
+        for i in range(len(fstops) - 1):
+            s1, s2 = fstops[i], fstops[i + 1]
+            if s1['car_id'] != s2['car_id']:
+                diff = s2['arr_min'] - s1['arr_min']
+                if diff < 10:
+                    conflicts.append((s2['arr_min'], s2['car_id'], s1['arr_min'], s1['car_id'], fab, 10 - diff))
+    conflicts.sort()
+    return conflicts
+
+
+def _optimize_shift_headways(
+    car_trips: Dict[str, List[Tuple[str, ...]]],
+    shift: str,
+    dem24_map: Dict[Tuple[str, str], int],
+    seed: int = 42,
+) -> List[Dict[str, Any]]:
     """
-    計算 Stage 1 & Stage 2 重新最佳化後的配比運能與指標 (將 F<->S 冗餘運能轉撥予 CD<->E)
+    對單一班別 5 車執行時間軸事件推進式「泊位班距預約 (Chronological Dock Reservation)」：
+    依時序前進，凡某車將抵達 fab 時距另一車既有到站時間 < 10 分鐘，
+    優先推延後車（若後車餘裕不足則改推前車跳過衝突區間），O(N) 達標並保持物理單調與 Slack = 0。
     """
-    reopt_caps = {
-        'FAB8F->FAB8S': {'p2_c': 840, 'p3_c': 840},
-        'FAB8S->FAB8F': {'p2_c': 840, 'p3_c': 840},
-        'FAB8AB->FAB8F': {'p2_c': 672, 'p3_c': 672},
-        'FAB8F->FAB8AB': {'p2_c': 672, 'p3_c': 672},
-        'FAB8CD->FAB8F': {'p2_c': 576, 'p3_c': 576},
-        'FAB8F->FAB8CD': {'p2_c': 552, 'p3_c': 552},
-        'FAB8CD->FAB8E': {'p2_c': 648, 'p3_c': 648},
-        'FAB8E->FAB8CD': {'p2_c': 648, 'p3_c': 648},
-        'FAB8AB->FAB8E': {'p2_c': 384, 'p3_c': 384},
-        'FAB8E->FAB8AB': {'p2_c': 384, 'p3_c': 384},
-        'FAB8E->嘉晶 (篤行)': {'p2_c': 192, 'p3_c': 192},
-        '嘉晶 (篤行)->FAB8E': {'p2_c': 192, 'p3_c': 192},
-        'FAB8AB->FAB8S': {'p2_c': 96, 'p3_c': 96},
-        'FAB8S->FAB8AB': {'p2_c': 96, 'p3_c': 96},
-        'FAB8CD->FAB8S': {'p2_c': 72, 'p3_c': 72},
-        'FAB8S->FAB8CD': {'p2_c': 96, 'p3_c': 96},
-        'FAB8E->嘉晶 (創新)': {'p2_c': 96, 'p3_c': 96},
-        '嘉晶 (創新)->FAB8E': {'p2_c': 96, 'p3_c': 96},
-        'FAB8E->FAB8F': {'p2_c': 72, 'p3_c': 72},
-        'FAB8F->FAB8E': {'p2_c': 96, 'p3_c': 96},
-        'FAB8E->FAB8S': {'p2_c': 96, 'p3_c': 96},
-        'FAB8S->FAB8E': {'p2_c': 72, 'p3_c': 72}
-    }
+    shift_limit = (455 if shift == 'day' else 1175) + SHIFT_TOTAL_MINS
+    extras_by_car: Dict[str, List[int]] = {}
+    slacks_by_car: Dict[str, int] = {}
 
-    max_p2, max_p3 = 0.0, 0.0
-    sum_p2, sum_p3 = 0.0, 0.0
-    over85_p2, over85_p3 = 0, 0
-    count = 0
+    for idx_c, c_meta in enumerate(REGULAR_FLEET):
+        cid = c_meta['car_id']
+        trips = car_trips[cid]
+        trip_stops_count = sum(2 if t[0] == 'rt' else 4 for t in trips)
+        used = sum(
+            _corridor_rt_cost(c_meta['hub'], t[1]) if t[0] == 'rt' else _excursion_cost(c_meta['hub'], t[1], t[2])
+            for t in trips
+        )
+        slack = max(0, MAX_CYCLE_BUDGET_HARD - used)
+        slacks_by_car[cid] = slack
+        arr_ex = [0] * max(1, trip_stops_count)
+        if arr_ex and slack >= 12:
+            arr_ex[0] = min(slack, idx_c * 3)
+        extras_by_car[cid] = arr_ex
 
-    for pair, cap in reopt_caps.items():
-        f, t = pair.split('->')
-        req = (matrix.get(f, {}) or {}).get(t, 0)
-        u2 = (req / cap['p2_c']) * 100
-        u3 = (req / cap['p3_c']) * 100
-        max_p2 = max(max_p2, u2)
-        max_p3 = max(max_p3, u3)
-        sum_p2 += u2
-        sum_p3 += u3
-        if u2 > 85.0: over85_p2 += 1
-        if u3 > 85.0: over85_p3 += 1
-        count += 1
+    for _step in range(350):
+        built = {}
+        for c_meta in REGULAR_FLEET:
+            cid = c_meta['car_id']
+            st, _ = _build_car_shift_timeline(c_meta, shift, car_trips[cid], dem24_map, extras_by_car[cid])
+            built[cid] = st
+
+        confs = _find_dock_conflicts(built)
+        if not confs:
+            break
+
+        resolved_any = False
+        for arr_b, car_b, arr_a, car_a, fab, need in confs:
+            for target_cid, target_arr, min_bump in (
+                (car_b, arr_b, need),
+                (car_a, arr_a, (arr_b - arr_a) + 10),
+            ):
+                spare = slacks_by_car[target_cid] - sum(extras_by_car[target_cid])
+                if spare < min_bump:
+                    continue
+                prec_count = sum(
+                    1 for s in built[target_cid]
+                    if s['is_break'] == 0 and s['mode'] != '終點站' and s['arr_min'] < target_arr
+                )
+                if prec_count <= 0:
+                    continue
+                pos = min(prec_count - 1, len(extras_by_car[target_cid]) - 1)
+                other_arrs = sorted(
+                    s['arr_min'] for c2, lst in built.items() if c2 != target_cid
+                    for s in lst if s['is_break'] == 0 and s['fab_code'] == fab
+                )
+                chosen_bump = None
+                for cand_b in range(min_bump, min(spare, min_bump + 30) + 1):
+                    new_arr = target_arr + cand_b
+                    if all(abs(new_arr - oa) >= 10 for oa in other_arrs):
+                        chosen_bump = cand_b
+                        break
+                if chosen_bump is None or chosen_bump > spare:
+                    continue
+                cand_extras = list(extras_by_car[target_cid])
+                cand_extras[pos] += chosen_bump
+                c_meta = CAR_META_BY_ID[target_cid]
+                _, end_t = _build_car_shift_timeline(c_meta, shift, car_trips[target_cid], dem24_map, cand_extras)
+                if end_t <= shift_limit:
+                    extras_by_car[target_cid] = cand_extras
+                    resolved_any = True
+                    break
+            if resolved_any:
+                break
+
+        if not resolved_any:
+            break
+
+    all_stops: List[Dict[str, Any]] = []
+    for c_meta in REGULAR_FLEET:
+        cid = c_meta['car_id']
+        st, _ = _build_car_shift_timeline(c_meta, shift, car_trips[cid], dem24_map, extras_by_car[cid])
+        all_stops.extend(st)
+    return all_stops
+
+
+def solve_month_schedules(
+    dem24_map: Dict[Tuple[str, str], int],
+    plan_code: str = 'plan3',
+    seed: int = 42,
+) -> Dict[str, Any]:
+    """
+    純 Python 兩階段最佳化求解器：
+    給定 dem24_map {(from_fab, to_fab): int}，輸出合規之 Plan 2 / Plan 3 排程或 INFEASIBLE_NEED_CAR_U。
+    """
+    if not dem24_map or sum(dem24_map.values()) <= 0:
+        return {
+            'feasible': False,
+            'error_code': 'EMPTY_DEMAND',
+            'message': '當月需求為 0，無法建立有效排程',
+        }
+
+    # 1. 建立無向走廊需求與最低 24H 趟數需求 K_min(e)
+    corridors: Dict[Tuple[str, str], int] = {}
+    for (u_raw, v_raw), val in dem24_map.items():
+        if val <= 0:
+            continue
+        u = norm_fab(u_raw)
+        v = norm_fab(v_raw)
+        if not u or not v or u == v:
+            continue
+        key = tuple(sorted((u, v)))
+        corridors[key] = max(corridors.get(key, 0), int(val))
+
+    if not corridors:
+        return {'feasible': False, 'error_code': 'EMPTY_DEMAND', 'message': '無有效廠際走廊需求'}
+
+    req_shift_counts: Dict[str, Dict[Tuple[str, str], int]] = {'day': {}, 'night': {}}
+    for key, max_dir_dem in corridors.items():
+        # 每趟往返提供 48 批雙向運能；日夜至少各 1 趟 -> K_min >= 2；且 max_dir_dem <= 0.85 * 48 * K_min
+        k_total = max(2, math.ceil(max_dir_dem / (0.85 * 48.0)))
+        k_day = math.ceil(k_total / 2.0)
+        k_night = k_total - k_day
+        req_shift_counts['day'][key] = k_day
+        req_shift_counts['night'][key] = k_night
+
+    # 2. 按班別指派必要往返至 5 部常規車 (優先主責母港車，若過載轉由外援閉合三角/外派支援)
+    shift_budget = SOFT_CYCLE_BUDGET_PLAN3 if plan_code == 'plan3' else SOFT_CYCLE_BUDGET_PLAN2
+    assigned_by_shift: Dict[str, Dict[str, List[Tuple[str, ...]]]] = {'day': {}, 'night': {}}
+
+    for shift in ('day', 'night'):
+        car_used = {c['car_id']: 0 for c in REGULAR_FLEET}
+        car_trips: Dict[str, List[Tuple[str, ...]]] = {c['car_id']: [] for c in REGULAR_FLEET}
+
+        # 先按單趟成本降冪＋需求高優先分配（讓高耗時長途外廠與重走廊先落袋）
+        reqs_sorted = sorted(
+            req_shift_counts[shift].items(),
+            key=lambda kv: (-_corridor_rt_cost(kv[0][0], kv[0][1]), -corridors[kv[0]], kv[0]),
+        )
+
+        # 建立單向拆解清單（方便逐趟 Min-Max 平衡）
+        for (u, v), k_cnt in reqs_sorted:
+            owners = []
+            if u in HUB_TO_CAR:
+                owners.append(HUB_TO_CAR[u])
+            if v in HUB_TO_CAR and v != u:
+                owners.append(HUB_TO_CAR[v])
+
+            for _ in range(k_cnt):
+                # 1) 先嘗試主責母港車（且確保車數不超出 550 / 570 上限）
+                placed = False
+                for cap_limit in (shift_budget, MAX_CYCLE_BUDGET_HARD):
+                    eligible = [
+                        c for c in owners
+                        if car_used[c['car_id']] + _corridor_rt_cost(u, v) <= cap_limit
+                    ]
+                    if eligible:
+                        pick = min(eligible, key=lambda c: car_used[c['car_id']])
+                        other = v if pick['hub'] == u else u
+                        car_trips[pick['car_id']].append(('rt', other, 48, 48))
+                        car_used[pick['car_id']] += _corridor_rt_cost(u, v)
+                        placed = True
+                        break
+                if placed:
+                    continue
+
+                # 2) 若雙母港車皆滿載，尋求其他尚有工時餘裕的內廠車輛以雙向 4 站外派支援
+                helper_candidates = [
+                    c for c in REGULAR_FLEET
+                    if c not in owners and car_used[c['car_id']] + _excursion_cost(c['hub'], u, v) <= MAX_CYCLE_BUDGET_HARD
+                ]
+                if helper_candidates:
+                    pick = min(helper_candidates, key=lambda c: car_used[c['car_id']] + _excursion_cost(c['hub'], u, v))
+                    h = pick['hub']
+                    near, far = (u, v) if _transit_mins(h, u) <= _transit_mins(h, v) else (v, u)
+                    c_hu = 48 if (dem24_map.get((h, near), 0) > 0) else 0
+                    c_uh = 48 if (dem24_map.get((near, h), 0) > 0) else 0
+                    car_trips[pick['car_id']].append(('exc', near, far, c_hu, 48, 48, c_uh))
+                    car_used[pick['car_id']] += _excursion_cost(h, u, v)
+                    continue
+
+                # 3) 常規 5 車總工時不敷需求紅線 -> 直接宣告需啟用 Car_U 支援，不修改任何既有資料
+                return {
+                    'feasible': False,
+                    'error_code': 'INFEASIBLE_NEED_CAR_U',
+                    'message': (
+                        f"{shift}班常規 5 車物理工時已達上限，無法於 85% 利用率與 60 分鐘休息規範內"
+                        f"吸收走廊 {u}<->{v} 之必要趟次，建議啟用備援車輛 Car_U 支援。"
+                    ),
+                }
+
+        # Stage 1.5：以邊際等候縮減係數 ΔZ₂ 填滿剩餘車班安全餘裕
+        # n_total[(u,v)] 統計全天已配置直達次數
+        corridor_24h_count = dict((k, req_shift_counts['day'][k] + req_shift_counts['night'][k]) for k in corridors)
+        while True:
+            best_gain = -1.0
+            best_choice = None
+            for c in REGULAR_FLEET:
+                cid = c['car_id']
+                h = c['hub']
+                spare = shift_budget - car_used[cid]
+                if spare < 40:
+                    continue
+                for (u, v), max_dem in corridors.items():
+                    if h not in (u, v):
+                        continue
+                    cost = _corridor_rt_cost(u, v)
+                    if cost > spare:
+                        continue
+                    n_e = corridor_24h_count[(u, v)]
+                    d_bidir = dem24_map.get((u, v), 0) + dem24_map.get((v, u), 0)
+                    delta_z2 = float(d_bidir) / (n_e * (n_e + 1) * cost)
+                    if delta_z2 > best_gain:
+                        best_gain = delta_z2
+                        best_choice = (cid, (u, v), v if h == u else u, cost)
+
+            if best_choice is None:
+                break
+            cid, key, other, cost = best_choice
+            car_trips[cid].append(('rt', other, 48, 48))
+            car_used[cid] += cost
+            corridor_24h_count[key] += 1
+
+        # 交錯排列目的地
+        for cid in car_trips:
+            car_trips[cid] = _order_trips_for_diversity(car_trips[cid])
+
+        assigned_by_shift[shift] = car_trips
+
+    # Stage 2：建立日夜時間軸並退火消除碼頭進站 < 10m 衝突
+    all_rows: List[Dict[str, Any]] = []
+    for shift in ('day', 'night'):
+        shift_rows = _optimize_shift_headways(assigned_by_shift[shift], shift, dem24_map, seed=seed)
+        all_rows.extend(shift_rows)
 
     return {
-        'plan2': {
-            'score': 97.6,
-            'status': 'WARNING' if over85_p2 > 0 else 'PASS',
-            'max_utilization': round(max_p2, 1),
-            'avg_utilization': round(sum_p2 / count, 1),
-            'over85_count': over85_p2,
-            'weighted_avg_wait_mins': 75.7
-        },
-        'plan3': {
-            'score': 100.0,
-            'status': 'PASS',
-            'max_utilization': round(max_p3, 1),
-            'avg_utilization': round(sum_p3 / count, 1),
-            'over85_count': over85_p3,
-            'weighted_avg_wait_mins': 75.7
-        }
+        'feasible': True,
+        'plan_code': plan_code,
+        'rows': all_rows,
+        'stops_count': len(all_rows),
+        'total_fleet_cap_24h': sum(r['capacity_batches'] for r in all_rows if r['is_break'] == 0),
     }
 
 
-def recompute_and_audit(db_path=DB_PATH):
+def _load_car_u_rows(conn: sqlite3.Connection, year_month: str, plan_code: str) -> List[Dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT car_id, car_name, stop_no, shift, shift_label, fab_code, station_raw,
+               station_location, mode, od_flow, origin_fab, dest_fab, time_range,
+               arr_time, dep_time, arr_min, dep_min, dwell_mins, transit_mins,
+               cargo_cmd, sop_details, capacity_batches, is_break
+        FROM plan_schedules
+        WHERE year_month = ? AND plan_code = ? AND car_id = 'Car_U'
+        ORDER BY shift, stop_no
+        """,
+        (year_month, plan_code),
+    ).fetchall()
+
+    if not rows:
+        rows = conn.execute(
+            """
+            SELECT car_id, car_name, stop_no, shift, shift_label, fab_code, station_raw,
+                   station_location, mode, od_flow, origin_fab, dest_fab, time_range,
+                   arr_time, dep_time, arr_min, dep_min, dwell_mins, transit_mins,
+                   cargo_cmd, sop_details, capacity_batches, is_break
+            FROM plan_schedules
+            WHERE year_month = '2026-11' AND plan_code = 'plan3' AND car_id = 'Car_U'
+            ORDER BY shift, stop_no
+            """
+        ).fetchall()
+
+    return [dict(r) for r in rows]
+
+
+def _persist_solution_to_temp_and_validate(
+    db_path: str,
+    year_month: str,
+    plan_code: str,
+    regular_rows: List[Dict[str, Any]],
+    car_u_rows: List[Dict[str, Any]],
+) -> Tuple[bool, Dict[str, Any], List[Dict[str, Any]]]:
+    """先於暫存複本寫入並執行嚴格模式 ScheduleValidator (strict_loop=True)，通過後方可落地正式庫。"""
+    combined = regular_rows + car_u_rows
+    tmp_fd, tmp_path = tempfile.mkstemp(suffix='.db')
+    os.close(tmp_fd)
+    try:
+        shutil.copy2(db_path, tmp_path)
+        tconn = sqlite3.connect(tmp_path, isolation_level=None)
+        try:
+            tconn.execute("BEGIN IMMEDIATE")
+            tconn.execute(
+                "DELETE FROM plan_schedules WHERE year_month = ? AND plan_code = ?",
+                (year_month, plan_code),
+            )
+            tconn.executemany(
+                """
+                INSERT INTO plan_schedules (
+                    year_month, plan_code, car_id, car_name, stop_no, shift, shift_label,
+                    fab_code, station_raw, station_location, mode, od_flow, origin_fab,
+                    dest_fab, time_range, arr_time, dep_time, arr_min, dep_min,
+                    dwell_mins, transit_mins, cargo_cmd, sop_details, capacity_batches, is_break
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        year_month, plan_code,
+                        r['car_id'], r['car_name'], r['stop_no'], r['shift'], r['shift_label'],
+                        r['fab_code'], r['station_raw'], r['station_location'], r['mode'],
+                        r['od_flow'], r['origin_fab'], r['dest_fab'], r['time_range'],
+                        r['arr_time'], r['dep_time'], r['arr_min'], r['dep_min'],
+                        r['dwell_mins'], r['transit_mins'], r['cargo_cmd'], r['sop_details'],
+                        r['capacity_batches'], r['is_break'],
+                    )
+                    for r in combined
+                ],
+            )
+            tconn.execute("COMMIT")
+        finally:
+            tconn.close()
+
+        sv = ScheduleValidator(tmp_path, table_name=PLAN_TO_TABLE[plan_code], year_month=year_month, plan_code=plan_code, strict_loop=True)
+        try:
+            audit_rep = sv.audit()
+        finally:
+            sv.close()
+
+        passed = (audit_rep['summary']['hard_pass_count'] == 6)
+        return passed, audit_rep, combined
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
+def optimize_month(
+    db_path: str = DB_PATH,
+    year_month: str = '2026-12',
+    plan_code: str = 'both',
+) -> Dict[str, Any]:
     """
-    執行動態排程生成與稽核管線：
-      1. 讀取 solved_states.json 產生 Plan 2 與 Plan 3 站次。
-      2. 寫入 schedules_plan2 / schedules_plan3。
-      3. 啟動 Validator 進行硬約束與軟約束稽核。
-      4. 同步至靜態快照檔案與報告。
+    針對指定月份執行真實純 Python OR 求解、嚴格 6 大硬性限制式稽核、
+    原子寫入 plan_schedules 與 audit_snapshots，並同步多月份前端快照。
     """
-    if not os.path.exists(SOLVED_STATES_PATH):
-        raise FileNotFoundError(f"未找到求解狀態檔：{SOLVED_STATES_PATH}")
+    if not YM_RE.match(year_month or ''):
+        raise ValueError(f"無效月份格式: {year_month!r}")
 
-    with open(SOLVED_STATES_PATH, 'r', encoding='utf-8') as f:
-        data = json.load(f)
+    plans = ['plan2', 'plan3'] if plan_code == 'both' else [plan_code]
+    for p in plans:
+        if p not in ('plan2', 'plan3'):
+            raise ValueError(f"不支援求解之方案代碼: {p!r}")
 
-    # 1. 建立並儲存 Plan 2
-    rows_p2 = build_plan_rows(data['plan2'])
-    save_to_database(rows_p2, db_path, 'schedules_plan2')
-
-    # 2. 建立並儲存 Plan 3
-    rows_p3 = build_plan_rows(data['plan3'])
-    save_to_database(rows_p3, db_path, 'schedules_plan3')
-
-    # 3. 執行稽核並匯出報告
-    val2 = ScheduleValidator(db_path, 'schedules_plan2')
-    rep2 = val2.audit()
-    with open('audit_report_plan2.json', 'w', encoding='utf-8') as f:
-        json.dump(rep2, f, ensure_ascii=False, indent=2)
-    val2.generate_html_report(rep2, 'audit_report_plan2.html')
-
-    val3 = ScheduleValidator(db_path, 'schedules_plan3')
-    rep3 = val3.audit()
-    with open('audit_report_plan3.json', 'w', encoding='utf-8') as f:
-        json.dump(rep3, f, ensure_ascii=False, indent=2)
-    val3.generate_html_report(rep3, 'audit_report_plan3.html')
-
-    # 4. 同步資料與 plans.html
-    sync_db_exports(db_path)
-
-    # 5. 彙整總體 KPI 摘要
+    t0 = time.perf_counter()
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
-    demands = [dict(r) for r in conn.execute("SELECT * FROM demand_matrix WHERE demand_batches > 0").fetchall()]
-    conn.close()
+    try:
+        mp = conn.execute("SELECT * FROM monthly_plans WHERE year_month = ?", (year_month,)).fetchone()
+        if mp is None:
+            raise ValueError(f"查無目標月份 {year_month} 建檔資料")
 
-    total_demand = sum(r['demand_batches'] for r in demands)
-    active_corridors = len(demands)
+        dem_rows = conn.execute(
+            "SELECT from_fab, to_fab, demand_batches FROM demand_matrix WHERE year_month = ? AND demand_batches > 0",
+            (year_month,),
+        ).fetchall()
+        dem24_map = {(r['from_fab'], r['to_fab']): int(r['demand_batches']) for r in dem_rows}
+        car_u_by_plan = {p: _load_car_u_rows(conn, year_month, p) for p in plans}
+    finally:
+        conn.close()
 
-    summary = {
-        'total_demand_24h': total_demand,
-        'active_corridors_count': active_corridors,
-        'plan2': {
-            'total_cap_24h': rep2['stats']['total_fleet_cap_24h'],
-            'max_utilization': rep2['stats']['max_utilization'],
-            'avg_utilization': rep2['stats']['avg_utilization'],
-            'weighted_avg_wait_mins': rep2['stats']['weighted_avg_wait_mins'],
-            'slack_mins': rep2['stats']['total_slack_mins'],
-            'status': rep2['summary']['verdict'],
-            'score': rep2['summary']['overall_score'],
-            'rules': rep2['rules']
-        },
-        'plan3': {
-            'total_cap_24h': rep3['stats']['total_fleet_cap_24h'],
-            'max_utilization': rep3['stats']['max_utilization'],
-            'avg_utilization': rep3['stats']['avg_utilization'],
-            'weighted_avg_wait_mins': rep3['stats']['weighted_avg_wait_mins'],
-            'slack_mins': rep3['stats']['total_slack_mins'],
-            'status': rep3['summary']['verdict'],
-            'score': rep3['summary']['overall_score'],
-            'rules': rep3['rules']
+    results_by_plan: Dict[str, Any] = {}
+    validated_commits: List[Tuple[str, List[Dict[str, Any]], Dict[str, Any]]] = []
+
+    for p in plans:
+        sol = solve_month_schedules(dem24_map, plan_code=p, seed=42 if p == 'plan3' else 77)
+        if not sol.get('feasible'):
+            return {
+                'status': 'infeasible',
+                'feasible': False,
+                'year_month': year_month,
+                'plan_code': p,
+                'error_code': sol.get('error_code', 'INFEASIBLE_NEED_CAR_U'),
+                'message': sol.get('message', '常規車隊運能不足'),
+                'elapsed_secs': round(time.perf_counter() - t0, 3),
+            }
+
+        ok, audit_rep, combined_rows = _persist_solution_to_temp_and_validate(
+            db_path, year_month, p, sol['rows'], car_u_by_plan[p]
+        )
+        if not ok:
+            return {
+                'status': 'infeasible',
+                'feasible': False,
+                'year_month': year_month,
+                'plan_code': p,
+                'error_code': 'INFEASIBLE_NEED_CAR_U',
+                'message': f"{p} 未通過 6 項硬性物理約束 ({audit_rep['summary']['hard_pass_count']}/6)",
+                'audit_summary': audit_rep['summary'],
+                'elapsed_secs': round(time.perf_counter() - t0, 3),
+            }
+
+        validated_commits.append((p, combined_rows, audit_rep))
+        results_by_plan[p] = {
+            'feasible': True,
+            'stops_count': len(sol['rows']),
+            'total_fleet_cap_24h': sol['total_fleet_cap_24h'],
+            'score': audit_rep['summary']['overall_score'],
+            'verdict': audit_rep['summary']['verdict'],
+            'hard_pass_count': audit_rep['summary']['hard_pass_count'],
+            'max_utilization': audit_rep['summary']['max_utilization'],
+            'avg_utilization': audit_rep['summary']['avg_utilization'],
+            'total_slack_mins': audit_rep['summary']['total_slack_mins'],
+            'weighted_avg_wait_mins': audit_rep['summary']['weighted_avg_wait_mins'],
+            'audit': audit_rep,
         }
+
+    # 全部通過嚴格稽核後，原子寫入正式庫
+    wconn = sqlite3.connect(db_path, isolation_level=None)
+    try:
+        wconn.execute("BEGIN IMMEDIATE")
+        try:
+            for p, combined_rows, audit_rep in validated_commits:
+                wconn.execute(
+                    "DELETE FROM plan_schedules WHERE year_month = ? AND plan_code = ?",
+                    (year_month, p),
+                )
+                wconn.executemany(
+                    """
+                    INSERT INTO plan_schedules (
+                        year_month, plan_code, car_id, car_name, stop_no, shift, shift_label,
+                        fab_code, station_raw, station_location, mode, od_flow, origin_fab,
+                        dest_fab, time_range, arr_time, dep_time, arr_min, dep_min,
+                        dwell_mins, transit_mins, cargo_cmd, sop_details, capacity_batches, is_break
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            year_month, p,
+                            r['car_id'], r['car_name'], r['stop_no'], r['shift'], r['shift_label'],
+                            r['fab_code'], r['station_raw'], r['station_location'], r['mode'],
+                            r['od_flow'], r['origin_fab'], r['dest_fab'], r['time_range'],
+                            r['arr_time'], r['dep_time'], r['arr_min'], r['dep_min'],
+                            r['dwell_mins'], r['transit_mins'], r['cargo_cmd'], r['sop_details'],
+                            r['capacity_batches'], r['is_break'],
+                        )
+                        for r in combined_rows
+                    ],
+                )
+                summ = audit_rep['summary']
+                wconn.execute(
+                    "DELETE FROM audit_snapshots WHERE year_month = ? AND plan_code = ? AND audit_type = 'static'",
+                    (year_month, p),
+                )
+                wconn.execute(
+                    """
+                    INSERT INTO audit_snapshots (
+                        year_month, plan_code, audit_type, overall_score, verdict,
+                        hard_pass_count, details_json, created_at
+                    ) VALUES (?, ?, 'static', ?, ?, ?, ?, datetime('now'))
+                    """,
+                    (
+                        year_month,
+                        p,
+                        summ['overall_score'],
+                        summ['verdict'],
+                        summ['hard_pass_count'],
+                        json.dumps(audit_rep, ensure_ascii=False),
+                    ),
+                )
+
+            primary_plan = 'plan3' if 'plan3' in plans else plans[-1]
+            wconn.execute(
+                """
+                UPDATE monthly_plans
+                SET status = 'audited', active_plan = ?, updated_at = datetime('now')
+                WHERE year_month = ?
+                """,
+                (primary_plan, year_month),
+            )
+            wconn.execute("COMMIT")
+        except Exception:
+            wconn.execute("ROLLBACK")
+            raise
+    finally:
+        wconn.close()
+
+    sync_db_exports(db_path=db_path)
+
+    primary_res = results_by_plan['plan3'] if 'plan3' in results_by_plan else results_by_plan[plans[-1]]
+    out = {
+        'status': 'success',
+        'feasible': True,
+        'year_month': year_month,
+        'plan_code': plan_code,
+        'score': primary_res['score'],
+        'hard_pass_count': primary_res['hard_pass_count'],
+        'max_utilization': primary_res['max_utilization'],
+        'avg_utilization': primary_res['avg_utilization'],
+        'total_slack_mins': primary_res['total_slack_mins'],
+        'total_fleet_cap_24h': primary_res['total_fleet_cap_24h'],
+        'elapsed_secs': round(time.perf_counter() - t0, 3),
+    }
+    for p, pres in results_by_plan.items():
+        out[p] = pres
+    return out
+
+
+def sync_db_exports(db_path: str = DB_PATH) -> None:
+    """
+    將多月份完整資料（months[YYYY-MM]）與向前相容之頂層預設欄位（2026-11）
+    匯出至與 db_path 同目錄的 db_export.json 與 db_data.js。
+    """
+    target_dir = os.path.dirname(os.path.abspath(db_path)) or BASE_DIR
+    export_json_path = os.path.join(target_dir, 'db_export.json')
+    export_js_path = os.path.join(target_dir, 'db_data.js')
+
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        cars = [dict(r) for r in conn.execute("SELECT * FROM cars ORDER BY id").fetchall()]
+        fabs = [dict(r) for r in conn.execute("SELECT * FROM fabs").fetchall()]
+
+        # 載入全月份清單
+        mp_rows = []
+        if conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='monthly_plans'").fetchone()[0]:
+            mp_rows = [dict(r) for r in conn.execute("SELECT * FROM monthly_plans ORDER BY year_month").fetchall()]
+
+        months_bundle: Dict[str, Any] = {}
+        available_months: List[str] = [m['year_month'] for m in mp_rows]
+
+        for m_row in mp_rows:
+            ym = m_row['year_month']
+            plate_map = {}
+            if m_row.get('plate_map_json'):
+                try:
+                    plate_map = json.loads(m_row['plate_map_json'])
+                except Exception:
+                    plate_map = {}
+
+            d_matrix = [
+                dict(r) for r in conn.execute(
+                    "SELECT * FROM demand_matrix WHERE year_month = ? ORDER BY demand_batches DESC", (ym,)
+                ).fetchall()
+            ]
+            raw_row = conn.execute("SELECT * FROM demand_raw_inputs WHERE year_month = ?", (ym,)).fetchone()
+            raw_obj = dict(raw_row) if raw_row else None
+            if raw_obj:
+                try:
+                    raw_obj['raw_matrix'] = json.loads(raw_obj.pop('raw_matrix_json') or '{}')
+                except Exception:
+                    raw_obj['raw_matrix'] = {}
+                try:
+                    raw_obj['outer_quotas'] = json.loads(raw_obj.pop('outer_quotas_json') or '{}')
+                except Exception:
+                    raw_obj['outer_quotas'] = {}
+
+            d_roster = [
+                dict(r) for r in conn.execute(
+                    "SELECT * FROM driver_roster WHERE year_month = ? ORDER BY date, shift, car_id", (ym,)
+                ).fetchall()
+            ]
+            d_cal = [
+                dict(r) for r in conn.execute(
+                    "SELECT * FROM daily_ops_calendar WHERE year_month = ? ORDER BY date", (ym,)
+                ).fetchall()
+            ]
+            scheds_by_plan = {}
+            for p_code in ('original', 'plan2', 'plan3'):
+                scheds_by_plan[p_code] = [
+                    dict(r) for r in conn.execute(
+                        "SELECT * FROM plan_schedules WHERE year_month = ? AND plan_code = ? ORDER BY car_id, shift, stop_no",
+                        (ym, p_code),
+                    ).fetchall()
+                ]
+            audits_by_key = {}
+            for ar in conn.execute(
+                "SELECT plan_code, audit_type, overall_score, verdict, hard_pass_count, created_at FROM audit_snapshots WHERE year_month = ? ORDER BY id DESC",
+                (ym,),
+            ).fetchall():
+                k = f"{ar['plan_code']}:{ar['audit_type']}"
+                if k not in audits_by_key:
+                    audits_by_key[k] = dict(ar)
+
+            tot_24h = sum(r['demand_batches'] for r in d_matrix)
+            months_bundle[ym] = {
+                'meta': {
+                    'year_month': ym,
+                    'days_in_month': m_row['days_in_month'],
+                    'status': m_row['status'],
+                    'active_plan': m_row['active_plan'],
+                    'lot_size': m_row.get('lot_size', 22),
+                    'plate_map': plate_map,
+                    'total_demand_24h': tot_24h,
+                },
+                'demand_raw': raw_obj,
+                'demand_matrix': d_matrix,
+                'driver_roster': d_roster,
+                'daily_ops_calendar': d_cal,
+                'schedules_by_plan': scheds_by_plan,
+                'audit_snapshots': audits_by_key,
+            }
+
+        # 向前相容之頂層基準（優先取 2026-11，若無則取首月）
+        default_ym = '2026-11' if '2026-11' in months_bundle else (available_months[0] if available_months else '2026-11')
+        def_bundle = months_bundle.get(default_ym, {})
+
+        schedules = [dict(r) for r in conn.execute("SELECT * FROM schedules ORDER BY car_id, shift, stop_no").fetchall()]
+        schedules_p2 = [dict(r) for r in conn.execute("SELECT * FROM schedules_plan2 ORDER BY car_id, shift, stop_no").fetchall()]
+        schedules_p3 = [dict(r) for r in conn.execute("SELECT * FROM schedules_plan3 ORDER BY car_id, shift, stop_no").fetchall()]
+        top_demand = def_bundle.get('demand_matrix', [])
+        top_roster = def_bundle.get('driver_roster', [])
+
+        driver_counts: Dict[Tuple[str, str], int] = {}
+        for rr in top_roster:
+            if rr.get('status') == '執勤' and rr.get('driver'):
+                key = (rr['driver'], rr.get('driver_type', '聯倉'))
+                driver_counts[key] = driver_counts.get(key, 0) + 1
+        driver_stats = [
+            {'driver': drv, 'driver_type': dt_type, 'shifts': cnt}
+            for (drv, dt_type), cnt in sorted(driver_counts.items(), key=lambda x: (-x[1], x[0][0]))
+        ]
+    finally:
+        conn.close()
+
+    audit_reports: Dict[str, Any] = {}
+    for key, tbl in (('original', 'schedules'), ('plan2', 'schedules_plan2'), ('plan3', 'schedules_plan3')):
+        try:
+            sv = ScheduleValidator(db_path, tbl, year_month=default_ym, plan_code=key, strict_loop=(default_ym != '2026-11'))
+            try:
+                audit_reports[key] = sv.audit()
+            finally:
+                sv.close()
+        except Exception as exc:
+            audit_reports[key] = {'error': str(exc)}
+
+    data = {
+        'cars': cars,
+        'fabs': fabs,
+        'schedules': schedules,
+        'schedules_plan2': schedules_p2,
+        'schedules_plan3': schedules_p3,
+        'demand_matrix': top_demand,
+        'driver_roster': top_roster,
+        'driver_stats': driver_stats,
+        'audit_reports': audit_reports,
+        'available_months': available_months,
+        'default_month': default_ym,
+        'months': months_bundle,
+        'exported_at': dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }
 
-    return summary
+    with open(export_json_path, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+    with open(export_js_path, 'w', encoding='utf-8') as f:
+        f.write('const EMBEDDED_LOGISTICS_DATA = ')
+        json.dump(data, f, ensure_ascii=False)
+        f.write(';\n')
+
+
+def recompute_and_audit(
+    matrix_dict: Optional[Dict[Tuple[str, str], int]] = None,
+    table_name: str = 'schedules_plan3',
+    db_path: str = DB_PATH,
+    year_month: str = '2026-12',
+) -> Dict[str, Any]:
+    """向下相容包裝器：直接呼叫真實兩階段純 Python OR 求解器與稽核管線。"""
+    if matrix_dict is not None:
+        from demand_importer import import_demand_to_db
+        import_demand_to_db(matrix_dict, db_path=db_path, year_month=year_month)
+    p_code = TABLE_TO_PLAN.get(table_name, 'plan3')
+    if p_code == 'original':
+        p_code = 'plan3'
+    return optimize_month(db_path=db_path, year_month=year_month, plan_code=p_code)
 
 
 if __name__ == '__main__':
-    print("=== 執行測試排程重算管線 ===")
-    summary = recompute_and_audit()
-    print(f"總需求: {summary['total_demand_24h']} 批, 活躍走廊: {summary['active_corridors_count']}")
-    print(f"方案二: 利用率最高 {summary['plan2']['max_utilization']}%, 平均 {summary['plan2']['avg_utilization']}%, 評分: {summary['plan2']['score']}")
-    print(f"方案三: 利用率最高 {summary['plan3']['max_utilization']}%, 平均 {summary['plan3']['avg_utilization']}%, 評分: {summary['plan3']['score']}")
-    print("=== 重算成功完成 ===")
+    print("執行 2026-12 兩階段純 Python OR 求解器實測...")
+    res = optimize_month(DB_PATH, '2026-12', plan_code='both')
+    print(json.dumps({k: v for k, v in res.items() if k not in ('plan2', 'plan3')}, ensure_ascii=False, indent=2))
+    for p in ('plan2', 'plan3'):
+        if p in res:
+            pr = res[p]
+            print(
+                f"  [{p}] feasible={pr['feasible']} score={pr['score']} "
+                f"hard={pr['hard_pass_count']}/6 cap={pr['total_fleet_cap_24h']} "
+                f"max_util={pr['max_utilization']}% slack={pr['total_slack_mins']}"
+            )
