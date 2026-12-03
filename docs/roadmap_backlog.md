@@ -26,7 +26,7 @@
 ## 三、 PR #2：多月份蜂巢式架構重構計畫（`feat/multi-month-hive-architecture`）
 
 ### M1 — 資料層月度化、基準遷移與實戰月建檔（資料架構師）
-- [ ] **先跑四關審查**：依 `four-gate-logistics-review` 鎖定多月份 SQLite Schema 與 REST API 契約
+- [x] **先跑四關審查**：依 `four-gate-logistics-review` 鎖定多月份 SQLite Schema 與 REST API 契約（審查定案：docs/four_gate_review_pr2.md，commit 8dbf1b4）
 - [ ] 新增月度控制與擴充資料表：`monthly_plans`、`demand_raw_inputs`、`plan_schedules`、`daily_ops_calendar`、`audit_snapshots`，並為 `demand_matrix` 與 `driver_roster` 加上 `year_month` 索引；清理庫內過時 `schedules_test*` 暫存表
 - [ ] 無損遷移既有 `2026-11` 資料（30 天 / 360 筆班表 / 5,742 批需求 / 原方案 5,952 批 / 方案三 100.0 分）至 `year_month = '2026-11'`
 - [ ] 建檔 `2026-12` 實戰月份（31 天）：寫入格式 2 單向委工原表（3,083 批 → 內廠往返 6,166 批＋嘉晶外廠 288 批＝ 6,454 批）、31 天司機班表（18 位司機與月度輪調車牌 `A:KPC-6586` 等），並於 `daily_ops_calendar` 將 `2026-12-07`～`2026-12-10` 標記為 `planned_suspend`（計畫暫停運送）
