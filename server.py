@@ -688,54 +688,197 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                 })
 
             if path == '/api/car_od_summary':
+                car_id = qs.get('car_id', ['ALL'])[0]
+                shift = qs.get('shift', ['all'])[0].lower()
                 table = qs.get('table', ['schedules'])[0]
                 _validate_table_param(table, allow_actual=True)
                 ym, date_str = _resolve_legacy_month(qs)
-                if table == 'actual':
-                    base_table = qs.get('base_table', ['schedules_plan3'])[0]
-                    _validate_table_param(base_table)
-                    shift = qs.get('shift', ['all'])[0]
-                    act_rows = get_actual_schedules(
-                        DB_PATH, date_str=date_str, shift=shift, base_table=base_table, year_month=ym
-                    )
-                    by_car_a: Dict[str, Any] = {}
-                    for r in act_rows:
-                        if r.get('is_break') == 1:
-                            continue
-                        cid = r['car_id']
-                        entry = by_car_a.setdefault(cid, {'car_id': cid, 'car_name': r['car_name'], 'od_caps': {}, 'total_cap': 0})
-                        for o, d, b in parse_od_pairs(r):
-                            k = f"{o} ➔ {d}"
-                            entry['od_caps'][k] = entry['od_caps'].get(k, 0) + b
-                            entry['total_cap'] += b
-                    return self.send_json(list(by_car_a.values()))
-                plan_code = TABLE_TO_PLAN[table]
+
                 conn = sqlite3.connect(DB_PATH)
                 conn.row_factory = sqlite3.Row
                 try:
-                    cnt = conn.execute(
-                        "SELECT COUNT(*) FROM plan_schedules WHERE year_month=? AND plan_code=?", (ym, plan_code)
-                    ).fetchone()[0]
-                    rows = (
-                        conn.execute(
-                            "SELECT * FROM plan_schedules WHERE year_month=? AND plan_code=? AND is_break=0 ORDER BY car_id, stop_no",
-                            (ym, plan_code),
-                        ).fetchall()
-                        if cnt > 0
-                        else conn.execute(f"SELECT * FROM {table} WHERE is_break=0 ORDER BY car_id, stop_no").fetchall()
-                    )
+                    dem_rows = conn.execute(
+                        "SELECT from_fab, to_fab, demand_batches, demand_shift_batches FROM demand_matrix WHERE year_month = ?",
+                        (ym,),
+                    ).fetchall()
+                    demand_lookup = {
+                        (r['from_fab'], r['to_fab']): {
+                            'demand_batches': int(r['demand_batches'] or 0),
+                            'demand_shift_batches': int(r['demand_shift_batches'] or (int(r['demand_batches'] or 0) // 2)),
+                        }
+                        for r in dem_rows
+                    }
+
+                    if table == 'actual':
+                        base_table = qs.get('base_table', ['schedules_plan3'])[0]
+                        _validate_table_param(base_table)
+                        rows = get_actual_schedules(
+                            DB_PATH, date_str=date_str, shift=shift, base_table=base_table, year_month=ym
+                        )
+                    else:
+                        plan_code = TABLE_TO_PLAN[table]
+                        cnt = conn.execute(
+                            "SELECT COUNT(*) FROM plan_schedules WHERE year_month=? AND plan_code=?", (ym, plan_code)
+                        ).fetchone()[0]
+                        if cnt > 0:
+                            raw_rows = conn.execute(
+                                "SELECT * FROM plan_schedules WHERE year_month=? AND plan_code=? ORDER BY car_id, shift, stop_no",
+                                (ym, plan_code),
+                            ).fetchall()
+                        else:
+                            raw_rows = conn.execute(
+                                f"SELECT * FROM {table} ORDER BY car_id, shift, stop_no"
+                            ).fetchall()
+                        rows = [dict(r) for r in raw_rows]
                 finally:
                     conn.close()
-                by_car: Dict[str, Any] = {}
-                for r in rows:
-                    rd = dict(r)
-                    cid = rd['car_id']
-                    entry = by_car.setdefault(cid, {'car_id': cid, 'car_name': rd['car_name'], 'od_caps': {}, 'total_cap': 0})
-                    for o, d, b in parse_od_pairs(rd):
-                        k = f"{o} ➔ {d}"
-                        entry['od_caps'][k] = entry['od_caps'].get(k, 0) + b
-                        entry['total_cap'] += b
-                return self.send_json(list(by_car.values()))
+
+                rows = [
+                    r for r in rows
+                    if (car_id == 'ALL' or r.get('car_id') == car_id)
+                    and (shift == 'all' or str(r.get('shift', '')).lower() == shift)
+                ]
+                rows.sort(key=lambda r: (
+                    str(r.get('car_id', '')),
+                    0 if str(r.get('shift', '')).lower() == 'day' else 1,
+                    int(r.get('stop_no') or 0),
+                ))
+
+                break_rows = [r for r in rows if int(r.get('is_break') or 0) == 1]
+                op_rows = [r for r in rows if int(r.get('is_break') or 0) == 0]
+                dep_rows = [r for r in op_rows if int(r.get('capacity_batches') or 0) > 0]
+                unload_rows = [r for r in op_rows if int(r.get('capacity_batches') or 0) == 0]
+
+                direct_all = [r for r in op_rows if '專車' in str(r.get('mode') or '')]
+                direct_dep = [r for r in dep_rows if '專車' in str(r.get('mode') or '')]
+                loop_all = [r for r in op_rows if '專車' not in str(r.get('mode') or '')]
+                loop_dep = [r for r in dep_rows if '專車' not in str(r.get('mode') or '')]
+
+                eff_direct_dep = [
+                    r for r in dep_rows
+                    if ('專車' in str(r.get('mode') or ''))
+                    or ('專車' in str(r.get('od_flow') or ''))
+                    or ('專車' in str(r.get('cargo_cmd') or ''))
+                ]
+                eff_direct_ids = {id(r) for r in eff_direct_dep}
+                eff_loop_dep = [r for r in dep_rows if id(r) not in eff_direct_ids]
+
+                meal_rows = [
+                    r for r in break_rows
+                    if r.get('fab_code') == '休息用餐' or ('休息' in str(r.get('mode') or ''))
+                ]
+                handover_rows = [
+                    r for r in break_rows
+                    if r.get('fab_code') == '交接整備' or ('交接' in str(r.get('mode') or ''))
+                ]
+
+                meal_mins = sum(int(r.get('dwell_mins') or 0) for r in meal_rows)
+                handover_mins = sum(int(r.get('dwell_mins') or 0) for r in handover_rows)
+                op_dwell_mins = sum(int(r.get('dwell_mins') or 0) for r in op_rows)
+                transit_mins = sum(int(r.get('transit_mins') or 0) for r in op_rows)
+
+                direct_cap = sum(int(r.get('capacity_batches') or 0) for r in direct_dep)
+                loop_cap = sum(int(r.get('capacity_batches') or 0) for r in loop_dep)
+                total_cap = direct_cap + loop_cap
+
+                od_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+                od_flow_records = 0
+                for r in dep_rows:
+                    pairs = parse_od_pairs(r)
+                    for orig, target, cap_each in pairs:
+                        od_flow_records += 1
+                        key = (orig, target)
+                        if key not in od_map:
+                            od_map[key] = {
+                                'from_fab': orig,
+                                'to_fab': target,
+                                'trips': 0,
+                                'capacity': 0,
+                                'modes': set(),
+                                'stops_day': [],
+                            }
+                        od_map[key]['trips'] += 1
+                        od_map[key]['capacity'] += int(cap_each)
+                        od_map[key]['modes'].add(str(r.get('mode') or ''))
+                        if str(r.get('shift', '')).lower() == 'day' or shift != 'all':
+                            cname = str(r.get('car_name') or r.get('car_id') or '').replace('Car ', '')
+                            tag = (
+                                f"{cname}#{r.get('stop_no')} {r.get('dep_time')}({cap_each}批)"
+                                if car_id == 'ALL'
+                                else f"#{r.get('stop_no')} {r.get('dep_time')}({r.get('mode')}:{cap_each}批)"
+                            )
+                            od_map[key]['stops_day'].append(tag)
+
+                scale_to_24h = 2 if shift != 'all' else 1
+                corridors = []
+                for v in sorted(od_map.values(), key=lambda x: (-x['capacity'], x['from_fab'], x['to_fab'])):
+                    d_info = demand_lookup.get((v['from_fab'], v['to_fab']), {})
+                    d24 = int(d_info.get('demand_batches', 0))
+                    d_shift = int(d_info.get('demand_shift_batches', d24 // 2))
+                    d_bench = d24 if shift == 'all' else d_shift
+                    cap_v = v['capacity']
+                    corridors.append({
+                        'from_fab': v['from_fab'],
+                        'to_fab': v['to_fab'],
+                        'modes': sorted(v['modes']),
+                        'trips': v['trips'],
+                        'capacity': cap_v,
+                        'trips_12h': v['trips'] if shift != 'all' else (v['trips'] // 2),
+                        'cap_12h': cap_v if shift != 'all' else (cap_v // 2),
+                        'trips_24h': v['trips'] * scale_to_24h,
+                        'cap_24h': cap_v * scale_to_24h,
+                        'car_share_pct': round((cap_v / total_cap) * 1000) / 10 if total_cap > 0 else 0,
+                        'demand_bench': d_bench,
+                        'demand_24h': d24,
+                        'demand_contribution_pct': round((cap_v / d_bench) * 1000) / 10 if d_bench > 0 else 0,
+                        'stops_detail': v['stops_day'],
+                    })
+
+                return self.send_json({
+                    'car_id': car_id,
+                    'shift': shift,
+                    'year_month': ym,
+                    'total_stops': len(rows),
+                    'operating_stops': len(op_rows),
+                    'departing_stops': len(dep_rows),
+                    'unload_only_stops': len(unload_rows),
+                    'unload_stops_detail': [
+                        f"#{r.get('stop_no')} {r.get('fab_code')} ({r.get('time_range')})"
+                        for r in unload_rows
+                        if shift != 'all' or str(r.get('shift', '')).lower() == 'day'
+                    ],
+                    'break_stops': len(break_rows),
+                    'direct_mode_stops': len(direct_all),
+                    'direct_departing_trips': len(direct_dep),
+                    'direct_capacity': direct_cap,
+                    'eff_direct_trips': len(eff_direct_dep),
+                    'eff_direct_capacity': sum(int(r.get('capacity_batches') or 0) for r in eff_direct_dep),
+                    'loop_mode_stops': len(loop_all),
+                    'loop_departing_trips': len(loop_dep),
+                    'loop_capacity': loop_cap,
+                    'eff_loop_trips': len(eff_loop_dep),
+                    'eff_loop_capacity': sum(int(r.get('capacity_batches') or 0) for r in eff_loop_dep),
+                    'total_capacity': total_cap,
+                    'od_flow_records': od_flow_records,
+                    'meal_break_stops': len(meal_rows),
+                    'meal_break_mins': meal_mins,
+                    'meal_break_detail': [
+                        f"#{r.get('stop_no')} {r.get('time_range')} ({r.get('dwell_mins')}m)"
+                        for r in meal_rows
+                        if shift != 'all' or str(r.get('shift', '')).lower() == 'day'
+                    ],
+                    'handover_stops': len(handover_rows),
+                    'handover_mins': handover_mins,
+                    'handover_detail': [
+                        f"#{r.get('stop_no')} {r.get('time_range')} ({r.get('dwell_mins')}m)"
+                        for r in handover_rows
+                        if shift != 'all' or str(r.get('shift', '')).lower() == 'day'
+                    ],
+                    'total_break_mins': meal_mins + handover_mins,
+                    'operating_dwell_mins': op_dwell_mins,
+                    'transit_mins': transit_mins,
+                    'corridors': corridors,
+                })
 
             if path == '/api/export_json':
                 table = qs.get('table', ['schedules'])[0]

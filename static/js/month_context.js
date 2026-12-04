@@ -144,13 +144,17 @@
     }
 
     try {
-      const [demRes, rosRes, calRes] = await Promise.all([
+      const [demRes, rosRes, calRes, p3Res, p2Res, origRes] = await Promise.all([
         fetch(`/api/months/${ym}/demand?format=matrix`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
         fetch(`/api/months/${ym}/roster`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
         fetch(`/api/months/${ym}/calendar`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        fetch(`/api/months/${ym}/schedule?plan=plan3`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        fetch(`/api/months/${ym}/schedule?plan=plan2`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        fetch(`/api/months/${ym}/schedule?plan=original`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
       ]);
       const emb = _getEmbedded();
       const embMonth = (emb && emb.months && emb.months[ym]) || {};
+      const embSched = embMonth.schedules_by_plan || {};
       const bundle = {
         meta: state.monthsMeta[ym] || embMonth.meta || { year_month: ym, days_in_month: daysInMonth(ym) },
         demand: demRes,
@@ -167,6 +171,11 @@
         driver_roster: (rosRes && rosRes.rows) || embMonth.driver_roster || [],
         calendar: calRes,
         daily_ops_calendar: (calRes && calRes.days) || embMonth.daily_ops_calendar || [],
+        schedules_by_plan: {
+          original: (origRes && origRes.rows && origRes.rows.length) ? origRes.rows : (embSched.original || []),
+          plan2: (p2Res && p2Res.rows && p2Res.rows.length) ? p2Res.rows : (embSched.plan2 || []),
+          plan3: (p3Res && p3Res.rows && p3Res.rows.length) ? p3Res.rows : (embSched.plan3 || []),
+        },
       };
       if (demRes && state.monthsMeta[ym]) {
         state.monthsMeta[ym].total_demand_24h = demRes.total_24h_batches;
@@ -292,6 +301,9 @@
     }
     state.initialized = true;
     renderTopContextBar();
+    if (typeof global.onLogisticsMonthChanged === 'function') {
+      await global.onLogisticsMonthChanged(state.activeMonth, state.activeDate, state.monthDetails[state.activeMonth]);
+    }
     global.dispatchEvent(new CustomEvent('logistics:month-changed', {
       detail: { yearMonth: state.activeMonth, date: state.activeDate, bundle: state.monthDetails[state.activeMonth] },
     }));

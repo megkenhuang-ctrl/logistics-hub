@@ -31,6 +31,14 @@
     if (hdrSub) {
       hdrSub.textContent = `完整數位化 ${yearMonth} 全月 (${daysCnt} 天) 車輛調度、執勤司機排班、日夜班輪替及出勤工時統計分析。`;
     }
+    const statsSub = document.getElementById('rosterDriverStatsSub');
+    if (statsSub) {
+      statsSub.textContent = `統計 ${yearMonth} 月份各司機總執勤班次、日夜班輪值分佈、主責車輛與累計工時估算。`;
+    }
+    const matSub = document.getElementById('rosterMatrixSub');
+    if (matSub && dates.length > 0) {
+      matSub.textContent = `展示 ${dates[0].replace(/-/g, '/')}～${dates[dates.length - 1].slice(5).replace(/-/g, '/')} 全月 (${daysCnt} 天) 每日、日夜雙班 6 輛車之執勤司機全景排程。`;
+    }
     const trendHdr = document.getElementById('trendChartTitle');
     if (trendHdr) {
       trendHdr.textContent = `${yearMonth} 全月 ${daysCnt} 天實際動態運能趨勢 (${daysCnt}-Day Actual Fleet Capacity vs. Demand)`;
@@ -158,10 +166,14 @@
     const ctx = global.LogisticsMonthCtx;
     if (!ctx || !yearMonth) return;
 
+    const baseTbl = (typeof global.actualOpsBaseTable === 'string' && global.actualOpsBaseTable)
+      ? global.actualOpsBaseTable
+      : 'schedules_plan3';
+
     let trendData = null;
     if (!ctx.state.offlineMode) {
       try {
-        const resp = await fetch(`/api/monthly_trend?month=${encodeURIComponent(yearMonth)}&table=schedules_plan3`, { cache: 'no-store' });
+        const resp = await fetch(`/api/monthly_trend?month=${encodeURIComponent(yearMonth)}&table=${encodeURIComponent(baseTbl)}`, { cache: 'no-store' });
         if (resp.ok) trendData = await resp.json();
       } catch (_e) { /* fallback */ }
     }
@@ -172,7 +184,7 @@
       const totDem = (bundle.meta && bundle.meta.total_demand_24h) || 0;
       const calMap = {};
       for (const c of (bundle.daily_ops_calendar || [])) calMap[c.date] = c.ops_mode;
-      const scheds = (bundle.schedules_by_plan && (bundle.schedules_by_plan.plan3 || bundle.schedules_by_plan.original)) || [];
+      const scheds = (bundle.schedules_by_plan && (bundle.schedules_by_plan.plan3 || bundle.schedules_by_plan.plan2 || bundle.schedules_by_plan.original)) || [];
       const carCap = { day: {}, night: {} };
       for (const s of scheds) {
         if (s.is_break === 1) continue;
@@ -188,14 +200,18 @@
         return { date: d, total_cap: tCap, demand: isSusp ? 0 : totDem, ops_mode: isSusp ? 'planned_suspend' : 'normal', is_planned_suspend: isSusp };
       });
       const normD = details.filter(x => !x.is_planned_suspend);
+      const avgNormCap = normD.length ? (normD.reduce((a, b) => a + b.total_cap, 0) / normD.length) : 0;
       const avgAll = details.length ? (details.reduce((a, b) => a + b.total_cap, 0) / details.length).toFixed(1) : 0;
+      const avgRate = (normD.length && totDem > 0) ? Number(((avgNormCap / totDem) * 100).toFixed(1)) : 0;
       trendData = {
+        total_demand_24h: totDem,
         dates,
         total_caps: details.map(x => x.total_cap),
         demands: details.map(x => x.demand),
         details,
         monthly_stats: {
           avg_daily_cap: Number(avgAll),
+          avg_fulfillment_rate: avgRate,
           normal_days_count: normD.length,
           planned_suspend_days_count: details.length - normD.length,
           days_above_demand: normD.filter(x => x.total_cap >= totDem).length,
@@ -204,8 +220,23 @@
     }
 
     const st = trendData.monthly_stats || {};
+    const kpiDem = document.getElementById('trendKpiDemand');
+    if (kpiDem) {
+      const demVal = trendData.total_demand_24h ?? (bundle && bundle.meta && bundle.meta.total_demand_24h) ?? 0;
+      kpiDem.textContent = `${ctx.formatNum(demVal)} 批`;
+    }
     const kpiAvg = document.getElementById('trendKpiAvgCap');
-    if (kpiAvg) kpiAvg.textContent = `${ctx.formatNum(st.avg_daily_cap || 0)} 批`;
+    if (kpiAvg) kpiAvg.textContent = `${ctx.formatNum(Math.round(st.avg_daily_cap || 0))} 批`;
+    const kpiRate = document.getElementById('trendKpiAvgRate');
+    if (kpiRate) {
+      const rate = st.avg_fulfillment_rate;
+      if (rate !== undefined && rate !== null) {
+        kpiRate.textContent = `${rate}%`;
+        kpiRate.className = `text-sm font-bold font-mono ${rate >= 100 ? 'text-emerald-400' : 'text-amber-400'}`;
+      } else {
+        kpiRate.textContent = '--%';
+      }
+    }
     const kpiPass = document.getElementById('trendKpiPassDays');
     if (kpiPass) {
       const normCnt = st.normal_days_count ?? (trendData.dates || []).length;

@@ -50,19 +50,15 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="font-black text-base lg:text-lg text-white tracking-wide">廠區物流排程優化方案全景報告</h1>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">原基準 vs. 方案二 (雙層重構) vs. 方案三 (剛性100%合規)</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">原基準 vs. 兩階段最佳化方案 (Stage 1 + Stage 2)</span>
           </div>
-          <p class="text-xs text-slate-400 hidden sm:block">Logistics Schedule Diagnosis & Dual-Plan Architectural Evaluation</p>
+          <p class="text-xs text-slate-400 hidden sm:block">Logistics Schedule Diagnosis & Two-Stage Optimization Evaluation</p>
         </div>
       </div>
       <div class="flex items-center gap-2.5">
-        <a href="audit_report_plan2.html" class="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/40 hover:bg-emerald-900/60 text-xs text-emerald-300 border border-emerald-500/40 transition">
-          <i class="fa-solid fa-file-shield text-emerald-400"></i>
-          <span>方案二驗收報告 (100% PASS)</span>
-        </a>
         <a href="audit_report_plan3.html" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-xs text-indigo-300 border border-indigo-500/40 transition">
           <i class="fa-solid fa-shield-halved text-indigo-400"></i>
-          <span>方案三驗收報告 (100% PASS)</span>
+          <span>兩階段最佳化驗收報告 (100% PASS)</span>
         </a>
         <a href="spec.html" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 transition">
           <i class="fa-solid fa-book text-amber-400"></i>
@@ -94,14 +90,11 @@
       <a href="#sec-diagnosis" class="px-3 py-1 rounded-full bg-slate-700/80 hover:bg-slate-600 text-slate-200 shrink-0 transition flex items-center gap-1.5">
         <i class="fa-solid fa-triangle-exclamation text-rose-400"></i> 原班表痛點診斷
       </a>
-      <a href="#sec-plan2" class="px-3 py-1 rounded-full bg-slate-700/80 hover:bg-slate-600 text-slate-200 shrink-0 transition flex items-center gap-1.5">
-        <i class="fa-solid fa-network-wired text-emerald-400"></i> 方案二：雙層路網重構
-      </a>
-      <a href="#sec-plan3" class="px-3 py-1 rounded-full bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/40 shrink-0 transition flex items-center gap-1.5">
-        <i class="fa-solid fa-clipboard-check text-indigo-400"></i> 方案三：剛性約束 100% 落地 (稽核通過)
+      <a href="#sec-overview" class="px-3 py-1 rounded-full bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/40 shrink-0 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-clipboard-check text-indigo-400"></i> 兩階段最佳化方案 (100% 落地)
       </a>
       <a href="#sec-audit" class="px-3 py-1 rounded-full bg-gradient-to-r from-emerald-600/50 to-teal-600/50 hover:from-emerald-600/70 hover:to-teal-600/70 text-emerald-200 border border-emerald-400/60 shrink-0 transition flex items-center gap-1.5 font-extrabold shadow-sm">
-        <i class="fa-solid fa-file-circle-check text-emerald-300"></i> 方案三驗收報告 (100% PASS)
+        <i class="fa-solid fa-file-circle-check text-emerald-300"></i> 驗收報告 (100% PASS)
       </a>
       <a href="#sec-matrix"  class="px-3 py-1 rounded-full bg-slate-700/80 hover:bg-slate-600 text-slate-200 shrink-0 transition flex items-center gap-1.5">
         <i class="fa-solid fa-table-cells text-purple-400"></i> 22 條走廊供需與利用率
@@ -133,36 +126,31 @@
           跨越至 <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">全日 7,776 批剛性運能與 100% 零衝突滿分驗收</span>？
         </h2>
         <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-          本報告嚴格依據最新 <code>問題敘述_限制條件.txt</code> 與 <code>Demand_from_to.xlsx</code>（<span id="plans-demand-desc-total">全日 <b>5,742 批</b>、單班 <b>2,871 批</b></span>），針對廠區 5 部常態貨車（Car A～E，<b>Car U 不納入規劃</b>），維持總站次 <b>198 站</b>（單班 99 站、84 趟載貨），全面對比<b>「原方案 (Baseline)」</b>、<b>「方案二 (CP-SAT 雙層優化)」</b>與<b>「方案三 (100% 剛性合規滿分版)」</b>之運能、走廊利用率（全數 ≤84.7%）、雙目標函數（Slack=0 分、加權平均等候 75.7 分）與實務驗收結果。
+          本報告嚴格依據最新 <code>問題敘述_限制條件.txt</code> 與 <code>Demand_from_to.xlsx</code>（<span id="plans-demand-desc-total">全日 <b>5,742 批</b>、單班 <b>2,871 批</b></span>），針對廠區 5 部常態貨車（Car A～E，<b>Car U 不納入規劃</b>），維持總站次 <b>198 站</b>（單班 99 站、84 趟載貨），全面對比<b>「原基準班表」</b>與<b>「兩階段最佳化方案（Stage 1 空間配額重構 ＋ Stage 2 時序防撞微調）」</b>之運能、路線利用率（全數 ≤84.7%）、雙目標函數與實務驗收結果。
         </p>
       </div>
 
-      <!-- Quick KPI Strip (3-Way Comparison) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8 pt-6 border-t border-slate-700/80">
+      <!-- Quick KPI Strip (2-Way Comparison) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8 pt-6 border-t border-slate-700/80">
         <div class="bg-slate-900/50 rounded-2xl p-4 border border-slate-700/60 relative overflow-hidden">
           <div class="text-xs text-slate-400 mb-1 flex items-center justify-between">
             <span>全日 24H 基準需求 (單班 12H)</span>
             <span id="plans-custom-demand-indicator" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">自訂中</span>
           </div>
           <div id="plans-kpi-demand-total" class="text-xl sm:text-2xl font-black text-white font-mono">5,742 <span class="text-xs font-normal text-slate-400">批 (2,871/班)</span></div>
-          <div class="text-[11px] text-slate-400 mt-1">22 條跨廠 OD 走廊 (Car U 排除)</div>
+          <div class="text-[11px] text-slate-400 mt-1">22 條跨廠路線 (Car U 排除)</div>
           <div id="plans-kpi-bar" class="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500"></div>
         </div>
         <div class="bg-slate-900/50 rounded-2xl p-4 border border-rose-500/40 bg-rose-950/15">
-          <div class="text-xs text-rose-300 mb-1">原基準方案 (schedules)</div>
+          <div class="text-xs text-rose-300 mb-1">原基準班表 (Baseline)</div>
           <div class="text-xl sm:text-2xl font-black text-slate-200 font-mono">5,952 <span class="text-xs font-normal text-slate-400">批 (物理額定)</span></div>
           <div class="text-[11px] text-rose-400 mt-1 flex items-center gap-1"><i class="fa-solid fa-circle-xmark"></i> 🔴 FAILED (61.1分) ｜ 最高 200.0% 超載</div>
-        </div>
-        <div class="bg-slate-900/50 rounded-2xl p-4 border border-amber-500/40 bg-amber-950/20">
-          <div class="text-xs text-amber-300 mb-1">方案二：雙層路網重構 (schedules_plan2)</div>
-          <div id="plans-kpi-p2-cap-util" class="text-xl sm:text-2xl font-black text-amber-300 font-mono">7,776 <span class="text-xs font-normal text-slate-400">批 (最高 84.7%)</span></div>
-          <div id="plans-kpi-p2-status" class="text-[11px] text-amber-300 mt-1 flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i> 🟡 WARNING (97.6分) ｜ 6/6 硬合規 (軟約束4警告)</div>
         </div>
         <div class="bg-slate-900/50 rounded-2xl p-4 border border-emerald-500/60 bg-emerald-950/30 relative">
           <div class="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500 text-slate-950 uppercase tracking-wider">
             正式驗收滿分 ★
           </div>
-          <div class="text-xs text-emerald-300 mb-1">方案三：剛性約束 100% 落地 (schedules_plan3)</div>
+          <div class="text-xs text-emerald-300 mb-1">兩階段最佳化方案 (Stage 1 + Stage 2)</div>
           <div id="plans-kpi-p3-cap-util" class="text-xl sm:text-2xl font-black text-emerald-400 font-mono">7,776 <span class="text-xs font-normal text-slate-400">批 (最高 84.7%)</span></div>
           <div id="plans-kpi-p3-status" class="text-[11px] text-emerald-300 mt-1 flex items-center gap-1"><i class="fa-solid fa-shield-check"></i> 🟢 PASSED (100.0分) ｜ 0 違規 0 警告</div>
         </div>
@@ -299,9 +287,9 @@
         <div>
           <h3 class="text-xl font-bold text-white flex items-center gap-2.5">
             <span class="w-8 h-8 rounded-lg bg-blue-600/30 text-blue-400 flex items-center justify-center font-mono text-sm border border-blue-500/30">01</span>
-            <span>三大方案核心架構與量化指標全景對照</span>
+            <span>原基準 vs. 兩階段最佳化方案全景對照</span>
           </h3>
-          <p class="text-xs text-slate-400 mt-1">原基準方案 (48批基準) vs. 方案二 (雙層路網重構) vs. 方案三 (剛性約束100%驗收落地)</p>
+          <p class="text-xs text-slate-400 mt-1">原基準班表 vs. 兩階段最佳化方案（Stage 1 空間配額重構 ＋ Stage 2 時序防撞求解）</p>
         </div>
         <!-- Time toggle -->
         <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs">
@@ -310,8 +298,8 @@
         </div>
       </div>
 
-      <!-- 3 Columns Architecture Comparison Cards -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- 2 Columns Architecture Comparison Cards -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
           <!-- Card 1: Baseline -->
           <div class="glass-card rounded-2xl p-6 border-rose-500/40 space-y-4 flex flex-col justify-between bg-gradient-to-b from-rose-950/20 to-slate-900/70">
@@ -366,75 +354,19 @@
             </div>
           </div>
 
-          <!-- Card 2: Plan 2 -->
-          <div class="glass-card rounded-2xl p-6 border-amber-500/50 space-y-4 bg-gradient-to-b from-amber-950/20 via-slate-800/80 to-slate-900/60 flex flex-col justify-between">
-            <div class="space-y-4">
-              <div class="flex items-center justify-between">
-                <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500/30 text-amber-300 border border-amber-400/50">CP-SAT 雙層優化 (schedules_plan2)</span>
-                <span id="plans-overview-p2-badge" class="text-xs text-amber-300 font-bold bg-amber-950/60 px-2 py-0.5 rounded border border-amber-500/40">🟡 WARNING (97.6分)</span>
-              </div>
-              <div>
-                <h4 class="text-lg font-bold text-white flex items-center gap-1.5">
-                  <span>方案二：雙層路網重構</span>
-                  <i class="fa-solid fa-circle-check text-amber-400 text-sm"></i>
-                </h4>
-                <p class="text-xs text-slate-300 mt-1">硬約束 100% 合規 (6/6 PASS) ｜ 軟約束 1 零衝突 ｜ 軟約束 2 存 4 件同向警告</p>
-              </div>
-              <div class="space-y-2 text-xs text-slate-300">
-                <div class="flex justify-between py-1.5 border-b border-slate-700/60">
-                  <span class="text-slate-400">全車隊總運能 / 有效運能</span>
-                  <span class="font-bold text-amber-300 font-mono view-val" data-12h="3,888 / 3,888 批" data-24h="7,776 / 7,776 批">7,776 / 7,776 批 (+24.8%)</span>
-                </div>
-                <div class="flex justify-between py-1.5 border-b border-slate-700/60">
-                  <span class="text-slate-400">總站次 / 載貨出發站次</span>
-                  <span class="font-bold text-white font-mono view-val" data-12h="99 站 / 84 站" data-24h="198 站 / 168 站">198 站 / 168 站 (0 廢線)</span>
-                </div>
-                <div class="flex justify-between py-1.5 border-b border-slate-700/60">
-                  <span class="text-slate-400">專車 (48批) / 環廠 (24批)</span>
-                  <span class="font-bold text-emerald-300 font-mono view-val" data-12h="72 專 / 12 環 (12+12)" data-24h="144 專 / 24 環 (12+12)">144 專 / 24 環 (12+12)</span>
-                </div>
-                <div class="flex justify-between py-1.5 border-b border-slate-700/60">
-                  <span class="text-slate-400">走廊最高 / 平均利用率</span>
-                  <span id="plans-overview-p2-util" class="font-bold text-emerald-400 font-mono">84.7% / 76.7% (22條全 ≤85%)</span>
-                </div>
-                <div class="flex justify-between py-1.5 border-b border-slate-700/60">
-                  <span class="text-slate-400">硬約束合規率</span>
-                  <span class="font-black text-emerald-400 font-mono">100.0% (6/6 零違規 PASS)</span>
-                </div>
-                <div class="flex justify-between py-1.5 border-b border-slate-700/60">
-                  <span class="text-slate-400">軟約束 1 (碼頭) / 軟約束 2 (分流)</span>
-                  <span class="font-bold text-amber-300 font-mono">0 件衝突 / 4 件同向警告 (92.0分)</span>
-                </div>
-                <div class="flex justify-between py-1.5">
-                  <span class="text-slate-400">目標 1 Slack / 目標 2 加權等候</span>
-                  <span class="font-bold text-emerald-300 font-mono">0 分 / 75.7 分 (43.5萬批·分)</span>
-                </div>
-              </div>
-            </div>
-            <div class="pt-2">
-              <a href="audit_report_plan2.html" class="flex items-center justify-between p-3 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 border border-amber-500/40 text-amber-300 text-xs font-semibold transition group">
-                <span class="flex items-center gap-2">
-                  <i class="fa-solid fa-file-shield text-amber-400 text-sm"></i>
-                  <span>開啟方案二稽核報告 (WARNING 97.6分)</span>
-                </span>
-                <i class="fa-solid fa-arrow-right text-xs group-hover:translate-x-1 transition"></i>
-              </a>
-            </div>
-          </div>
-
-          <!-- Card 3: Plan 3 (Production Ready & Verified) -->
+          <!-- Card 3: Two-Stage Optimized Plan (Production Ready & Verified) -->
           <div class="glass-card rounded-2xl p-6 border-emerald-500/60 relative space-y-4 bg-gradient-to-b from-emerald-950/30 via-indigo-950/30 to-slate-800/80 shadow-2xl shadow-emerald-950/50 ring-2 ring-emerald-500/40 flex flex-col justify-between">
             <div class="space-y-4">
               <div class="absolute -top-3 right-5 px-3 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 text-slate-950 shadow-md uppercase tracking-wider">
                 正式驗收滿分方案 ★
               </div>
               <div class="flex items-center justify-between">
-                <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-400/50">100% 剛性落地 (schedules_plan3)</span>
+                <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-400/50">Stage 1 空間 ＋ Stage 2 時序</span>
                 <span id="plans-overview-p3-badge" class="text-xs text-emerald-300 font-black bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-500/50">🟢 PASSED (100.0分)</span>
               </div>
               <div>
                 <h4 class="text-lg font-bold text-white flex items-center gap-1.5">
-                  <span>方案三：剛性約束 100% 滿分落地</span>
+                  <span>兩階段最佳化方案（100% 剛性落地）</span>
                   <i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
                 </h4>
                 <p class="text-xs text-slate-300 mt-1">硬約束 6/6 全過 ｜ 軟約束 1 & 2 零衝突零警告 ｜ 雙目標函數全域最佳</p>
@@ -453,7 +385,7 @@
                   <span class="font-bold text-cyan-300 font-mono view-val" data-12h="72 專 / 12 環 (12+12)" data-24h="144 專 / 24 環 (12+12)">144 專 / 24 環 (12+12)</span>
                 </div>
                 <div class="flex justify-between py-1.5 border-b border-slate-700/60">
-                  <span class="text-slate-400">走廊最高 / 平均利用率</span>
+                  <span class="text-slate-400">路線最高 / 平均利用率</span>
                   <span id="plans-overview-p3-util" class="font-bold text-emerald-300 font-mono">84.7% / 76.7% (22條全 ≤85%)</span>
                 </div>
                 <div class="flex justify-between py-1.5 border-b border-slate-700/60">
@@ -474,7 +406,7 @@
               <a href="audit_report_plan3.html" class="flex items-center justify-between p-3 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/60 text-emerald-200 text-xs font-bold transition group shadow-lg shadow-emerald-950/50">
                 <span class="flex items-center gap-2">
                   <i class="fa-solid fa-file-shield text-emerald-300 text-sm"></i>
-                  <span>開啟方案三官方驗收報告 (100.0分 PASSED)</span>
+                  <span>開啟兩階段最佳化驗收報告 (100.0分 PASSED)</span>
                 </span>
                 <i class="fa-solid fa-arrow-right text-xs group-hover:translate-x-1 transition"></i>
               </a>
@@ -499,15 +431,15 @@
     </section>
 
 
-    <!-- SECTION: 車輛專屬時序與新舊方案橫向比對 (Car-by-Car Tri-Plan Comparison) -->
+    <!-- SECTION: 車輛專屬時序與新舊方案橫向比對 (Car-by-Car Comparison) -->
     <section id="sec-car-compare" class="glass-card rounded-3xl p-6 lg:p-8 border-cyan-500/40 space-y-6 bg-gradient-to-b from-cyan-950/20 via-slate-850 to-slate-900 shadow-2xl">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h3 class="text-xl font-bold text-white flex items-center gap-2.5">
             <span class="w-8 h-8 rounded-lg bg-cyan-600/30 text-cyan-400 flex items-center justify-center font-mono text-sm border border-cyan-500/30">★</span>
-            <span>各車專屬時序與新舊方案橫向比對 (Car-by-Car Tri-Plan)</span>
+            <span>各車專屬時序與新舊方案橫向比對</span>
           </h3>
-          <p class="text-xs text-slate-400 mt-1">請點選下方車輛標籤，一鍵即時切換檢視：<b>舊方案 (Baseline)</b> vs. <b>方案二 (雙層重構)</b> vs. <b>方案三 (剛性 100% 落地)</b></p>
+          <p class="text-xs text-slate-400 mt-1">請點選下方車輛標籤，一鍵即時切換檢視：<b>原基準班表</b> vs. <b>兩階段最佳化方案（Stage 1 + Stage 2）</b></p>
         </div>
 
         <!-- Shift toggle inside car compare -->
@@ -533,24 +465,24 @@
       <!-- Car Selection Tabs -->
       <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none text-xs">
         <button id="tab-car-Car_D" onclick="selectCarForCompare('Car_D')" class="car-tab-btn active px-4 py-2.5 rounded-xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 flex items-center gap-2 shrink-0 shadow-lg shadow-amber-500/20 transition">
-          <i class="fa-solid fa-fire"></i>
-          <span>Car D (庫房突圍/破局焦點 ★)</span>
+          <i class="fa-solid fa-truck"></i>
+          <span>Car D (8CD)</span>
         </button>
         <button id="tab-car-Car_A" onclick="selectCarForCompare('Car_A')" class="car-tab-btn px-4 py-2.5 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-2 shrink-0 border border-slate-700 transition">
           <i class="fa-solid fa-truck"></i>
-          <span>Car A (代工樞紐主力)</span>
+          <span>Car A (8E)</span>
         </button>
         <button id="tab-car-Car_B" onclick="selectCarForCompare('Car_B')" class="car-tab-btn px-4 py-2.5 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-2 shrink-0 border border-slate-700 transition">
           <i class="fa-solid fa-truck"></i>
-          <span>Car B (重運能骨幹)</span>
+          <span>Car B (8F)</span>
         </button>
         <button id="tab-car-Car_C" onclick="selectCarForCompare('Car_C')" class="car-tab-btn px-4 py-2.5 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-2 shrink-0 border border-slate-700 transition">
           <i class="fa-solid fa-truck"></i>
-          <span>Car C (跨區核心調度)</span>
+          <span>Car C (8AB)</span>
         </button>
         <button id="tab-car-Car_E" onclick="selectCarForCompare('Car_E')" class="car-tab-btn px-4 py-2.5 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-2 shrink-0 border border-slate-700 transition">
           <i class="fa-solid fa-truck"></i>
-          <span>Car E (外廠嘉晶專線)</span>
+          <span>Car E (8S)</span>
         </button>
       </div>
 
@@ -562,15 +494,15 @@
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h4 id="car-title-name" class="text-base font-bold text-white font-mono">Car D (3.5T)</h4>
-              <span id="car-role-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">庫房突圍與解鎖專車 ★</span>
+              <h4 id="car-title-name" class="text-base font-bold text-white font-mono">Car D (8CD)</h4>
+              <span id="car-role-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">母港：8CD 廠</span>
             </div>
-            <p id="car-desc-text" class="text-xs text-slate-400 mt-0.5">原班表純環廠卡死 8S➔8CD，新方案解鎖直達專車，消滅 100% 瓶頸</p>
+            <p id="car-desc-text" class="text-xs text-slate-400 mt-0.5">原班表純環廠卡死 8S➔8CD，兩階段最佳化方案解鎖直達專車</p>
           </div>
         </div>
         <div class="flex items-center gap-3 text-xs font-mono">
           <div class="bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700 text-center">
-            <span class="text-slate-400 block text-[10px]">載運量 (舊 ➔ P3)</span>
+            <span class="text-slate-400 block text-[10px]">載運量 (原基準 ➔ 最佳化)</span>
             <span id="car-kpi-diff-cap" class="text-emerald-400 font-bold">792 ➔ 1,536 批 (+93.9%)</span>
           </div>
           <div class="bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700 text-center">
@@ -580,12 +512,12 @@
         </div>
       </div>
 
-      <!-- 3 Plans Side-by-Side KPI Cards for Selected Car -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- 2 Plans Side-by-Side KPI Cards for Selected Car -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- Old Plan KPI -->
         <div class="bg-slate-900/70 rounded-2xl p-4 border border-slate-700/80 space-y-3">
           <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300">舊方案 (Baseline)</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300">原基準班表 (Baseline)</span>
             <span class="text-[10px] font-bold text-rose-400 bg-rose-950/60 px-1.5 py-0.5 rounded border border-rose-500/40">🔴 稽核未通過</span>
           </div>
           <div class="space-y-1.5 text-xs text-slate-300 font-mono">
@@ -606,49 +538,19 @@
               <span id="car-kpi-old-modes" class="text-rose-400 font-bold">0 專 / 34 環</span>
             </div>
             <div class="flex justify-between py-1">
-              <span class="text-slate-400 font-sans">走廊瓶頸狀態</span>
+              <span class="text-slate-400 font-sans">路線瓶頸狀態</span>
               <span id="car-kpi-old-eval" class="text-rose-400 font-sans font-semibold">8S➔8CD 100% 嚴重卡死</span>
             </div>
           </div>
         </div>
 
-        <!-- Plan 2 KPI -->
-        <div class="bg-slate-900/70 rounded-2xl p-4 border border-amber-500/40 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">方案二 (雙層重構 CP-SAT)</span>
-            <span class="text-[10px] font-bold text-emerald-400 bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-500/40">🟢 100% PASS (CP-SAT)</span>
-          </div>
-          <div class="space-y-1.5 text-xs text-slate-300 font-mono">
-            <div class="flex justify-between py-1 border-b border-slate-800">
-              <span class="text-slate-400 font-sans">24H 載運量</span>
-              <span id="car-kpi-p2-cap24" class="font-bold text-amber-300">1,296 批 (+63.6%)</span>
-            </div>
-            <div class="flex justify-between py-1 border-b border-slate-800">
-              <span class="text-slate-400 font-sans">12H 單班運量</span>
-              <span id="car-kpi-p2-cap12" class="text-slate-300">648 批</span>
-            </div>
-            <div class="flex justify-between py-1 border-b border-slate-800">
-              <span class="text-slate-400 font-sans">總站次 (營運/休息)</span>
-              <span id="car-kpi-p2-stops" class="text-slate-300">34 站 (30/4)</span>
-            </div>
-            <div class="flex justify-between py-1 border-b border-slate-800">
-              <span class="text-slate-400 font-sans">專車 vs 環車趟次</span>
-              <span id="car-kpi-p2-modes" class="text-emerald-300 font-bold">24 專 / 6 環</span>
-            </div>
-            <div class="flex justify-between py-1">
-              <span class="text-slate-400 font-sans">走廊瓶頸狀態</span>
-              <span id="car-kpi-p2-eval" class="text-emerald-400 font-sans font-semibold">8S⇄8CD 12 專車 / 100% 剛性合規</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Plan 3 KPI (Recommended) -->
+        <!-- Two-Stage Optimized KPI -->
         <div class="bg-indigo-950/30 rounded-2xl p-4 border border-indigo-500/60 space-y-3 relative ring-1 ring-indigo-500/40">
           <div class="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full text-[9px] font-black bg-indigo-500 text-white uppercase tracking-wider">
-            最佳落地 ★
+            兩階段最佳化 ★
           </div>
           <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/30 text-indigo-300 border border-indigo-500/40">方案三 (剛性 100% 落地)</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/30 text-indigo-300 border border-indigo-500/40">兩階段最佳化方案 (Stage 1 + Stage 2)</span>
             <span class="text-[10px] font-bold text-emerald-400 bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-500/40">🟢 100% PASS</span>
           </div>
           <div class="space-y-1.5 text-xs text-slate-200 font-mono">
@@ -669,7 +571,7 @@
               <span id="car-kpi-p3-modes" class="text-cyan-300 font-bold">30 專 / 2 環</span>
             </div>
             <div class="flex justify-between py-1">
-              <span class="text-slate-400 font-sans">走廊瓶頸狀態</span>
+              <span class="text-slate-400 font-sans">路線瓶頸狀態</span>
               <span id="car-kpi-p3-eval" class="text-emerald-400 font-sans font-bold">4 趟直達 / 降至 27.8% 寬裕</span>
             </div>
           </div>
@@ -683,24 +585,8 @@
             <i class="fa-solid fa-list-ol text-cyan-400"></i>
             <h4 class="text-sm font-bold text-white">班次停靠與時序明細表 (Timetable Detail)</h4>
             <span id="timetable-plan-badge" class="px-2.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-              同列對比：舊方案 ➔ 方案三 (100% 合規落地 ★)
+              同列對比：原基準班表 ➔ 兩階段最佳化方案 (100% 合規 ★)
             </span>
-          </div>
-
-          <!-- Comparison Mode Selector (同列對比切換鈕) -->
-          <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs gap-1 flex-wrap">
-            <button id="btn-mode-old_vs_p3" onclick="switchTimetableMode('old_vs_p3')" class="px-3 py-1.5 rounded-lg font-bold bg-indigo-600 text-white shadow-sm transition flex items-center gap-1.5">
-              <i class="fa-solid fa-code-compare text-indigo-200"></i>
-              <span>舊方案 vs. 方案三 (合規落地 ★)</span>
-            </button>
-            <button id="btn-mode-old_vs_p2" onclick="switchTimetableMode('old_vs_p2')" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1.5">
-              <i class="fa-solid fa-code-compare text-rose-400"></i>
-              <span>舊方案 vs. 方案二 (雙層重構)</span>
-            </button>
-            <button id="btn-mode-three_way" onclick="switchTimetableMode('three_way')" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition flex items-center gap-1.5">
-              <i class="fa-solid fa-table-columns text-cyan-400"></i>
-              <span>三方案同列全覽</span>
-            </button>
           </div>
         </div>
 
@@ -810,7 +696,7 @@
               <span class="text-slate-300"><i class="fa-solid fa-clock-rotate-left text-emerald-400 mr-1.5"></i>硬性條件 3：12H 至少訪問一次</span>
               <span class="text-emerald-400 font-mono">PASS (22/22 100%)</span>
             </div>
-            <p class="text-[11px] text-slate-400">22 條需求走廊在日班與夜班均至少訪問 1~11 次（24H 合計 192 筆 OD 載運）。</p>
+            <p class="text-[11px] text-slate-400">22 條需求路線在日班與夜班均至少訪問 1~11 次（24H 合計 192 筆跨廠載運）。</p>
           </div>
 
           <div class="p-3.5 rounded-2xl bg-slate-900/60 border border-emerald-500/30 space-y-1">
@@ -931,7 +817,7 @@
         <div>
           <h3 class="text-lg font-bold text-white flex items-center gap-2">
             <i class="fa-solid fa-table-cells text-purple-400"></i>
-            <span>22 條跨廠 OD 走廊供需與利用率對比矩陣 (24H 全日)</span>
+            <span>22 條跨廠路線供需與利用率對比矩陣 (24H 全日)</span>
           </h3>
           <p class="text-xs text-slate-400 mt-1">基準需求源自 Demand_from_to.xlsx ｜ 利用率 = 需求 / 供給運能 ｜ 平均等候時間 E[W] = (24H / 趟數) ÷ 2</p>
         </div>
@@ -944,7 +830,7 @@
         <table class="w-full text-left text-xs border-collapse">
           <thead>
             <tr class="bg-slate-800/90 text-slate-300 font-semibold border-b border-slate-700">
-              <th class="p-3">OD 走廊 (From ➔ To)</th>
+              <th class="p-3">起訖路線 (From ➔ To)</th>
               <th class="p-3 text-right">24H 需求</th>
               <th class="p-3 text-center bg-slate-850/60">原方案 (趟/運能)</th>
               <th class="p-3 text-center bg-slate-850/60 text-amber-300 font-bold">原利用率</th>
@@ -1426,8 +1312,10 @@
       if (!data) return;
 
       // Banner Info
-      document.getElementById('car-title-name').textContent = data.name;
-      document.getElementById('car-role-badge').textContent = data.title;
+      const hubLabels = { Car_A: 'Car A (8E)', Car_B: 'Car B (8F)', Car_C: 'Car C (8AB)', Car_D: 'Car D (8CD)', Car_E: 'Car E (8S)' };
+      const hubNames = { Car_A: '母港：8E 廠', Car_B: '母港：8F 廠', Car_C: '母港：8AB 廠', Car_D: '母港：8CD 廠', Car_E: '母港：8S 廠' };
+      document.getElementById('car-title-name').textContent = hubLabels[currentCompareCar] || data.name;
+      document.getElementById('car-role-badge').textContent = hubNames[currentCompareCar] || '';
       document.getElementById('car-desc-text').textContent = data.desc;
 
       function _normKpi(p) {
@@ -1458,14 +1346,15 @@
       document.getElementById('car-kpi-old-modes').textContent = `${oldKpi.express_trips_24h} 專 / ${oldKpi.loop_trips_24h} 環`;
       document.getElementById('car-kpi-old-eval').textContent = '歷史靜態配額，大宗死鎖';
 
-      // P2 KPI Card
+      // P2 KPI Card (optional when merged into Two-Stage)
       const p2Diff = p2Kpi.cap_24h - oldKpi.cap_24h;
       const p2Pct = ((p2Diff / oldKpi.cap_24h) * 100).toFixed(1);
-      document.getElementById('car-kpi-p2-cap24').textContent = `${p2Kpi.cap_24h.toLocaleString()} 批 (${p2Diff >= 0 ? '+' : ''}${p2Pct}%)`;
-      document.getElementById('car-kpi-p2-cap12').textContent = `${p2Kpi.cap_12h.toLocaleString()} 批`;
-      document.getElementById('car-kpi-p2-stops').textContent = `${p2Kpi.total_stops_24h} 站 (${p2Kpi.active_stops_24h}營運 / ${p2Kpi.total_stops_24h - p2Kpi.active_stops_24h}休)`;
-      document.getElementById('car-kpi-p2-modes').textContent = `${p2Kpi.express_trips_24h} 專 / ${p2Kpi.loop_trips_24h} 環`;
-      document.getElementById('car-kpi-p2-eval').textContent = '100% 剛性合規 ｜ 零實體壓縮 ｜ 需求等候縮減 21.7%';
+      const setIf = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setIf('car-kpi-p2-cap24', `${p2Kpi.cap_24h.toLocaleString()} 批 (${p2Diff >= 0 ? '+' : ''}${p2Pct}%)`);
+      setIf('car-kpi-p2-cap12', `${p2Kpi.cap_12h.toLocaleString()} 批`);
+      setIf('car-kpi-p2-stops', `${p2Kpi.total_stops_24h} 站 (${p2Kpi.active_stops_24h}營運 / ${p2Kpi.total_stops_24h - p2Kpi.active_stops_24h}休)`);
+      setIf('car-kpi-p2-modes', `${p2Kpi.express_trips_24h} 專 / ${p2Kpi.loop_trips_24h} 環`);
+      setIf('car-kpi-p2-eval', '100% 剛性合規 ｜ 零實體壓縮 ｜ 需求等候縮減 21.7%');
 
       // P3 KPI Card
       document.getElementById('car-kpi-p3-cap24').textContent = `${p3Kpi.cap_24h.toLocaleString()} 批`;
@@ -1632,9 +1521,10 @@
       for (let i = 0; i < maxLen; i++) {
         const sOld = oldStops[i] || {};
         const sNew = targetStops[i] || {};
-        const isBreak = sOld.is_break || sNew.is_break;
-        const rowBg = isBreak 
-          ? 'bg-slate-850/80 text-slate-500 italic' 
+        const isOldBreak = Boolean(sOld.is_break);
+        const isNewBreak = Boolean(sNew.is_break);
+        const rowBg = (isOldBreak && isNewBreak)
+          ? 'bg-slate-850/80 text-slate-500 italic'
           : 'hover:bg-slate-800/60 transition';
 
         // Badges for Old
@@ -1649,8 +1539,12 @@
         const capChanged = (sOld.capacity_batches !== sNew.capacity_batches);
 
         let diffPills = [];
-        if (isBreak) {
-          diffPills.push('<span class="text-slate-500 text-[11px]"><i class="fa-solid fa-utensils text-slate-600 mr-1"></i>固定休息與交接</span>');
+        if (isOldBreak && isNewBreak) {
+          diffPills.push('<span class="text-slate-500 text-[11px]"><i class="fa-solid fa-utensils text-slate-600 mr-1"></i>固定休息與交接（專屬停車區）</span>');
+        } else if (isOldBreak && !isNewBreak) {
+          diffPills.push(`<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-sans font-bold mr-1">原休息改載貨 (${sNew.mode || ''} ${sNew.capacity_batches || 0}批)</span>`);
+        } else if (!isOldBreak && isNewBreak) {
+          diffPills.push(`<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-sans font-bold mr-1">錯峰休息 (${sNew.arr_time || ''}➔${sNew.dep_time || ''} 專屬停車區)</span>`);
         } else {
           if (fabChanged) {
             diffPills.push(`<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 font-sans mr-1">站點: ${sOld.fab_code}➔${sNew.fab_code}</span>`);
@@ -1667,15 +1561,19 @@
             diffPills.push(`<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-sans mr-1">時序微調 (合規行車)</span>`);
           }
           if (diffPills.length === 0) {
-            diffPills.push('<span class="text-slate-500 text-[11px]"><i class="fa-solid fa-check text-slate-600 mr-1"></i>完全維持原習慣</span>');
+            diffPills.push('<span class="text-slate-500 text-[11px]"><i class="fa-solid fa-check text-slate-600 mr-1"></i>維持原站點與模式</span>');
           }
         }
 
         // Cell contents
-        const oldFabCell = `<span class="font-sans font-medium text-slate-300">${sOld.fab_code || '—'}</span>`;
-        const newFabCell = fabChanged
-          ? `<span class="font-sans font-bold text-amber-300 bg-amber-950/40 px-1 py-0.5 rounded border border-amber-500/30">${sNew.fab_code}</span>`
-          : `<span class="font-sans font-medium text-white">${sNew.fab_code || '—'}</span>`;
+        const oldFabLabel = isOldBreak ? `${sOld.fab_code || '休息'}（專屬停車區）` : (sOld.fab_code || '—');
+        const newFabLabel = isNewBreak ? `用餐休息（${sNew.fab_code || ''} 專屬停車區）` : (sNew.fab_code || '—');
+        const oldFabCell = `<span class="font-sans font-medium text-slate-300">${oldFabLabel}</span>`;
+        const newFabCell = isNewBreak
+          ? `<span class="font-sans font-medium text-amber-300">${newFabLabel}</span>`
+          : (fabChanged
+            ? `<span class="font-sans font-bold text-amber-300 bg-amber-950/40 px-1 py-0.5 rounded border border-amber-500/30">${newFabLabel}</span>`
+            : `<span class="font-sans font-medium text-white">${newFabLabel}</span>`);
 
         const oldTimeCell = `<span class="text-slate-400">${sOld.arr_time || '—'} ➔ ${sOld.dep_time || '—'}</span>`;
         const newTimeCell = timeChanged
@@ -2271,10 +2169,10 @@
       fleetChart = new Chart(ctx, {
         type: 'bar',
         data: {
-          labels: ['Car A (8E主力)', 'Car B (8F樞紐)', 'Car C (8AB骨幹)', 'Car D (8CD雙環)', 'Car E (8S幹線)', '全車隊總和'],
+          labels: ['Car A (8E)', 'Car B (8F)', 'Car C (8AB)', 'Car D (8CD)', 'Car E (8S)', '全車隊總和'],
           datasets: [
             {
-              label: '原基準方案 (5,952批 / 物理額定)',
+              label: '原基準班表 (5,952批 / 物理額定)',
               data: [1248, 1440, 1296, 768, 1200, 5952],
               backgroundColor: 'rgba(244, 63, 94, 0.45)',
               borderColor: 'rgba(244, 63, 94, 0.85)',
@@ -2282,15 +2180,7 @@
               borderRadius: 6
             },
             {
-              label: '方案二：CP-SAT 雙層優化 (7,776批 / 97.6分)',
-              data: [1824, 1440, 1536, 1152, 1536, 7776],
-              backgroundColor: 'rgba(245, 158, 11, 0.55)',
-              borderColor: 'rgba(245, 158, 11, 0.95)',
-              borderWidth: 1.5,
-              borderRadius: 6
-            },
-            {
-              label: '方案三：100% 剛性合規滿分版 ★ (7,776批 / 100.0分)',
+              label: '兩階段最佳化方案 ★ (7,776批 / 100.0分)',
               data: [1824, 1440, 1536, 1152, 1536, 7776],
               backgroundColor: 'rgba(16, 185, 129, 0.75)',
               borderColor: 'rgba(52, 211, 153, 1.0)',
@@ -2604,7 +2494,7 @@
               <span class="font-bold text-white text-sm">自訂運輸需求模式已生效</span>
               <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40">${Number(total).toLocaleString()} 批/天</span>
             </div>
-            <p class="text-xs text-slate-300 mt-0.5">全廠區熱力圖、22 條 OD 走廊供需與戰情室指標已依最新上傳矩陣即時重算並持久化保存。</p>
+            <p class="text-xs text-slate-300 mt-0.5">全廠區熱力圖、22 條跨廠路線供需與戰情室指標已依最新上傳矩陣即時重算並持久化保存。</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
@@ -3373,26 +3263,12 @@
             <span id="resTotalDemandBadge" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">總需求: 5,742 批</span>
           </div>
           
-          <div class="grid grid-cols-2 gap-3 text-xs">
-            <!-- Plan 2 Summary -->
-            <div class="bg-slate-900/80 border border-amber-500/30 rounded-lg p-2.5 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="font-bold text-amber-300 flex items-center gap-1">
-                  <i class="fa-solid fa-triangle-exclamation text-amber-400"></i> 方案二 (CP-SAT 雙層)
-                </span>
-                <span id="resP2Status" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">97.6 分</span>
-              </div>
-              <div class="text-[11px] text-slate-300 space-y-0.5">
-                <div>最高利用率: <b id="resP2MaxUtil" class="text-emerald-400 font-mono">84.7%</b> (avg <span id="resP2AvgUtil">73.8%</span>)</div>
-                <div>加權等候: <b id="resP2Wait" class="text-slate-200 font-mono">75.7 分</b> ｜ Slack: <b class="text-emerald-400 font-mono">0 分</b></div>
-              </div>
-            </div>
-
-            <!-- Plan 3 Summary -->
-            <div class="bg-slate-900/80 border border-emerald-500/30 rounded-lg p-2.5 space-y-1.5">
+          <div class="grid grid-cols-1 gap-3 text-xs">
+            <!-- Two-Stage Optimized Summary -->
+            <div class="bg-slate-900/80 border border-emerald-500/30 rounded-lg p-3 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="font-bold text-emerald-300 flex items-center gap-1">
-                  <i class="fa-solid fa-circle-check text-emerald-400"></i> 方案三 (剛性100%合規)
+                  <i class="fa-solid fa-circle-check text-emerald-400"></i> 兩階段最佳化方案 (Stage 1 + Stage 2)
                 </span>
                 <span id="resP3Status" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">100.0 分</span>
               </div>
@@ -3404,11 +3280,8 @@
           </div>
 
           <div class="flex items-center gap-2 pt-1">
-            <button type="button" onclick="applyAndSwitchPlan('schedules_plan2')" class="flex-1 py-1.5 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 text-xs font-bold transition">
-              檢視方案二
-            </button>
             <button type="button" onclick="applyAndSwitchPlan('schedules_plan3')" class="flex-1 py-1.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition">
-              檢視方案三
+              檢視兩階段最佳化方案
             </button>
             <button type="button" onclick="applyDemandUpdateToWarRoom()" class="flex-1 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition shadow flex items-center justify-center gap-1.5">
               <i class="fa-solid fa-arrows-rotate text-emerald-300"></i> 更新整個戰情室

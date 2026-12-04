@@ -193,17 +193,14 @@
           </button>
         </div>
 
-        <!-- Global Plan Selector (原方案 / 方案二 / 方案三) -->
-        <div class="bg-slate-900/90 border border-emerald-500/40 rounded-lg p-1 flex items-center text-xs font-bold shadow-inner" title="切換時刻表與統計報表之排程方案 (原方案 / 方案二 / 方案三)">
+        <!-- Global Plan Selector (原基準班表 / 兩階段最佳化方案 / 實際營運出勤) -->
+        <div class="bg-slate-900/90 border border-emerald-500/40 rounded-lg p-1 flex items-center text-xs font-bold shadow-inner" title="切換時刻表與統計報表之排程方案">
           <span class="px-2 text-[11px] text-slate-400 font-semibold hidden xl:inline">排程方案：</span>
           <button id="btnPlan1" onclick="setGlobalPlan('schedules')" class="px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white">
-            <span>🔴 原方案</span>
-          </button>
-          <button id="btnPlan2" onclick="setGlobalPlan('schedules_plan2')" class="px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white">
-            <span>🟡 方案二</span>
+            <span>🔴 原基準班表</span>
           </button>
           <button id="btnPlan3" onclick="setGlobalPlan('schedules_plan3')" class="px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white">
-            <span>🟢 方案三 (100%驗收 ★)</span>
+            <span>🟢 兩階段最佳化方案 (100% ★)</span>
           </button>
           <div id="wrapperPlanActual" class="inline-flex items-center rounded-lg p-0.5 transition-all bg-gradient-to-r from-purple-950/90 to-indigo-950/90 border border-purple-500/60 shadow-md">
             <button id="btnPlanActual" onclick="setGlobalPlan('actual')" class="px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-xs shadow-md shadow-purple-600/30" title="依據司機真實每日出勤計算產能，納入 Car U 並即時預警路線 Overloading">
@@ -363,20 +360,20 @@
               <button onclick="selectCar('ALL')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="ALL" title="全部車隊 (全日 236 站次)">
                 🌐 全部車隊
               </button>
-              <button onclick="selectCar('Car_A')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="Car_A" title="外廠與全巡迴 (FAB8F/8CD/8E/嘉晶)">
-                🚗 Car A
+              <button onclick="selectCar('Car_A')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="Car_A" title="母港：8E 廠">
+                🚗 Car A (8E)
               </button>
-              <button onclick="selectCar('Car_B')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-blue-600 text-white border-blue-500 shadow-md" data-car="Car_B" title="8F 母港主動脈 (專車直達+全環廠)">
-                🚚 Car B
+              <button onclick="selectCar('Car_B')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-blue-600 text-white border-blue-500 shadow-md" data-car="Car_B" title="母港：8F 廠">
+                🚚 Car B (8F)
               </button>
-              <button onclick="selectCar('Car_C')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="Car_C" title="8AB 力行心臟 (專車+中環廠)">
-                🚙 Car C
+              <button onclick="selectCar('Car_C')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="Car_C" title="母港：8AB 廠">
+                🚙 Car C (8AB)
               </button>
-              <button onclick="selectCar('Car_D')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="Car_D" title="8CD 母港純環廠 (高頻定點巡迴)">
-                🚛 Car D
+              <button onclick="selectCar('Car_D')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="Car_D" title="母港：8CD 廠">
+                🚛 Car D (8CD)
               </button>
-              <button onclick="selectCar('Car_E')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="Car_E" title="8S 庫房母港 (庫房專車+小環廠)">
-                🚐 Car E
+              <button onclick="selectCar('Car_E')" class="car-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-700 text-slate-300 border-slate-600 hover:border-blue-400" data-car="Car_E" title="母港：8S 廠">
+                🚐 Car E (8S)
               </button>
               <span class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-700/80 bg-slate-900/60 text-slate-500 flex items-center gap-1.5 select-none" title="依《問題敘述_限制條件.txt》限制條件 7：Car U 不納入規劃">
                 <i class="fa-solid fa-ban text-rose-500/70"></i> Car U (依限制7不納入規劃)
@@ -453,15 +450,15 @@
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <h2 id="carOdPanelTitle" class="font-bold text-base text-white">Car B 車次營運結構、專/環車統計、司機休息時間與各段 OD & Capacity 結算</h2>
+                <h2 id="carOdPanelTitle" class="font-bold text-base text-white">Car B (8F) 車次營運結構、專/環車統計、司機休息時間與各路線載運結算</h2>
                 <span id="carOdShiftBadge" class="bg-indigo-900/70 border border-indigo-500/40 text-indigo-300 text-xs px-2.5 py-0.5 rounded-full font-mono">☀️ 日班 (12H) + 24H 對照</span>
               </div>
-              <p class="text-xs text-slate-400 mt-0.5">點擊上方車次按鈕可即時切換查詢各車之「總站次、營運站次(扣除休息/交接)、專車/環車次數與運量、司機休息時間、各段 OD 載運量」</p>
+              <p class="text-xs text-slate-400 mt-0.5">點擊上方車次按鈕可即時切換查詢各車之「總站次、營運站次(扣除休息/交接)、專車/環車次數與運量、司機休息時間、各路線載運量」</p>
             </div>
           </div>
           <button onclick="toggleCarOdDetailTable()" id="btnToggleCarOdTable" class="bg-slate-700/80 hover:bg-slate-700 text-slate-200 text-xs px-3 py-1.5 rounded-lg border border-slate-600 transition flex items-center gap-1.5 font-semibold">
             <i class="fa-solid fa-table-list text-cyan-400"></i>
-            <span id="btnToggleCarOdTableText">收合 OD 明細表</span>
+            <span id="btnToggleCarOdTableText">收合路線明細表</span>
           </button>
         </div>
 
@@ -471,21 +468,21 @@
             <!-- Populated by JS -->
           </div>
 
-          <!-- Per-Car OD & Capacity Breakdown Table -->
+          <!-- Per-Car Route & Capacity Breakdown Table -->
           <div id="carOdTableWrapper" class="bg-slate-900/90 border border-slate-700/80 rounded-xl overflow-hidden">
             <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
                 <i class="fa-solid fa-route"></i>
-                <span id="carOdTableSubtitle">Car B 各段 OD (起迄流向) 趟次與載運量 (Capacity) 彙總表</span>
+                <span id="carOdTableSubtitle">Car B (8F) 各起訖路線趟次與載運量 (Capacity) 彙總表</span>
               </span>
-              <span id="carOdTableSummaryBadge" class="text-[11px] font-mono text-slate-400">共 7 條 OD 走廊</span>
+              <span id="carOdTableSummaryBadge" class="text-[11px] font-mono text-slate-400">共 7 條跨廠路線</span>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs text-slate-300">
                 <thead class="bg-slate-950/70 text-slate-400 uppercase font-semibold text-[11px] border-b border-slate-800">
                   <tr>
                     <th class="py-2.5 px-3 text-center">#</th>
-                    <th class="py-2.5 px-3">OD 起迄走廊 (From ➔ To)</th>
+                    <th class="py-2.5 px-3">起訖路線 (From ➔ To)</th>
                     <th class="py-2.5 px-3 text-center">服務模式</th>
                     <th class="py-2.5 px-3 text-center">單班 (12H) 趟次</th>
                     <th class="py-2.5 px-3 text-center">單班 (12H) 載運量</th>
@@ -777,12 +774,12 @@
           </div>
         </div>
 
-        <!-- Interactive 3-Plan Comparison Cards inside Tab 5 -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-700/70 text-xs">
+        <!-- Interactive 2-Plan Comparison Cards inside Tab 5 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-700/70 text-xs">
           <!-- Plan 1 Card -->
           <div onclick="setGlobalPlan('schedules')" id="summaryCardPlan1" class="cursor-pointer p-3.5 rounded-xl bg-slate-900/80 border border-rose-500/30 hover:border-rose-400 transition-all space-y-1.5">
             <div class="flex items-center justify-between">
-              <span class="font-bold text-white flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>原方案 (Baseline)</span>
+              <span class="font-bold text-white flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>原基準班表 (Baseline)</span>
               <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-bold text-[10px]">49.4 / 100 🔴 FAILED</span>
             </div>
             <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-300 font-mono pt-1">
@@ -795,47 +792,27 @@
             </div>
             <div class="flex items-center justify-between pt-1 text-[10px] text-slate-400">
               <span>點擊切換此方案報表</span>
-              <a href="audit_report.html" target="_blank" onclick="event.stopPropagation()" class="text-rose-300 hover:underline">查看原方案稽核 ➔</a>
+              <a href="audit_report.html" target="_blank" onclick="event.stopPropagation()" class="text-rose-300 hover:underline">查看原基準稽核 ➔</a>
             </div>
           </div>
 
-          <!-- Plan 2 Card -->
-          <div onclick="setGlobalPlan('schedules_plan2')" id="summaryCardPlan2" class="cursor-pointer p-3.5 rounded-xl bg-slate-900/80 border border-amber-500/40 hover:border-amber-400 transition-all space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-white flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>方案二 (CP-SAT 重構)</span>
-              <span id="sum-card-p2-score-badge" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold text-[10px]">97.6 / 100 🟡 WARNING</span>
-            </div>
-            <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-300 font-mono pt-1">
-              <div>24H運能: <b class="text-amber-300">7,488批</b> (0浪費)</div>
-              <div>最高利用率: <span id="sum-card-p2-util"><b class="text-emerald-400">84.7%</b> (平均76.7%)</span></div>
-              <div>硬約束合規: <b class="text-emerald-400">100.0% (6/6)</b></div>
-              <div>軟約束: <span id="sum-card-p2-soft"><b class="text-amber-300">0衝突 / 4同向</b></span></div>
-              <div>無效Slack: <b class="text-emerald-400">0 分鐘</b></div>
-              <div>加權等候: <b class="text-amber-200">75.7 分鐘</b></div>
-            </div>
-            <div class="flex items-center justify-between pt-1 text-[10px] text-slate-400">
-              <span>點擊切換此方案報表</span>
-              <a href="audit_report_plan2.html" target="_blank" onclick="event.stopPropagation()" class="text-amber-300 hover:underline">查看方案二稽核 ➔</a>
-            </div>
-          </div>
-
-          <!-- Plan 3 Card -->
+          <!-- Two-Stage Optimized Plan Card -->
           <div onclick="setGlobalPlan('schedules_plan3')" id="summaryCardPlan3" class="cursor-pointer p-3.5 rounded-xl bg-emerald-950/30 border-2 border-emerald-500 transition-all space-y-1.5 shadow-lg shadow-emerald-950/50">
             <div class="flex items-center justify-between">
-              <span class="font-bold text-emerald-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>方案三 (終極滿分生產班表 ★)</span>
+              <span class="font-bold text-emerald-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>兩階段最佳化方案 (Stage 1 + Stage 2 ★)</span>
               <span id="sum-card-p3-score-badge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-extrabold text-[10px]">100.0 / 100 🟢 PASSED</span>
             </div>
             <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-200 font-mono pt-1">
-              <div>24H運能: <b class="text-emerald-400">7,488批</b> (12環+72專/班)</div>
+              <div>24H運能: <b class="text-emerald-400">7,488批</b> (Stage 1 空間配額)</div>
               <div>最高利用率: <span id="sum-card-p3-util"><b class="text-emerald-400">84.7% ≤ 85%</b> (平均76.7%)</span></div>
               <div>硬約束合規: <b class="text-emerald-400">100.0% (6/6)</b></div>
-              <div>軟約束: <span id="sum-card-p3-soft"><b class="text-emerald-400">0衝突 / 0同向 (100分)</b></span></div>
+              <div>軟約束: <span id="sum-card-p3-soft"><b class="text-emerald-400">0衝突 / 0同向 (Stage 2 防撞)</b></span></div>
               <div>無效Slack: <b class="text-emerald-400">0 分鐘</b></div>
               <div>加權等候: <b class="text-emerald-300">75.7 分鐘</b></div>
             </div>
             <div class="flex items-center justify-between pt-1 text-[10px] text-emerald-300 font-semibold">
-              <span>★ 目前預設啟用之滿分方案</span>
-              <a href="audit_report_plan3.html" target="_blank" onclick="event.stopPropagation()" class="text-white underline font-bold">查看方案三驗收報告 ➔</a>
+              <span>★ 目前預設啟用之兩階段最佳化方案</span>
+              <a href="audit_report_plan3.html" target="_blank" onclick="event.stopPropagation()" class="text-white underline font-bold">查看驗收報告 ➔</a>
             </div>
           </div>
         </div>
@@ -1053,7 +1030,7 @@
             <div class="px-4 py-3 border-b border-slate-700 bg-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h4 class="font-bold text-xs sm:text-sm text-white flex items-center gap-2">
                 <i class="fa-solid fa-route text-emerald-400"></i>
-                <span>各段 OD 載運量、需求量、使用率與等候時間完整計算明細表</span>
+                <span>各段路線載運量、需求量、使用率與等候時間完整計算明細表</span>
               </h4>
               <span class="text-[11px] text-slate-400 font-mono">涵蓋 22 段核心需求走廊 + 4 段環廠中繼跳板航段</span>
             </div>
@@ -1151,34 +1128,29 @@
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
           <div class="bg-slate-900/80 p-3.5 rounded-xl border border-blue-500/30">
-            <strong class="text-blue-400 font-bold block text-sm">Car A (外廠與巡迴)</strong>
-            <span class="text-slate-400 text-[11px] block mt-1">母站: 8E 1F大廳</span>
-            <span class="text-amber-400 font-mono text-[11px] block">運能: 360 批 (19趟)</span>
-            <p class="text-slate-400 text-[11px] mt-2">外廠門戶，獨家專營嘉晶外廠（篤行/創新）對開。</p>
+            <strong class="text-blue-400 font-bold block text-sm">Car A (8E)</strong>
+            <span class="text-slate-400 text-[11px] block mt-1">母港: 8E 廠 1F 大廳</span>
+            <span class="text-amber-400 font-mono text-[11px] block">專車 + 環廠 + 嘉晶外廠</span>
           </div>
           <div class="bg-slate-900/80 p-3.5 rounded-xl border border-amber-500/30">
-            <strong class="text-amber-400 font-bold block text-sm">Car B (代工主動脈)</strong>
-            <span class="text-slate-400 text-[11px] block mt-1">母站: 8F 代工出入口</span>
-            <span class="text-amber-400 font-mono text-[11px] block font-bold">運能: 600 批 (冠軍)</span>
-            <p class="text-slate-400 text-[11px] mt-2">8F 樞紐超級重砲，高密度對開 8CD，含午休跨休專車。</p>
+            <strong class="text-amber-400 font-bold block text-sm">Car B (8F)</strong>
+            <span class="text-slate-400 text-[11px] block mt-1">母港: 8F 廠代工出入口</span>
+            <span class="text-amber-400 font-mono text-[11px] block">專車 + 環廠</span>
           </div>
           <div class="bg-slate-900/80 p-3.5 rounded-xl border border-cyan-500/30">
-            <strong class="text-cyan-400 font-bold block text-sm">Car C (力行心臟)</strong>
-            <span class="text-slate-400 text-[11px] block mt-1">母站: 8AB 1F大廳</span>
-            <span class="text-amber-400 font-mono text-[11px] block">運能: 480 批 (16趟)</span>
-            <p class="text-slate-400 text-[11px] mt-2">力行主力，晨間密集對開 8F，午後支援大環廠巡迴。</p>
+            <strong class="text-cyan-400 font-bold block text-sm">Car C (8AB)</strong>
+            <span class="text-slate-400 text-[11px] block mt-1">母港: 8AB 廠 1F 大廳</span>
+            <span class="text-amber-400 font-mono text-[11px] block">專車 + 環廠</span>
           </div>
           <div class="bg-slate-900/80 p-3.5 rounded-xl border border-emerald-500/30">
-            <strong class="text-emerald-400 font-bold block text-sm">Car D (純環廠巡迴)</strong>
-            <span class="text-slate-400 text-[11px] block mt-1">母站: 8CD 碼頭上3F</span>
-            <span class="text-amber-400 font-mono text-[11px] block">運能: 240 批 (16趟)</span>
-            <p class="text-slate-400 text-[11px] mt-2">純環廠專職循環，落實「上貨≤24批且保留24空位」防塞。</p>
+            <strong class="text-emerald-400 font-bold block text-sm">Car D (8CD)</strong>
+            <span class="text-slate-400 text-[11px] block mt-1">母港: 8CD 廠碼頭上 3F</span>
+            <span class="text-amber-400 font-mono text-[11px] block">專車 + 環廠</span>
           </div>
           <div class="bg-slate-900/80 p-3.5 rounded-xl border border-purple-500/30">
-            <strong class="text-purple-400 font-bold block text-sm">Car E (庫房母港)</strong>
-            <span class="text-slate-400 text-[11px] block mt-1">母站: 8S 庫房8S5A</span>
-            <span class="text-amber-400 font-mono text-[11px] block">運能: 480 批 (16趟)</span>
-            <p class="text-slate-400 text-[11px] mt-2">8S 庫房始發，深度裝載晨送 8F，日夜班交接順暢。</p>
+            <strong class="text-purple-400 font-bold block text-sm">Car E (8S)</strong>
+            <span class="text-slate-400 text-[11px] block mt-1">母港: 8S 廠庫房 8S5A</span>
+            <span class="text-amber-400 font-mono text-[11px] block">專車 + 小環廠</span>
           </div>
         </div>
 
@@ -1438,7 +1410,7 @@
               <i class="fa-solid fa-ranking-star text-amber-400"></i>
               全月 17 位司機出勤統計與工時排行榜 (Driver Attendance Leaderboard)
             </h3>
-            <p class="text-xs text-slate-400 mt-1">統計 2026 年 11 月份各司機總執勤班次、日夜班輪值分佈、主責車輛與累計工時估算。</p>
+            <p id="rosterDriverStatsSub" class="text-xs text-slate-400 mt-1">統計當月各司機總執勤班次、日夜班輪值分佈、主責車輛與累計工時估算。</p>
           </div>
           <div class="flex items-center gap-3 text-xs">
             <span class="flex items-center gap-1.5 text-blue-400"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>聯倉車隊 (13位)</span>
@@ -1476,7 +1448,7 @@
               <i class="fa-solid fa-calendar-days text-blue-400"></i>
               全月車輛排班總覽甘特矩陣 (Full Month 30-Day Fleet Schedule Matrix)
             </h3>
-            <p class="text-xs text-slate-400 mt-1">展示 2026/11/01～11/30 全月每日、日夜雙班 6 輛車之執勤司機全景排程。</p>
+            <p id="rosterMatrixSub" class="text-xs text-slate-400 mt-1">展示當月全月每日、日夜雙班 6 輛車之執勤司機全景排程。</p>
           </div>
           <div class="flex items-center gap-2 text-[11px]">
             <span class="px-2 py-0.5 rounded bg-blue-900/40 text-blue-300 border border-blue-500/30">聯倉車隊 (Car A~E)</span>
@@ -1657,10 +1629,10 @@
         <!-- KPI 2 -->
         <div class="bg-slate-850/90 border border-slate-750 rounded-2xl p-5 shadow-lg relative overflow-hidden">
           <div class="text-xs text-slate-400 font-semibold mb-1 flex items-center justify-between">
-            <span>活躍跨廠 OD 走廊</span>
+            <span>活躍跨廠路線</span>
             <i class="fa-solid fa-route text-emerald-400 text-base"></i>
           </div>
-          <div class="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">22 <span class="text-xs font-normal text-slate-400">條走廊</span></div>
+          <div id="kpi-demand-corridors-count" class="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">22 <span class="text-xs font-normal text-slate-400">條走廊</span></div>
           <div class="text-[11px] text-slate-400 mt-1.5">涵蓋 7 大廠區 ｜ 100% 雙向對稱需求</div>
           <div class="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500"></div>
         </div>
@@ -1683,7 +1655,7 @@
             <i class="fa-solid fa-mountain-city text-amber-400 text-base"></i>
           </div>
           <div id="kpi-demand-outer-val" class="text-2xl sm:text-3xl font-black text-amber-400 font-mono">288 <span class="text-xs font-normal text-slate-400">批 (雙向)</span></div>
-          <div class="text-[11px] text-slate-400 mt-1.5">篤行 192 批 + 創新 96 批 ｜ 單趟 15m</div>
+          <div id="kpi-demand-outer-sub" class="text-[11px] text-slate-400 mt-1.5">篤行 192 批 + 創新 96 批 ｜ 單趟 15m</div>
           <div class="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 to-yellow-500"></div>
         </div>
       </div>
@@ -1780,7 +1752,7 @@
             <div class="font-bold text-slate-200 mb-1 flex items-center gap-1.5">
               <i class="fa-solid fa-circle-info text-cyan-400"></i> 搬運需求分析與排程意涵
             </div>
-            <b>FAB8F</b> 為全廠樞紐，吞吐量達 3,748 批（佔全廠 32.6%），與 <b>FAB8S</b> 之間形成強烈的超大宗走廊；而嘉晶外廠屬於高耗時（單趟 15m）、小批量需求（佔 2.5%），排程上宜配置專屬定點接駁或與主動脈串接。
+            <span id="demand-analysis-insight"><b>FAB8F</b> 為全廠樞紐，吞吐量達 3,748 批（佔全廠 32.6%），與 <b>FAB8S</b> 之間形成強烈的超大宗走廊；而嘉晶外廠屬於高耗時（單趟 15m）、小批量需求（佔 2.5%），排程上宜配置專屬定點接駁或與主動脈串接。</span>
           </div>
         </div>
 
@@ -1790,8 +1762,91 @@
 
     <!-- Demand Data Engine & Script -->
     <script>
-      let RAW_DEMAND_DATA = {"fabs": ["FAB8AB", "FAB8CD", "FAB8E", "FAB8F", "FAB8S", "嘉晶 (篤行)", "嘉晶 (創新)"], "matrix": {"FAB8AB": {"FAB8AB": 0, "FAB8CD": 0, "FAB8E": 302, "FAB8F": 532, "FAB8S": 74, "嘉晶 (篤行)": 0, "嘉晶 (創新)": 0}, "FAB8CD": {"FAB8AB": 0, "FAB8CD": 0, "FAB8E": 373, "FAB8F": 439, "FAB8S": 61, "嘉晶 (篤行)": 0, "嘉晶 (創新)": 0}, "FAB8E": {"FAB8AB": 302, "FAB8CD": 373, "FAB8E": 0, "FAB8F": 45, "FAB8S": 43, "嘉晶 (篤行)": 96, "嘉晶 (創新)": 48}, "FAB8F": {"FAB8AB": 532, "FAB8CD": 439, "FAB8E": 45, "FAB8F": 0, "FAB8S": 858, "嘉晶 (篤行)": 0, "嘉晶 (創新)": 0}, "FAB8S": {"FAB8AB": 74, "FAB8CD": 61, "FAB8E": 43, "FAB8F": 858, "FAB8S": 0, "嘉晶 (篤行)": 0, "嘉晶 (創新)": 0}, "嘉晶 (篤行)": {"FAB8AB": 0, "FAB8CD": 0, "FAB8E": 96, "FAB8F": 0, "FAB8S": 0, "嘉晶 (篤行)": 0, "嘉晶 (創新)": 0}, "嘉晶 (創新)": {"FAB8AB": 0, "FAB8CD": 0, "FAB8E": 48, "FAB8F": 0, "FAB8S": 0, "嘉晶 (篤行)": 0, "嘉晶 (創新)": 0}}, "row_sums": {"FAB8AB": 908, "FAB8CD": 873, "FAB8E": 907, "FAB8F": 1874, "FAB8S": 1036, "嘉晶 (篤行)": 96, "嘉晶 (創新)": 48}, "col_sums": {"FAB8AB": 908, "FAB8CD": 873, "FAB8E": 907, "FAB8F": 1874, "FAB8S": 1036, "嘉晶 (篤行)": 96, "嘉晶 (創新)": 48}, "total_sum": 5742};
+      const CANONICAL_DEMAND_FABS = ["FAB8AB", "FAB8CD", "FAB8E", "FAB8F", "FAB8S", "嘉晶（篤行）", "嘉晶（創新）"];
+      let RAW_DEMAND_DATA = {"fabs": ["FAB8AB", "FAB8CD", "FAB8E", "FAB8F", "FAB8S", "嘉晶（篤行）", "嘉晶（創新）"], "matrix": {"FAB8AB": {"FAB8AB": 0, "FAB8CD": 0, "FAB8E": 302, "FAB8F": 532, "FAB8S": 74, "嘉晶（篤行）": 0, "嘉晶（創新）": 0}, "FAB8CD": {"FAB8AB": 0, "FAB8CD": 0, "FAB8E": 373, "FAB8F": 439, "FAB8S": 61, "嘉晶（篤行）": 0, "嘉晶（創新）": 0}, "FAB8E": {"FAB8AB": 302, "FAB8CD": 373, "FAB8E": 0, "FAB8F": 45, "FAB8S": 43, "嘉晶（篤行）": 96, "嘉晶（創新）": 48}, "FAB8F": {"FAB8AB": 532, "FAB8CD": 439, "FAB8E": 45, "FAB8F": 0, "FAB8S": 858, "嘉晶（篤行）": 0, "嘉晶（創新）": 0}, "FAB8S": {"FAB8AB": 74, "FAB8CD": 61, "FAB8E": 43, "FAB8F": 858, "FAB8S": 0, "嘉晶（篤行）": 0, "嘉晶（創新）": 0}, "嘉晶（篤行）": {"FAB8AB": 0, "FAB8CD": 0, "FAB8E": 96, "FAB8F": 0, "FAB8S": 0, "嘉晶（篤行）": 0, "嘉晶（創新）": 0}, "嘉晶（創新）": {"FAB8AB": 0, "FAB8CD": 0, "FAB8E": 48, "FAB8F": 0, "FAB8S": 0, "嘉晶（篤行）": 0, "嘉晶（創新）": 0}}, "row_sums": {"FAB8AB": 908, "FAB8CD": 873, "FAB8E": 907, "FAB8F": 1874, "FAB8S": 1036, "嘉晶（篤行）": 96, "嘉晶（創新）": 48}, "col_sums": {"FAB8AB": 908, "FAB8CD": 873, "FAB8E": 907, "FAB8F": 1874, "FAB8S": 1036, "嘉晶（篤行）": 96, "嘉晶（創新）": 48}, "total_sum": 5742};
       let currentDemandMode = '24h'; // '24h' | '12h'
+
+      function _toDisplayFab(code) {
+        const s = String(code || '').trim();
+        if (s.includes('篤行')) return '嘉晶（篤行）';
+        if (s.includes('創新')) return '嘉晶（創新）';
+        return s;
+      }
+
+      function _toCanonicalFab(code) {
+        const s = String(code || '').trim();
+        if (s.includes('篤行')) return '嘉晶篤行';
+        if (s.includes('創新')) return '嘉晶創新';
+        return s;
+      }
+
+      window.syncRawDemandDataFromBundle = function (ym, bundle) {
+        const rows = (bundle && (bundle.demand_matrix || (bundle.demand && bundle.demand.corridors))) || [];
+        const fabs = [...CANONICAL_DEMAND_FABS];
+        const matrix = {};
+        const rowSums = {};
+        const colSums = {};
+        fabs.forEach(f => {
+          matrix[f] = {};
+          rowSums[f] = 0;
+          colSums[f] = 0;
+          fabs.forEach(t => { matrix[f][t] = 0; });
+        });
+
+        const corridors = [];
+        let totalSum = 0;
+        rows.forEach(r => {
+          const ff = _toDisplayFab(r.from_fab || r.from);
+          const tf = _toDisplayFab(r.to_fab || r.to);
+          const val = Number(r.demand_batches ?? r.batches ?? r.demand_24h ?? 0) || 0;
+          if (!matrix[ff] || !(tf in matrix[ff]) || ff === tf) return;
+          matrix[ff][tf] = val;
+          rowSums[ff] += val;
+          colSums[tf] += val;
+          totalSum += val;
+          if (val > 0) {
+            corridors.push({
+              from: ff,
+              to: tf,
+              batches: val,
+              demand_24h: val,
+              demand_shift: Math.round(val / 2),
+            });
+          }
+        });
+        corridors.sort((a, b) => b.batches - a.batches);
+
+        RAW_DEMAND_DATA = {
+          year_month: ym || _getActiveYmFallback(),
+          fabs,
+          matrix,
+          row_sums: rowSums,
+          col_sums: colSums,
+          corridors,
+          total_sum: totalSum,
+        };
+        window.RAW_DEMAND_DATA = RAW_DEMAND_DATA;
+
+        if (typeof DEFAULT_DEMAND_24H !== 'undefined') {
+          Object.keys(DEFAULT_DEMAND_24H).forEach(k => delete DEFAULT_DEMAND_24H[k]);
+          rows.forEach(r => {
+            const ffRaw = _toCanonicalFab(r.from_fab || r.from);
+            const tfRaw = _toCanonicalFab(r.to_fab || r.to);
+            const ffDisp = _toDisplayFab(ffRaw);
+            const tfDisp = _toDisplayFab(tfRaw);
+            const val = Number(r.demand_batches ?? r.batches ?? r.demand_24h ?? 0) || 0;
+            DEFAULT_DEMAND_24H[`${ffRaw}->${tfRaw}`] = val;
+            DEFAULT_DEMAND_24H[`${ffDisp}->${tfDisp}`] = val;
+          });
+        }
+        if (typeof EXCEL_FAB_SUM_24H !== 'undefined') {
+          Object.keys(EXCEL_FAB_SUM_24H).forEach(k => delete EXCEL_FAB_SUM_24H[k]);
+          fabs.forEach(f => {
+            EXCEL_FAB_SUM_24H[_toCanonicalFab(f)] = rowSums[f] || 0;
+            EXCEL_FAB_SUM_24H[f] = rowSums[f] || 0;
+          });
+        }
+      };
 
       function switchDemandTimeView(mode) {
         currentDemandMode = mode;
@@ -1816,7 +1871,8 @@
         const unit = currentDemandMode === '24h' ? '批/天' : '批/班';
 
         // 1. Update KPIs
-        const tot = Math.round(RAW_DEMAND_DATA.total_sum * multiplier);
+        const total24 = Number(RAW_DEMAND_DATA.total_sum || 0);
+        const tot = Math.round(total24 * multiplier);
         const kpiTotal = document.getElementById('kpi-demand-total');
         if (kpiTotal) kpiTotal.innerHTML = `${tot.toLocaleString()} <span class="text-xs font-normal text-slate-400">${unit}</span>`;
         
@@ -1824,12 +1880,31 @@
         if (kpiSub) {
           kpiSub.innerHTML = currentDemandMode === '24h'
             ? `單班平均：<b>${Math.round(tot / 2).toLocaleString()} 批/班</b> ｜ 每小時約 ${Math.round(tot / 24)} 批`
-            : `整日合計：<b>${Math.round(RAW_DEMAND_DATA.total_sum).toLocaleString()} 批/天</b> ｜ 每班 12 小時基準`;
+            : `整日合計：<b>${Math.round(total24).toLocaleString()} 批/天</b> ｜ 每班 12 小時基準`;
+        }
+
+        const activeYm = RAW_DEMAND_DATA.year_month || (typeof _getActiveYmFallback === 'function' ? _getActiveYmFallback() : '');
+        const activeCorridorCnt = (RAW_DEMAND_DATA.corridors || []).filter(c => (c.batches ?? c.demand_24h ?? 0) > 0).length
+          || (() => {
+            let cnt = 0;
+            const fabs = RAW_DEMAND_DATA.fabs || [];
+            const mat = RAW_DEMAND_DATA.matrix || {};
+            fabs.forEach(f => fabs.forEach(t => { if (f !== t && (mat[f]?.[t] || 0) > 0) cnt += 1; }));
+            return cnt;
+          })();
+        const kpiCorr = document.getElementById('kpi-demand-corridors-count');
+        if (kpiCorr) kpiCorr.innerHTML = `${activeCorridorCnt} <span class="text-xs font-normal text-slate-400">條走廊</span>`;
+
+        const hdrSub = document.getElementById('demandHeaderSubtitle');
+        if (hdrSub && activeYm) {
+          hdrSub.innerHTML = `依據 <b>${activeYm}</b> 月度需求建置，展示全廠 <b>7 大廠區節點</b>、<b>${activeCorridorCnt} 條跨廠活躍走廊</b> 之整日搬運需求（總計 <b>${total24.toLocaleString()} 批/天</b>）。`;
         }
 
         // Dynamic calculate top corridor and outer fabs
         let maxPair = 0;
-        let outerTotal = 0;
+        let maxPairLabel = '--';
+        let duxing24 = 0;
+        let chuangxin24 = 0;
         if (RAW_DEMAND_DATA.matrix) {
           const fabs = RAW_DEMAND_DATA.fabs || [];
           for (let i = 0; i < fabs.length; i++) {
@@ -1837,22 +1912,55 @@
               const f1 = fabs[i], f2 = fabs[j];
               const p1 = (RAW_DEMAND_DATA.matrix[f1] && RAW_DEMAND_DATA.matrix[f1][f2]) || 0;
               const p2 = (RAW_DEMAND_DATA.matrix[f2] && RAW_DEMAND_DATA.matrix[f2][f1]) || 0;
-              if (p1 + p2 > maxPair) maxPair = p1 + p2;
+              if (p1 + p2 > maxPair) {
+                maxPair = p1 + p2;
+                maxPairLabel = `${f1} ⇄ ${f2}`;
+              }
             }
           }
           fabs.forEach(f => {
-            if (f.includes('嘉晶') || f.includes('研新') || f.includes('研發')) {
-              outerTotal += (RAW_DEMAND_DATA.row_sums && RAW_DEMAND_DATA.row_sums[f]) || 0;
-            }
+            const rVal = (RAW_DEMAND_DATA.row_sums && RAW_DEMAND_DATA.row_sums[f]) || 0;
+            if (f.includes('篤行')) duxing24 += rVal;
+            else if (f.includes('創新')) chuangxin24 += rVal;
           });
         }
-        const topVal = Math.round((maxPair || 1716) * multiplier);
+        const topVal = Math.round(maxPair * multiplier);
         const kpiTop = document.getElementById('kpi-demand-top-val');
         if (kpiTop) kpiTop.innerHTML = `${topVal.toLocaleString()} <span class="text-xs font-normal text-slate-400">${unit} (雙向)</span>`;
+        const kpiTopSub = document.getElementById('kpi-demand-top-sub');
+        if (kpiTopSub && total24 > 0) {
+          const topPct = ((maxPair / total24) * 100).toFixed(1);
+          kpiTopSub.innerHTML = `<b>${maxPairLabel}</b> ｜ 佔全廠總需求 <b>${topPct}%</b>`;
+        }
 
-        const outerVal = Math.round(((outerTotal * 2) || 288) * multiplier);
+        const outer24 = (duxing24 + chuangxin24) * 2;
+        const outerVal = Math.round(outer24 * multiplier);
         const kpiOuter = document.getElementById('kpi-demand-outer-val');
         if (kpiOuter) kpiOuter.innerHTML = `${outerVal.toLocaleString()} <span class="text-xs font-normal text-slate-400">${unit} (雙向)</span>`;
+        const kpiOuterSub = document.getElementById('kpi-demand-outer-sub');
+        if (kpiOuterSub) {
+          const dxDisp = Math.round(duxing24 * 2 * multiplier);
+          const cxDisp = Math.round(chuangxin24 * 2 * multiplier);
+          kpiOuterSub.innerHTML = `篤行 ${dxDisp.toLocaleString()} 批 + 創新 ${cxDisp.toLocaleString()} 批 ｜ 單趟 15m`;
+        }
+
+        const insightEl = document.getElementById('demand-analysis-insight');
+        if (insightEl && total24 > 0) {
+          const fabs = RAW_DEMAND_DATA.fabs || [];
+          let topHub = 'FAB8F';
+          let topHubThroughput = 0;
+          fabs.forEach(f => {
+            const tp = ((RAW_DEMAND_DATA.row_sums && RAW_DEMAND_DATA.row_sums[f]) || 0)
+              + ((RAW_DEMAND_DATA.col_sums && RAW_DEMAND_DATA.col_sums[f]) || 0);
+            if (tp > topHubThroughput) {
+              topHubThroughput = tp;
+              topHub = f;
+            }
+          });
+          const hubShare = ((topHubThroughput / (total24 * 2)) * 100).toFixed(1);
+          const outerShare = ((outer24 / total24) * 100).toFixed(1);
+          insightEl.innerHTML = `<b>${topHub}</b> 為全廠樞紐，吞吐量達 ${topHubThroughput.toLocaleString()} 批（佔全廠 ${hubShare}%），主力動脈為 <b>${maxPairLabel}</b>（雙向 ${maxPair.toLocaleString()} 批）；而嘉晶外廠屬於高耗時（單趟 15m）、小批量需求（佔 ${outerShare}%），排程上宜配置專屬定點接駁或與主動脈串接。`;
+        }
 
         // 2. Render Heatmap Table
         renderHeatmapTable(multiplier, unit);
@@ -2028,7 +2136,7 @@
         if (!container) return;
 
         const fabs = RAW_DEMAND_DATA.fabs;
-        const total = RAW_DEMAND_DATA.total_sum;
+        const total = RAW_DEMAND_DATA.total_sum || 1;
 
         let html = '';
         fabs.forEach(f => {
@@ -2473,14 +2581,18 @@
       const b2 = document.getElementById('btnPlan2');
       const b3 = document.getElementById('btnPlan3');
       const b4 = document.getElementById('btnPlanActual');
-      if (b1 && b2 && b3) {
+      if (b1) {
         b1.className = planTable === 'schedules'
           ? 'px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 bg-rose-600 text-white shadow'
           : 'px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white';
+      }
+      if (b2) {
         b2.className = planTable === 'schedules_plan2'
           ? 'px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 bg-amber-500 text-slate-950 font-extrabold shadow'
           : 'px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white';
-        b3.className = planTable === 'schedules_plan3'
+      }
+      if (b3) {
+        b3.className = (planTable === 'schedules_plan3' || planTable === 'schedules_plan2')
           ? 'px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 bg-emerald-600 text-white shadow'
           : 'px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white';
       }
@@ -2509,39 +2621,39 @@
       // Update Tab 5 Plan Cards & Badge
       const badge = document.getElementById('activePlanBadge');
       if (badge) {
-        const p2sc = (window.LATEST_RECOMPUTE_RESULT && window.LATEST_RECOMPUTE_RESULT.summary && window.LATEST_RECOMPUTE_RESULT.summary.plan2) ? window.LATEST_RECOMPUTE_RESULT.summary.plan2.score : 97.6;
         const p3sc = (window.LATEST_RECOMPUTE_RESULT && window.LATEST_RECOMPUTE_RESULT.summary && window.LATEST_RECOMPUTE_RESULT.summary.plan3) ? window.LATEST_RECOMPUTE_RESULT.summary.plan3.score : 100.0;
         if (planTable === 'schedules') {
           badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono';
-          badge.innerText = '目前檢視：原方案 (49.4分 🔴 FAILED)';
-        } else if (planTable === 'schedules_plan2') {
-          badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono';
-          badge.innerText = `目前檢視：方案二 (${p2sc}分 🟡 WARNING)`;
+          badge.innerText = '目前檢視：原基準班表 (49.4分 🔴 FAILED)';
         } else if (planTable === 'actual') {
           if (actualOpsBaseTable === 'schedules') {
             badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-500/20 text-rose-300 border border-purple-500/40 font-mono animate-pulse';
-            badge.innerText = '目前檢視：實際營運出勤模式 [現況班表 As-Is 原方案] 🟣';
+            badge.innerText = '目前檢視：實際營運出勤模式 [原基準班表] 🟣';
           } else {
             badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-500/20 text-emerald-300 border border-purple-500/40 font-mono animate-pulse';
-            badge.innerText = '目前檢視：實際營運出勤模式 [方案三模擬 To-Be 優化] 🟣';
+            badge.innerText = '目前檢視：實際營運出勤模式 [兩階段最佳化方案] 🟣';
           }
         } else {
           badge.className = `px-2.5 py-0.5 rounded-full text-xs font-extrabold font-mono ${p3sc >= 99 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}`;
-          badge.innerText = `目前檢視：方案三 (${p3sc}分 ${p3sc >= 99 ? '🟢 PASSED' : '🟡 WARNING'})`;
+          badge.innerText = `目前檢視：兩階段最佳化方案 (${p3sc}分 ${p3sc >= 99 ? '🟢 PASSED' : '🟡 WARNING'})`;
         }
       }
 
       const c1 = document.getElementById('summaryCardPlan1');
       const c2 = document.getElementById('summaryCardPlan2');
       const c3 = document.getElementById('summaryCardPlan3');
-      if (c1 && c2 && c3) {
+      if (c1) {
         c1.className = planTable === 'schedules'
           ? 'cursor-pointer p-3.5 rounded-xl bg-rose-950/30 border-2 border-rose-500 transition-all space-y-1.5 shadow-lg'
           : 'cursor-pointer p-3.5 rounded-xl bg-slate-900/80 border border-rose-500/30 hover:border-rose-400 transition-all space-y-1.5 opacity-80 hover:opacity-100';
+      }
+      if (c2) {
         c2.className = planTable === 'schedules_plan2'
           ? 'cursor-pointer p-3.5 rounded-xl bg-amber-950/30 border-2 border-amber-400 transition-all space-y-1.5 shadow-lg'
           : 'cursor-pointer p-3.5 rounded-xl bg-slate-900/80 border border-amber-500/40 hover:border-amber-400 transition-all space-y-1.5 opacity-80 hover:opacity-100';
-        c3.className = planTable === 'schedules_plan3'
+      }
+      if (c3) {
+        c3.className = (planTable === 'schedules_plan3' || planTable === 'schedules_plan2')
           ? 'cursor-pointer p-3.5 rounded-xl bg-emerald-950/30 border-2 border-emerald-500 transition-all space-y-1.5 shadow-lg shadow-emerald-950/50'
           : 'cursor-pointer p-3.5 rounded-xl bg-slate-900/80 border border-emerald-500/40 hover:border-emerald-400 transition-all space-y-1.5 opacity-80 hover:opacity-100';
       }
@@ -2566,54 +2678,54 @@
     // Car metadata dictionary
     const CARS_INFO = {
       'Car_A': {
-        name: 'Car A',
-        title: 'Car A 車班表（外廠門戶與全廠巡迴）',
-        hub: 'FAB8E 1F 大廳',
+        name: 'Car A (8E)',
+        title: 'Car A (8E) 車班表',
+        hub: '8E 廠 1F 大廳',
         phone: '8644824（0960-717239）',
         target_cap: '912 批/班 (24H: 1,824批)',
-        mission: '專車直達（晨間）+ 嘉晶外廠專營 + 環廠巡迴'
+        mission: '專車直達 + 嘉晶外廠 + 環廠巡迴'
       },
       'Car_B': {
-        name: 'Car B',
-        title: 'Car B 車班表（FAB8F 代工母港主動脈專車）',
-        hub: 'FAB8F 代工出入口',
+        name: 'Car B (8F)',
+        title: 'Car B (8F) 車班表',
+        hub: '8F 廠代工出入口',
         phone: '8644828（0960-717178）',
         target_cap: '720 批/班 (24H: 1,440批)',
-        mission: '8F 十字路口超級重砲，高密度對開與午休跨休專車'
+        mission: '專車直達 + 環廠巡迴'
       },
       'Car_C': {
-        name: 'Car C',
-        title: 'Car C 車班表（FAB8AB 力行心臟與 8F 密集對開）',
-        hub: 'FAB8AB 1F 大廳',
+        name: 'Car C (8AB)',
+        title: 'Car C (8AB) 車班表',
+        hub: '8AB 廠 1F 大廳',
         phone: '8644830（0960-717258）',
         target_cap: '768 批/班 (24H: 1,536批)',
-        mission: '力行 8AB 大廳主力與午後大環巡迴'
+        mission: '專車直達 + 環廠巡迴'
       },
       'Car_D': {
-        name: 'Car D',
-        title: 'Car D 車班表（FAB8CD 母港全日純環廠巡迴車）',
-        hub: 'FAB8CD 裝卸碼頭上 3F',
+        name: 'Car D (8CD)',
+        title: 'Car D (8CD) 車班表',
+        hub: '8CD 廠裝卸碼頭上 3F',
         phone: '8681029（0965-702916）',
         target_cap: '576 批/班 (24H: 1,152批)',
-        mission: '全廠巡迴（8CD➔8F➔8S➔8E➔8AB），主扛 8S 庫房'
+        mission: '專車直達 + 環廠巡迴'
       },
       'Car_E': {
-        name: 'Car E',
-        title: 'Car E 車班表（FAB8S 庫房母港專車與小環）',
-        hub: 'FAB8S 1F 碼頭/8S5A',
+        name: 'Car E (8S)',
+        title: 'Car E (8S) 車班表',
+        hub: '8S 廠 1F 碼頭/8S5A',
         phone: '8681030（0965-702918）',
         target_cap: '768 批/班 (24H: 1,536批)',
         plate: 'KPC-6131',
-        mission: '8S 庫房始發，日班試運行，密集庫房出入料'
+        mission: '專車直達 + 小環廠巡迴'
       },
       'Car_U': {
-        name: 'Car U',
-        title: 'Car U 車班表（聯電同仁支援加班車・專車+小環）',
-        hub: 'FAB8S 1F 碼頭/8S5A',
+        name: 'Car U (支援)',
+        title: 'Car U 車班表（機動支援）',
+        hub: '8S 廠 1F 碼頭/8S5A',
         phone: '8638834（0975-612990）',
         target_cap: '612 批 (單班實質)',
         plate: 'RGE-2107',
-        mission: '聯電同仁支援加班車（專車+藍色框小環），窗口：洪婷 8638833'
+        mission: '聯電同仁支援車（專車+小環），窗口：洪婷 8638833'
       }
     };
 
@@ -2753,6 +2865,11 @@
       if (typeof currentRosterDate !== 'undefined') currentRosterDate = currentOpsDate;
       if (typeof currentActualDate !== 'undefined') currentActualDate = currentOpsDate;
 
+      const rMain = document.getElementById('rosterMainDate');
+      if (rMain) rMain.value = currentOpsDate;
+      const rWidget = document.getElementById('rosterWidgetDate');
+      if (rWidget) rWidget.value = currentOpsDate;
+
       // 同步切換 fallbackData 為當月快照資料，確保離線與舊版元件皆無縫連動
       if (bundle) {
         if (!fallbackData) fallbackData = {};
@@ -2773,11 +2890,16 @@
         }
       }
 
+      if (typeof window.syncRawDemandDataFromBundle === 'function') {
+        window.syncRawDemandDataFromBundle(ym, bundle);
+      }
+
       syncAllActualDateLabels();
       if (typeof renderDemandView === 'function') renderDemandView();
       if (typeof renderCarSchedules === 'function') renderCarSchedules();
       if (typeof renderFabAnalysis === 'function') renderFabAnalysis();
       if (typeof renderSummaryReport === 'function') renderSummaryReport();
+      if (typeof renderODMatrix === 'function') renderODMatrix();
       if (typeof renderDriverRosterView === 'function') renderDriverRosterView();
       if (typeof updateTab1DriverWidget === 'function') updateTab1DriverWidget();
       if (typeof updateTopActualOpsBar === 'function') updateTopActualOpsBar();
@@ -3124,17 +3246,22 @@
       if (!wrap) return;
       if (wrap.classList.contains('hidden')) {
         wrap.classList.remove('hidden');
-        if (txt) txt.innerText = '收合 OD 明細表';
+        if (txt) txt.innerText = '收合路線明細表';
       } else {
         wrap.classList.add('hidden');
-        if (txt) txt.innerText = '展開 OD 明細表';
+        if (txt) txt.innerText = '展開路線明細表';
       }
     }
 
     async function fetchCarOdSummary(carId, shift) {
       if (isLiveServer) {
         try {
-          const res = await fetch(`/api/car_od_summary?car_id=${encodeURIComponent(carId)}&shift=${shift}&table=${currentPlanTable}`);
+          const ym = _getActiveYmFallback();
+          let url = `/api/car_od_summary?car_id=${encodeURIComponent(carId)}&shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`;
+          if (currentPlanTable === 'actual') {
+            url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
+          }
+          const res = await fetch(url);
           if (res.ok) return await res.json();
         } catch (e) {
           console.warn('Fallback to client calculation for car_od_summary', e);
@@ -3306,7 +3433,7 @@
       const mult24 = is24h ? 1 : 2;
       const div12 = is24h ? 2 : 1;
 
-      document.getElementById('carOdPanelTitle').innerText = `${carLabel} 車次營運結構、專/環車統計、司機休息時間與各段 OD & Capacity 結算`;
+      document.getElementById('carOdPanelTitle').innerText = `${carLabel} 車次營運結構、專/環車統計、司機休息時間與各路線載運結算`;
       document.getElementById('carOdShiftBadge').innerText = currentShift === 'day'
         ? '☀️ 日班 (12H) 基準｜附 24H 全日對照'
         : (currentShift === 'night' ? '🌙 夜班 (12H) 基準｜附 24H 全日對照' : '🕒 24H 全日 (日+夜) 總計基準');
@@ -3478,7 +3605,7 @@
       rowsHtml += `
         <tr class="bg-slate-950/90 border-t-2 border-indigo-500/40 font-bold text-white">
           <td class="py-3 px-3 text-center font-mono text-indigo-400">合計</td>
-          <td class="py-3 px-3 text-indigo-300">共 ${corridorsList.length} 條跨廠 OD 走廊</td>
+          <td class="py-3 px-3 text-indigo-300">共 ${corridorsList.length} 條跨廠路線</td>
           <td class="py-3 px-3 text-center text-xs text-slate-400">專車 ${s12_dir_dep} + 環車 ${s12_loop_dep} 趟/班</td>
           <td class="py-3 px-3 text-center font-mono text-white">${s12_dep} 趟發車<br><span class="text-[10px] text-slate-400 font-normal">(${Math.round(data.od_flow_records / div12)} 筆流向)</span></td>
           <td class="py-3 px-3 text-center font-mono text-amber-400 text-sm">${s12_cap} 批</td>
@@ -3544,9 +3671,10 @@
 
     async function fetchFabAnalysis(fabCode, shift) {
       if (isLiveServer) {
-        let url = `/api/fab_analysis?fab=${encodeURIComponent(fabCode)}&shift=${shift}&table=${currentPlanTable}`;
+        const ym = _getActiveYmFallback();
+        let url = `/api/fab_analysis?fab=${encodeURIComponent(fabCode)}&shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`;
         if (currentPlanTable === 'actual') {
-          url += `&date=${encodeURIComponent(currentActualDate || TODAY_ACTUAL_DATE)}&base_table=${actualOpsBaseTable || 'schedules'}`;
+          url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
         }
         const res = await fetch(url);
         return await res.json();
@@ -4193,15 +4321,34 @@
     // ==========================================
     async function fetchSummaryData(shift) {
       if (isLiveServer) {
-        const res = await fetch(`/api/summary?shift=${shift}&table=${currentPlanTable}`);
-        return await res.json();
+        const ym = _getActiveYmFallback();
+        try {
+          const res = await fetch(`/api/summary?shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`);
+          if (res.ok) {
+            const apiData = await res.json();
+            if (Array.isArray(apiData) && apiData.length > 0 && apiData[0].fab_code) {
+              return apiData;
+            }
+          }
+        } catch (e) {
+          console.warn('Summary API fallback:', e);
+        }
       }
 
-      // Fallback
+      // Client-side per-fab summary calculation
       const activeRows = getActiveFallbackSchedules();
       if (fallbackData && fallbackData.fabs && activeRows.length > 0) {
         let fabs = fallbackData.fabs;
         let summary = [];
+
+        const dynamicOutSums = {};
+        const dynamicInSums = {};
+        (fallbackData.demand_matrix || []).forEach(d => {
+          const b = Number(d.demand_batches || 0);
+          dynamicOutSums[d.from_fab] = (dynamicOutSums[d.from_fab] || 0) + b;
+          dynamicInSums[d.to_fab] = (dynamicInSums[d.to_fab] || 0) + b;
+        });
+        const hasDynamicDemand = Object.keys(dynamicOutSums).length > 0;
 
         fabs.forEach(f => {
           let visits = activeRows.filter(s => s.fab_code === f.code && s.is_break === 0 && s.car_id !== 'Car_U');
@@ -4228,8 +4375,8 @@
             (s.fab_code === f.code || s.origin_fab === f.code || (s.dest_fab && s.dest_fab.includes(f.code)))
           );
           let consultCount = consultRows.length;
-          const defaultExcelSums = { 'FAB8AB': 908, 'FAB8CD': 873, 'FAB8E': 907, 'FAB8F': 1874, 'FAB8S': 1036, '嘉晶篤行': 96, '嘉晶創新': 48 };
-          const defaultOdSums = { 'FAB8AB': 908, 'FAB8CD': 873, 'FAB8E': 907, 'FAB8F': 1874, 'FAB8S': 1036, '嘉晶篤行': 96, '嘉晶創新': 48 };
+          const outDem = hasDynamicDemand ? (dynamicOutSums[f.code] || 0) : (f.demand_out_24h || 0);
+          const inDem = hasDynamicDemand ? (dynamicInSums[f.code] || 0) : (f.demand_in_24h || 0);
 
           summary.push({
             fab_code: f.code,
@@ -4244,9 +4391,9 @@
             min_wait_min: minWait,
             max_wait_min: maxWait,
             total_capacity: totalCap,
-            demand_out_24h: f.demand_out_24h || defaultOdSums[f.code] || 0,
-            demand_in_24h: f.demand_in_24h || defaultOdSums[f.code] || 0,
-            demand_excel_sum: f.demand_excel_sum || defaultExcelSums[f.code] || 0,
+            demand_out_24h: outDem,
+            demand_in_24h: inDem,
+            demand_excel_sum: outDem || f.demand_excel_sum || 0,
             cars_serving: cars
           });
         });
@@ -4500,7 +4647,12 @@
 
     async function fetchODMatrix(shift) {
       if (isLiveServer) {
-        const res = await fetch(`/api/od_matrix?shift=${shift}&table=${currentPlanTable}`);
+        const ym = _getActiveYmFallback();
+        let url = `/api/od_matrix?shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`;
+        if (currentPlanTable === 'actual') {
+          url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
+        }
+        const res = await fetch(url);
         return await res.json();
       }
 
@@ -4903,14 +5055,14 @@
         kpiStrip.innerHTML = `
           <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 flex items-center justify-between">
             <div>
-              <span class="text-[11px] text-slate-400 block">跨廠 OD 基準需求 (${scaleLabel})</span>
+              <span class="text-[11px] text-slate-400 block">跨廠路線基準需求 (${scaleLabel})</span>
               <strong class="text-lg font-mono text-amber-400">${grandOdDemand.toLocaleString()} <span class="text-xs font-normal text-slate-300">批 (22 條走廊)</span></strong>
             </div>
             <i class="fa-solid fa-table-cells text-amber-500/40 text-2xl"></i>
           </div>
           <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 flex items-center justify-between">
             <div>
-              <span class="text-[11px] text-slate-400 block">目前時段跨廠 OD 載運供給量</span>
+              <span class="text-[11px] text-slate-400 block">目前時段跨廠路線載運供給量</span>
               <strong class="text-lg font-mono text-cyan-400">${grandCap.toLocaleString()} <span class="text-xs font-normal text-slate-300">批 (${grandTrips} 班次)</span></strong>
             </div>
             <i class="fa-solid fa-truck-fast text-cyan-500/40 text-2xl"></i>
@@ -5325,7 +5477,8 @@
       let stats = [];
       if (isLiveServer) {
         try {
-          const res = await fetch('/api/driver_stats');
+          const ym = _getActiveYmFallback();
+          const res = await fetch(`/api/driver_stats?month=${encodeURIComponent(ym)}`);
           stats = await res.json();
         } catch(e) {
           console.warn('API error for driver stats', e);
@@ -5379,28 +5532,54 @@
       }
       if (!stats || stats.length === 0) return;
 
+      const driverCarsMap = {};
+      const rosterRows = (fallbackData && Array.isArray(fallbackData.driver_roster)) ? fallbackData.driver_roster : [];
+      if (rosterRows.length > 0) {
+        const carsCountByDriver = {};
+        rosterRows.filter(r => r.status === '執勤' && r.driver).forEach(r => {
+          const d = r.driver;
+          const cName = r.car_name || (r.car_id ? r.car_id.replace('_', ' ') : '');
+          if (!cName) return;
+          if (!carsCountByDriver[d]) carsCountByDriver[d] = {};
+          carsCountByDriver[d][cName] = (carsCountByDriver[d][cName] || 0) + 1;
+        });
+        Object.entries(carsCountByDriver).forEach(([drv, cntMap]) => {
+          driverCarsMap[drv] = Object.entries(cntMap)
+            .sort((a, b) => b[1] - a[1])
+            .map(([c, cnt]) => `${c}(${cnt})`)
+            .join(', ');
+        });
+      }
+
       const tbody = document.getElementById('driverStatsTableBody');
       tbody.innerHTML = stats.map((s, idx) => {
-        const isIJM = s.type === 'UM';
-        const dayPct = Math.round((s.day / s.total) * 100);
-        const nightPct = 100 - dayPct;
+        const type = s.type || s.driver_type || '聯倉';
+        const total = Number(s.total ?? s.total_shifts ?? 0);
+        const day = Number(s.day ?? s.day_shifts ?? 0);
+        const night = Number(s.night ?? s.night_shifts ?? 0);
+        const hours = Number(s.hours ?? s.total_hours ?? (total * 12));
+        const cars = s.cars || driverCarsMap[s.driver] || '—';
+        const isIJM = type === 'UM';
+        const dayPct = total > 0 ? Math.round((day / total) * 100) : 0;
+        const nightPct = total > 0 ? (100 - dayPct) : 0;
+        const drvName = String(s.driver || '—');
         return `
           <tr class="hover:bg-slate-700/30 transition-colors">
             <td class="py-3 px-4 text-slate-500 font-bold">${idx + 1}</td>
             <td class="py-3 px-4 font-bold text-white text-sm flex items-center gap-2">
               <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs ${isIJM ? 'bg-emerald-950 text-emerald-400 border border-emerald-600' : 'bg-blue-950 text-blue-400 border border-blue-600'}">
-                ${s.driver.charAt(0)}
+                ${drvName.charAt(0)}
               </span>
-              ${s.driver}
+              ${drvName}
             </td>
             <td class="py-3 px-4">
               <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isIJM ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-blue-500/20 text-blue-300 border border-blue-500/30'}">
-                ${s.type}
+                ${type}
               </span>
             </td>
-            <td class="py-3 px-4 text-center font-extrabold text-amber-400 text-sm">${s.total} <span class="text-[10px] text-slate-500 font-normal">班</span></td>
-            <td class="py-3 px-4 text-center font-bold text-blue-400">${s.day}</td>
-            <td class="py-3 px-4 text-center font-bold text-purple-400">${s.night}</td>
+            <td class="py-3 px-4 text-center font-extrabold text-amber-400 text-sm">${total} <span class="text-[10px] text-slate-500 font-normal">班</span></td>
+            <td class="py-3 px-4 text-center font-bold text-blue-400">${day}</td>
+            <td class="py-3 px-4 text-center font-bold text-purple-400">${night}</td>
             <td class="py-3 px-4 w-44">
               <div class="flex items-center gap-2">
                 <div class="flex-1 h-2 rounded-full bg-slate-700 overflow-hidden flex">
@@ -5410,8 +5589,8 @@
                 <span class="text-[10px] text-slate-400">${dayPct}% / ${nightPct}%</span>
               </div>
             </td>
-            <td class="py-3 px-4 text-slate-300 text-xs">${s.cars}</td>
-            <td class="py-3 px-4 text-right font-extrabold text-emerald-400 text-sm">${s.hours} <span class="text-[10px] text-slate-500 font-normal">hrs</span></td>
+            <td class="py-3 px-4 text-slate-300 text-xs">${cars}</td>
+            <td class="py-3 px-4 text-right font-extrabold text-emerald-400 text-sm">${hours} <span class="text-[10px] text-slate-500 font-normal">hrs</span></td>
           </tr>
         `;
       }).join('');
@@ -5523,15 +5702,22 @@
     let monthlyCapacityTrendChartInstance = null;
 
     async function renderMonthlyCapacityTrend() {
+      if (window.LogisticsRosterTrend && window.LogisticsMonthCtx && LogisticsMonthCtx.state.activeMonth) {
+        const ym = LogisticsMonthCtx.state.activeMonth;
+        await LogisticsRosterTrend.renderMonthlyTrendChart(ym, LogisticsMonthCtx.state.monthDetails[ym]);
+        return;
+      }
+
       const canvas = document.getElementById('monthlyCapacityTrendChart');
       if (!canvas) return;
 
       const baseTbl = (typeof actualOpsBaseTable !== 'undefined') ? actualOpsBaseTable : 'schedules';
+      const ym = _getActiveYmFallback();
       let trendData = null;
 
       if (isLiveServer) {
         try {
-          const res = await fetch(`/api/monthly_trend?table=${baseTbl}`);
+          const res = await fetch(`/api/monthly_trend?month=${encodeURIComponent(ym)}&table=${encodeURIComponent(baseTbl)}`);
           if (res.ok) {
             trendData = await res.json();
           }
@@ -5552,7 +5738,8 @@
       const kAvgRate = document.getElementById('trendKpiAvgRate');
       const kPassDays = document.getElementById('trendKpiPassDays');
 
-      if (kDemand) kDemand.textContent = `${(trendData.total_demand_24h || 5742).toLocaleString()} 批`;
+      const totDemandVal = Number(trendData.total_demand_24h || 0);
+      if (kDemand) kDemand.textContent = `${totDemandVal.toLocaleString()} 批`;
       if (kAvgCap && trendData.monthly_stats) kAvgCap.textContent = `${Math.round(trendData.monthly_stats.avg_daily_cap).toLocaleString()} 批`;
       if (kAvgRate && trendData.monthly_stats) {
         const rate = trendData.monthly_stats.avg_fulfillment_rate;
@@ -5586,7 +5773,7 @@
           datasets: [
             {
               type: 'line',
-              label: '🔴 全日基準需求量 (5,742 批)',
+              label: `🔴 全日基準需求量 (${totDemandVal.toLocaleString()} 批)`,
               data: trendData.demands,
               borderColor: '#f43f5e',
               borderWidth: 2,
@@ -5717,8 +5904,8 @@
                   return val.toLocaleString() + ' 批';
                 }
               },
-              min: 2000,
-              max: 6500
+              suggestedMin: 2000,
+              suggestedMax: Math.max(6500, Math.ceil((totDemandVal * 1.15) / 500) * 500)
             }
           },
           onClick: function(event, elements) {
@@ -5751,9 +5938,11 @@
         });
       });
 
-      const totDemand = 5742;
-      const dayDemand = 2871;
-      const nightDemand = 2871;
+      const totDemand = (fallbackData && Array.isArray(fallbackData.demand_matrix) && fallbackData.demand_matrix.length > 0)
+        ? fallbackData.demand_matrix.reduce((acc, d) => acc + Number(d.demand_batches || 0), 0)
+        : Number((typeof RAW_DEMAND_DATA !== 'undefined' && RAW_DEMAND_DATA.total_sum) || 0);
+      const dayDemand = Math.round(totDemand / 2);
+      const nightDemand = totDemand - dayDemand;
 
       const dates = [...new Set(roster.map(r => r.date))].sort();
       const dayCaps = [];
@@ -6345,6 +6534,9 @@
     }
 
     function initDemandStateFromStorage() {
+      if (isLiveServer || (window.LogisticsMonthCtx && LogisticsMonthCtx.state.activeMonth)) {
+        return;
+      }
       try {
         const stored = localStorage.getItem('LOGISTICS_DEMAND_OVERRIDE');
         if (stored) {
@@ -6842,26 +7034,12 @@
             <span id="resTotalDemandBadge" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">總需求: 5,742 批</span>
           </div>
           
-          <div class="grid grid-cols-2 gap-3 text-xs">
-            <!-- Plan 2 Summary -->
-            <div class="bg-slate-900/80 border border-amber-500/30 rounded-lg p-2.5 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="font-bold text-amber-300 flex items-center gap-1">
-                  <i class="fa-solid fa-triangle-exclamation text-amber-400"></i> 方案二 (CP-SAT 雙層)
-                </span>
-                <span id="resP2Status" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">97.6 分</span>
-              </div>
-              <div class="text-[11px] text-slate-300 space-y-0.5">
-                <div>最高利用率: <b id="resP2MaxUtil" class="text-emerald-400 font-mono">84.7%</b> (avg <span id="resP2AvgUtil">73.8%</span>)</div>
-                <div>加權等候: <b id="resP2Wait" class="text-slate-200 font-mono">75.7 分</b> ｜ Slack: <b class="text-emerald-400 font-mono">0 分</b></div>
-              </div>
-            </div>
-
-            <!-- Plan 3 Summary -->
-            <div class="bg-slate-900/80 border border-emerald-500/30 rounded-lg p-2.5 space-y-1.5">
+          <div class="grid grid-cols-1 gap-3 text-xs">
+            <!-- Two-Stage Optimized Summary -->
+            <div class="bg-slate-900/80 border border-emerald-500/30 rounded-lg p-3 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="font-bold text-emerald-300 flex items-center gap-1">
-                  <i class="fa-solid fa-circle-check text-emerald-400"></i> 方案三 (剛性100%合規)
+                  <i class="fa-solid fa-circle-check text-emerald-400"></i> 兩階段最佳化方案 (Stage 1 + Stage 2)
                 </span>
                 <span id="resP3Status" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">100.0 分</span>
               </div>
@@ -6873,11 +7051,8 @@
           </div>
 
           <div class="flex items-center gap-2 pt-1">
-            <button type="button" onclick="applyAndSwitchPlan('schedules_plan2')" class="flex-1 py-1.5 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 text-xs font-bold transition">
-              檢視方案二
-            </button>
             <button type="button" onclick="applyAndSwitchPlan('schedules_plan3')" class="flex-1 py-1.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition">
-              檢視方案三
+              檢視兩階段最佳化方案
             </button>
             <button type="button" onclick="applyDemandUpdateToWarRoom()" class="flex-1 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition shadow flex items-center justify-center gap-1.5">
               <i class="fa-solid fa-arrows-rotate text-emerald-300"></i> 更新整個戰情室
