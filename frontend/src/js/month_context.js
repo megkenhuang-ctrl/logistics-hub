@@ -271,6 +271,9 @@
         a.setAttribute('href', `${baseHref}?month=${encodeURIComponent(state.activeMonth)}`);
       });
     }
+    if (typeof global.syncGlobalDirtyStaleBanner === 'function') {
+      global.syncGlobalDirtyStaleBanner();
+    }
   }
 
   /**

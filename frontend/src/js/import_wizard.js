@@ -127,6 +127,10 @@
       return;
     }
     const ym = ctx.state.activeMonth;
+    const kindLabel = wizState.kind === 'demand' ? '運輸需求矩陣' : '司機排班表';
+    if (!global.confirm(`確定要將「${inp.files[0].name}」寫入 ${ym} 資料庫嗎？\n這將覆寫該月現有${kindLabel}，寫入後請執行重新求解。`)) {
+      return;
+    }
     const fd = new FormData();
     fd.append('file', inp.files[0]);
     fd.append('dry_run', 'true');
@@ -157,6 +161,10 @@
       return;
     }
     const ym = ctx.state.activeMonth;
+    const kindLabel = wizState.kind === 'demand' ? '運輸需求矩陣' : '司機排班表';
+    if (!global.confirm(`確定要將「${inp.files[0].name}」寫入 ${ym} 資料庫嗎？\n這將覆寫該月現有${kindLabel}，寫入後請執行重新求解。`)) {
+      return;
+    }
     const fd = new FormData();
     fd.append('file', inp.files[0]);
     fd.append('dry_run', 'false');
@@ -205,12 +213,47 @@
       if (typeof global.refreshAllViewsForMonth === 'function') {
         await global.refreshAllViewsForMonth(ym);
       }
+      if (global.LogisticsMonthlyHub && typeof global.LogisticsMonthlyHub.showToast === 'function') {
+        const sc = res.score !== undefined ? `${res.score} 分` : '完成';
+        global.LogisticsMonthlyHub.showToast(`✅ 匯入並重新求解完成（${ym}）：稽核 ${sc}`, 'success');
+      }
       close();
     } catch (err) {
       _showError(err.message);
     } finally {
       if (optBtn) optBtn.disabled = false;
     }
+  }
+
+  function downloadTemplate(kind) {
+    const isRos = kind === 'roster';
+    const filename = isRos ? 'driver_roster_template.csv' : 'demand_matrix_7x7_template.csv';
+    const content = isRos
+      ? [
+          'date,shift,car_id,driver,plate,status',
+          '2026-12-01,Day,Car_A,王小明,KPC-6586,執勤',
+          '2026-12-01,Night,Car_A,李大華,KPC-6586,執勤',
+          '2026-12-01,Day,Car_B,陳志明,KPC-6588,執勤',
+        ].join('\n')
+      : [
+          'From\\To,FAB8AB,FAB8CD,FAB8E,FAB8F,FAB8S,嘉晶篤行,嘉晶創新',
+          'FAB8AB,0,48,120,300,96,0,0',
+          'FAB8CD,48,0,96,192,48,0,0',
+          'FAB8E,120,96,0,48,96,96,48',
+          'FAB8F,300,192,48,0,288,0,0',
+          'FAB8S,96,48,96,288,0,0,0',
+          '嘉晶篤行,0,0,96,0,0,0,0',
+          '嘉晶創新,0,0,48,0,0,0,0',
+        ].join('\n');
+    const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   global.LogisticsImportWizard = {
@@ -220,5 +263,6 @@
     preview,
     commit,
     optimize,
+    downloadTemplate,
   };
 })(window);

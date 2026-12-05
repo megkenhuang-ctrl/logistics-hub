@@ -13,6 +13,7 @@
   <script src="src/js/import_wizard.js"></script>
   <script src="src/js/demand_editor.js"></script>
   <script src="src/js/roster_and_trend.js"></script>
+  <script src="src/js/quick_search.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
@@ -175,29 +176,48 @@
           </div>
         </div>
 
-        <!-- Primary Navigation -->
-        <nav class="space-y-1">
-          <div class="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">營運與規劃工作區</div>
-          <button onclick="switchTab('tab-demand')" id="nav-tab-demand" class="nav-tab active-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 bg-blue-600 text-white transition-all shadow-md">
-            <i class="fa-solid fa-boxes-stacked w-4 text-center"></i>
-            <span>1. 運輸需求與試算</span>
-          </button>
-          <button onclick="switchTab('tab-fabs')" id="nav-tab-fabs" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
-            <i class="fa-solid fa-industry w-4 text-center text-slate-400"></i>
-            <span>2. 廠區時刻與班距</span>
-          </button>
-          <button onclick="switchTab('tab-cars')" id="nav-tab-cars" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
-            <i class="fa-solid fa-clock w-4 text-center text-slate-400"></i>
-            <span>3. 車隊路線時刻</span>
-          </button>
-          <button onclick="switchTab('tab-roster')" id="nav-tab-roster" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
-            <i class="fa-solid fa-id-card-clip w-4 text-center text-slate-400"></i>
-            <span>4. 司機排班與趨勢</span>
-          </button>
-          <button onclick="switchTab('tab-summary')" id="nav-tab-summary" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
-            <i class="fa-solid fa-chart-pie w-4 text-center text-slate-400"></i>
-            <span>5. 統計對比報表</span>
-          </button>
+        <!-- Primary Navigation: 依任務分區（日常查詢預設展開 / 排程維護預設收合） -->
+        <nav class="space-y-2">
+          <div class="space-y-1">
+            <div class="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-cyan-400">🔍 日常查詢（唯讀檢視）</div>
+            <button onclick="switchTab('tab-roster')" id="nav-tab-roster" class="nav-tab active-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 bg-blue-600 text-white transition-all shadow-md">
+              <i class="fa-solid fa-id-card-clip w-4 text-center"></i>
+              <span>今日與每日車班</span>
+            </button>
+            <button onclick="switchTab('tab-fabs')" id="nav-tab-fabs" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+              <i class="fa-solid fa-industry w-4 text-center text-slate-400"></i>
+              <span>廠區到站時刻</span>
+            </button>
+            <button onclick="switchTab('tab-cars')" id="nav-tab-cars" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+              <i class="fa-solid fa-clock w-4 text-center text-slate-400"></i>
+              <span>車隊路線時刻</span>
+            </button>
+            <button onclick="switchTab('tab-summary')" id="nav-tab-summary" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+              <i class="fa-solid fa-chart-pie w-4 text-center text-slate-400"></i>
+              <span>統計對比報表</span>
+            </button>
+          </div>
+
+          <details id="navMaintGroup" class="pt-2 border-t border-slate-800/90 group">
+            <summary class="cursor-pointer list-none px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center justify-between select-none">
+              <span>🛠️ 排程維護</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px]">會修改資料</span>
+            </summary>
+            <div class="mt-1 space-y-1">
+              <button onclick="switchTab('tab-demand')" id="nav-tab-demand" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+                <i class="fa-solid fa-boxes-stacked w-4 text-center text-slate-400"></i>
+                <span>運輸需求與求解</span>
+              </button>
+              <button onclick="LogisticsImportWizard.open()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-indigo-300 hover:bg-indigo-500/10 transition-all">
+                <i class="fa-solid fa-file-import w-4 text-center"></i>
+                <span>月度匯入精靈</span>
+              </button>
+              <button onclick="switchTab('tab-db')" id="nav-tab-db" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+                <i class="fa-solid fa-database w-4 text-center text-slate-400"></i>
+                <span>資料庫與 SQL 終端</span>
+              </button>
+            </div>
+          </details>
         </nav>
 
         <!-- Secondary Reports & Tools -->
@@ -207,10 +227,6 @@
             <span class="flex items-center gap-2.5"><i class="fa-solid fa-code-compare w-4 text-center"></i>方案對比報告</span>
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
           </a>
-          <button onclick="switchTab('tab-db')" id="nav-tab-db" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
-            <i class="fa-solid fa-database w-4 text-center text-slate-400"></i>
-            <span>資料庫與 SQL 終端</span>
-          </button>
           <a href="spec.html" target="_blank" class="w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between text-cyan-300 hover:bg-cyan-500/10 transition-all">
             <span class="flex items-center gap-2.5"><i class="fa-solid fa-book-open w-4 text-center"></i>系統規格手冊</span>
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
@@ -306,8 +322,11 @@
 
       <!-- Main Content Container -->
       <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 space-y-5">
+        <!-- Global Dirty / Stale Warning Banner (B3) -->
+        <div id="globalDirtyStaleBanner" class="hidden px-4 py-2 rounded-xl bg-amber-950/70 border border-amber-500/60 text-xs flex flex-wrap items-center justify-between gap-2"></div>
+
         <!-- Monthly Hub (僅於總覽／需求首頁顯示) -->
-        <div id="monthlyHubStrip"></div>
+        <div id="monthlyHubStrip" class="hidden"></div>
 
     <!-- ========================================== -->
     <!-- TAB 1: 班車車班查詢 (Fleet Schedules)        -->
@@ -1303,7 +1322,7 @@
     <!-- ========================================== -->
     <!-- TAB 6: 司機與車輛排班看板 (Driver Roster)    -->
     <!-- ========================================== -->
-    <section id="tab-roster" class="tab-pane hidden space-y-6">
+    <section id="tab-roster" class="tab-pane space-y-6">
       
       <!-- Header & Filter Bar (精簡單行：標題＋班別＋匯出，日期由頂部統一聯動) -->
       <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -1332,6 +1351,9 @@
           <a id="btnRosterExportJson" href="#" download class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition">JSON</a>
         </div>
       </div>
+
+      <!-- Quick Search Bar (B2: 司機 / 車牌 / 廠區時段) -->
+      <div id="quickSearchPanel"></div>
 
       <!-- 連七黃燈告警與計畫暫停切換列 -->
       <div id="rosterAuditAlertsStrip"></div>
@@ -1497,7 +1519,7 @@
     </section>
 
     <!-- TAB 4: 運輸需求 (From-To OD Matrix) -->
-    <section id="tab-demand" class="tab-pane space-y-6">
+    <section id="tab-demand" class="tab-pane hidden space-y-6">
       
     <!-- Demand Dashboard Container -->
     <div id="demand-view-container" class="space-y-6">
@@ -2413,7 +2435,7 @@
       if (rLabel) rLabel.innerText = `${dateVal} (${wStr})`;
     }
 
-    let currentTab = 'tab-demand';
+    let currentTab = 'tab-roster';
     let currentShift = 'all'; // 'day', 'night', 'all'
     let currentPlanTable = 'actual'; // 預設實際營運出勤模式 (動態綁定司機真實出勤與U車)
     let selectedCar = 'Car_B';
@@ -2900,6 +2922,7 @@
       syncAllActualDateLabels();
       setGlobalShift('all');
       setGlobalPlan('actual');
+      switchTab('tab-roster');
     });
 
     function startLiveClock() {
@@ -2955,6 +2978,33 @@
       }
     }
 
+    window.syncGlobalDirtyStaleBanner = function () {
+      const banner = document.getElementById('globalDirtyStaleBanner');
+      if (!banner || !window.LogisticsMonthCtx) return;
+      const ctx = window.LogisticsMonthCtx;
+      const ym = ctx.state.activeMonth;
+      const meta = ctx.state.monthsMeta[ym] || {};
+      const dirty = (window.LogisticsDemandEditor && typeof window.LogisticsDemandEditor.getDirtyCount === 'function')
+        ? window.LogisticsDemandEditor.getDirtyCount()
+        : 0;
+      const au = typeof ctx.getAuditState === 'function' ? ctx.getAuditState(meta) : { key: 'pass' };
+
+      if (dirty > 0) {
+        banner.classList.remove('hidden');
+        banner.innerHTML = `
+          <span class="text-amber-200 font-bold">⚠️ 需求矩陣尚有 ${dirty} 處未儲存修改，離開前請記得儲存並重新求解。</span>
+          <button onclick="switchTab('tab-demand')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">前往需求編輯器</button>`;
+      } else if (au.key === 'stale') {
+        banner.classList.remove('hidden');
+        banner.innerHTML = `
+          <span class="text-amber-200 font-bold">🟡 ${ctx.escapeHtml(ym)} 需求或班表已異動（尚未重新求解），目前顯示的排程尚未反映最新修改。</span>
+          <button onclick="LogisticsMonthlyHub.runOptimize('${ctx.escapeHtml(ym)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">立即執行排程求解</button>`;
+      } else {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+      }
+    };
+
     // --- Tab Navigation ---
     function switchTab(tabId) {
       currentTab = tabId;
@@ -2963,6 +3013,10 @@
 
       const hubStrip = document.getElementById('monthlyHubStrip');
       if (hubStrip) hubStrip.classList.toggle('hidden', tabId !== 'tab-demand');
+      const maintGroup = document.getElementById('navMaintGroup');
+      if (maintGroup && (tabId === 'tab-demand' || tabId === 'tab-db')) {
+        maintGroup.open = true;
+      }
       syncContextDateVisibility();
 
       document.querySelectorAll('.nav-tab').forEach(btn => {
@@ -2984,6 +3038,9 @@
       }
       if (tabId === 'tab-roster') {
         renderDriverRosterView();
+        if (window.LogisticsQuickSearch && typeof window.LogisticsQuickSearch.render === 'function') {
+          window.LogisticsQuickSearch.render();
+        }
       }
       if (tabId === 'tab-demand') {
         setTimeout(renderDemandView, 50);
@@ -7493,15 +7550,22 @@
         <button id="wizardTabDemand" onclick="LogisticsImportWizard.setKind('demand')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 text-white">📦 運輸需求矩陣 (.xlsx)</button>
         <button id="wizardTabRoster" onclick="LogisticsImportWizard.setKind('roster')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">🧑‍✈️ 司機排班表 (.xlsx / .csv)</button>
       </div>
-      <div class="p-4 rounded-xl bg-slate-900 border border-slate-700 space-y-2 text-xs">
-        <div class="font-bold text-slate-200">Step 1：選擇上傳檔案（自動偵測格式 1 / 格式 2 與橫/縱向班表）</div>
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-700 space-y-2.5 text-xs">
+        <div class="font-bold text-slate-200">Step 1：選擇上傳檔案（自動辨識 7×7 需求表、6×6 委工表，或司機排班表）</div>
         <input id="wizardDemandFileInput" type="file" accept=".xlsx,.csv" class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold cursor-pointer">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800 text-[11px] text-slate-400">
+          <span>不確定欄位格式？可先下載範本對照：</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="LogisticsImportWizard.downloadTemplate('demand')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold">📥 需求表範本 (.csv)</button>
+            <button type="button" onclick="LogisticsImportWizard.downloadTemplate('roster')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-semibold">📥 班表範本 (.csv)</button>
+          </div>
+        </div>
       </div>
       <div id="wizardErrorBox" class="hidden p-3 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-300 text-xs font-bold"></div>
       <div id="wizardPreviewBox" class="hidden"></div>
       <div class="flex flex-wrap justify-end gap-2 pt-2">
         <button onclick="LogisticsImportWizard.close()" class="px-3.5 py-2 rounded-lg bg-slate-700 text-slate-200 text-xs font-bold">關閉</button>
-        <button id="wizardPreviewBtn" onclick="LogisticsImportWizard.preview()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">🔍 預檢差異 (Dry-Run)</button>
+        <button id="wizardPreviewBtn" onclick="LogisticsImportWizard.preview()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">🔍 預檢差異（先比對，不寫入）</button>
         <button id="wizardCommitBtn" onclick="LogisticsImportWizard.commit()" class="hidden px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">✅ 確認寫入資料庫</button>
         <button id="wizardOptimizeBtn" onclick="LogisticsImportWizard.optimize()" class="hidden px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">⚡ 一鍵重算最佳化</button>
       </div>

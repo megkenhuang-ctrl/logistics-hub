@@ -78,8 +78,8 @@
     if (edState.viewFormat === 'format2_6x6') {
       for (const f of FABS_6X6) {
         for (const t of FABS_6X6) {
-          const cv = Number(edState.curr6x6[f][t] || 0);
-          const ov = Number(edState.orig6x6[f][t] || 0);
+          const cv = Number((edState.curr6x6[f] && edState.curr6x6[f][t]) || 0);
+          const ov = Number((edState.orig6x6[f] && edState.orig6x6[f][t]) || 0);
           totalRaw += cv;
           if (cv !== ov) dirtyCount += 1;
         }
@@ -251,6 +251,11 @@
       alert('目前為離線快照模式，無法寫入資料庫。');
       return;
     }
+    const { dirtyCount, total24h } = _computeSummary();
+    const msg = dirtyCount > 0
+      ? `確定要將 ${dirtyCount} 處需求修改（預估 24H 總量 ${ctx.formatNum(total24h)} 批）寫入 ${edState.yearMonth} 並自動重新求解嗎？`
+      : `確定要儲存目前 ${edState.yearMonth} 需求矩陣（24H 總量 ${ctx.formatNum(total24h)} 批）並自動重新求解嗎？`;
+    if (!global.confirm(msg)) return;
     const payload = edState.viewFormat === 'format2_6x6'
       ? {
           input_format: 'format2_6x6',
@@ -455,6 +460,14 @@
         </div>
       </div>
     `;
+    if (typeof global.syncGlobalDirtyStaleBanner === 'function') {
+      global.syncGlobalDirtyStaleBanner();
+    }
+  }
+
+  function getDirtyCount() {
+    if (!edState.yearMonth || !edState.curr6x6 || !edState.curr6x6['8AB']) return 0;
+    return _computeSummary().dirtyCount;
   }
 
   global.addEventListener('logistics:month-changed', (ev) => {
@@ -471,6 +484,7 @@
     onOuterQuotaChange,
     discardChanges,
     saveChanges,
+    getDirtyCount,
     render,
   };
 })(window);
