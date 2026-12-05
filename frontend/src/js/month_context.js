@@ -247,7 +247,13 @@
     const badgeEl = document.getElementById('topAuditBadge');
     if (badgeEl) {
       const meta = state.monthsMeta[state.activeMonth] || {};
-      if (meta.latest_score !== null && meta.latest_score !== undefined) {
+      const au = getAuditState(meta);
+      if (au.key === 'stale') {
+        badgeEl.textContent = '🛡️ 待重新求解';
+        badgeEl.title = '需求或班表已變動，請按「執行排程求解」重新稽核';
+        badgeEl.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else if (meta.latest_score !== null && meta.latest_score !== undefined) {
+        badgeEl.title = '';
         const passCnt = meta.hard_pass_count ?? '-';
         badgeEl.textContent = `🛡️ ${meta.latest_score}分 (${passCnt}/6)`;
         badgeEl.className = meta.hard_pass_count === 6
@@ -260,6 +266,21 @@
     }
   }
 
+  /**
+   * 稽核狀態單一判定來源：頂部徽章與月度總控台共用，避免「0 分」與「已稽核通過」並存。
+   * stale = 已儲存變更但尚未重新求解（latest_score 為 0）；
+   * draft = 尚無稽核快照；warn = 硬約束未全過；pass = 已稽核通過；published = 已發布。
+   */
+  function getAuditState(meta) {
+    meta = meta || {};
+    const score = meta.latest_score;
+    const hard = meta.hard_pass_count;
+    if (score === null || score === undefined) return { key: 'draft' };
+    if (Number(score) <= 0) return { key: 'stale' };
+    if (hard !== null && hard !== undefined && Number(hard) < 6) return { key: 'warn' };
+    return { key: meta.status === 'published' ? 'published' : 'pass' };
+  }
+
   async function setMonth(ym, dateOverride) {
     if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return;
     state.activeMonth = ym;
@@ -267,7 +288,9 @@
     if (dateOverride && dates.includes(dateOverride)) {
       state.activeDate = dateOverride;
     } else if (!state.activeDate || !state.activeDate.startsWith(ym + '-')) {
-      state.activeDate = dates[0];
+      const _n = new Date();
+      const _t = `${_n.getFullYear()}-${String(_n.getMonth() + 1).padStart(2, '0')}-${String(_n.getDate()).padStart(2, '0')}`;
+      state.activeDate = dates.includes(_t) ? _t : dates[0];
     }
 
     await fetchMonthBundle(ym, true);
@@ -388,6 +411,7 @@
     refreshMonthsList,
     fetchMonthBundle,
     renderTopContextBar,
+    getAuditState,
     setMonth,
     setDate,
     openAddMonthModal,

@@ -7406,12 +7406,14 @@
     }
 
     if (overloadBadge) {
+      const _ovD = String(currentActualDate || '').slice(5).replace('-', '/');
+      overloadBadge.title = `依 ${currentActualDate} 實際出勤車輛計算，與「稽核分數」（整月排程方案）來源不同`;
       if (data.overloaded_count > 0) {
         overloadBadge.className = 'px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold font-mono animate-bounce shadow-md shadow-rose-600/30';
-        overloadBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> 🔴 ${data.overloaded_count} 條走廊超載！`;
+        overloadBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> 🔴 ${_ovD} 當日實際出勤：${data.overloaded_count} 條走廊超載`;
       } else {
         overloadBadge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold font-mono';
-        overloadBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i> 🟢 0 條超載 (安全)`;
+        overloadBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i> 🟢 ${_ovD} 當日實際出勤：0 條超載`;
       }
     }
   }
