@@ -42,59 +42,31 @@
       : '<span class="text-emerald-400">🟢 零連續超標告警</span>';
 
     container.innerHTML = `
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-slate-800/90 border border-cyan-500/30 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
-              <i class="fa-solid fa-boxes-stacked"></i> 1. 運輸需求就緒狀態 (${esc(ym)})
-            </span>
-            <span class="text-[11px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-500/30 font-mono">${esc(fmtLabel)}</span>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">需求</span>
+            <span class="font-bold text-cyan-300 font-mono tabular-nums">${fmt(totDem)} 批/24H</span>
+            <span class="text-[11px] text-slate-500 font-mono">(${esc(fmtLabel)}, Lot=${esc(lotSize)})</span>
           </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span class="text-2xl font-black text-white font-mono tabular-nums">${fmt(totDem)}</span>
-            <span class="text-xs text-slate-400">批/24H (Lot Size=${esc(lotSize)})</span>
+          <span class="text-slate-700">|</span>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">班表</span>
+            <span class="font-bold text-white font-mono tabular-nums">${fmt(rosRows.length)} 班次</span>
+            <span class="text-[11px] text-slate-400 font-mono">${esc(plateSample)} · 暫停 ${suspDays} 天 · Car U ${carUSummary.active_days || 0} 天</span>
+            <span class="text-[11px]">${warnHtml}</span>
           </div>
-          <div class="mt-2 text-[11px] text-slate-400 flex items-center justify-between">
-            <span>來源格式：${esc(fmtLabel)}</span>
-            <button onclick="switchTab('tab-demand')" class="text-cyan-400 hover:text-cyan-300 font-bold">線上編輯 ➔</button>
-          </div>
-        </div>
-
-        <div class="bg-slate-800/90 border border-amber-500/30 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-              <i class="fa-solid fa-id-card-clip"></i> 2. 司機班表與日曆 (${daysCnt} 天)
-            </span>
-            <span class="text-[11px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700 font-mono">${esc(plateSample)}</span>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span class="text-2xl font-black text-white font-mono tabular-nums">${fmt(rosRows.length)}</span>
-            <span class="text-xs text-slate-400">筆班次 ｜ ⏸️ 計畫暫停 ${suspDays} 天 ｜ Car U ${carUSummary.active_days || 0} 天</span>
-          </div>
-          <div class="mt-2 text-[11px] flex items-center justify-between">
-            <span>${warnHtml}</span>
-            <button onclick="switchTab('tab-roster')" class="text-amber-400 hover:text-amber-300 font-bold shrink-0">檢視班表 ➔</button>
-          </div>
-        </div>
-
-        <div class="bg-slate-800/90 border border-emerald-500/30 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-              <i class="fa-solid fa-shield-check"></i> 3. 排程求解與稽核簽核
-            </span>
+          <span class="text-slate-700">|</span>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">稽核</span>
+            <span class="font-bold text-emerald-400 font-mono tabular-nums">${score !== null && score !== undefined ? `${score} 分` : '待重算'}</span>
+            <span class="text-[11px] text-slate-500 font-mono">(${hardPass !== null && hardPass !== undefined ? `${hardPass}/6` : '-/6'})</span>
             ${statusBadge}
           </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span class="text-2xl font-black text-emerald-400 font-mono tabular-nums">${score !== null && score !== undefined ? `${score} 分` : '待重算'}</span>
-            <span class="text-xs text-slate-400">硬約束 ${hardPass !== null && hardPass !== undefined ? `${hardPass}/6` : '-/6'} ｜ 主方案 ${esc(meta.active_plan || 'plan3')}</span>
-          </div>
-          <div class="mt-2 flex items-center justify-between text-[11px]">
-            <span class="text-slate-400">${ctx.state.offlineMode ? '離線快照模式' : '即時 SQLite 連線'}</span>
-            <button onclick="LogisticsMonthlyHub.runOptimize('${esc(ym)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shadow">
-              <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>執行排程求解
-            </button>
-          </div>
         </div>
+        <button onclick="LogisticsMonthlyHub.runOptimize('${esc(ym)}')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shrink-0">
+          <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>執行排程求解
+        </button>
       </div>
     `;
   }
