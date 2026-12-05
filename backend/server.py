@@ -257,7 +257,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json({'error': 'Not found'}, status=404)
         if self._reject_disallowed_origin():
             return
-        self.send_response(204)
+        self.send_response(200)
         self.end_headers()
 
     def send_json(self, data: Any, status: int = 200):

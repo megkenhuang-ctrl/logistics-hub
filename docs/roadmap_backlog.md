@@ -71,5 +71,5 @@
 - [x] P2：`git mv` 搬遷至 `backend/`／`frontend/`；`sync_db_exports()` 改用 `EXPORT_DIR`；新增 `GET /api/reports/<name>`；快照移出 Git 追蹤
 - [x] P3：後端改純 API（移除根目錄靜態代管）＋ `ALLOWED_ORIGINS` CORS 白名單＋寫入端點 Origin 檢查；保留 `SERVE_FRONTEND_DIR` 單埠相容模式
 - [x] P4：E2E Harness 改雙程序；更新 `Dockerfile`／`docker-compose.yml`（api＋nginx web）／`啟動網站.bat`
-- [ ] P5：稽核閘門（`2026-11` 5,952 批／100.0 分／5,883.2 批、`2026-12` 6,454 批、Tier 1～4、跨源瀏覽器實測）
+- [x] P5：稽核閘門（`2026-11` 5,952 批／100.0 分／5,883.2 批、`2026-12` 6,454 批、Tier 1～4、跨源瀏覽器實測）
 - [ ] 待調因子：遷出 Google Drive 後導入 Vite／TypeScript；以真實認證取代 `mock-token`；後端套件化與 Router 拆分
