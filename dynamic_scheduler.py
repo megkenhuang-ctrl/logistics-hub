@@ -1074,13 +1074,19 @@ def sync_db_exports(db_path: str = DB_PATH) -> None:
         'exported_at': dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }
 
-    with open(export_json_path, 'w', encoding='utf-8') as f:
+    import threading as _threading
+    _suffix = f".tmp.{os.getpid()}.{_threading.get_ident()}"
+    tmp_json_path = export_json_path + _suffix
+    with open(tmp_json_path, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_json_path, export_json_path)
 
-    with open(export_js_path, 'w', encoding='utf-8') as f:
+    tmp_js_path = export_js_path + _suffix
+    with open(tmp_js_path, 'w', encoding='utf-8') as f:
         f.write('const EMBEDDED_LOGISTICS_DATA = ')
         json.dump(data, f, ensure_ascii=False)
         f.write(';\nif (typeof window !== "undefined") window.EMBEDDED_LOGISTICS_DATA = EMBEDDED_LOGISTICS_DATA;\n')
+    os.replace(tmp_js_path, export_js_path)
 
 
 def recompute_and_audit(

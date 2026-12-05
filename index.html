@@ -247,7 +247,7 @@
         <div class="flex items-center gap-2 text-xs flex-wrap">
           <select id="globalMonthSelect" onchange="LogisticsMonthCtx.setMonth(this.value)" aria-label="月份" class="bg-slate-800 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-cyan-400 cursor-pointer"></select>
           <button id="addMonthBtn" onclick="LogisticsMonthCtx.openAddMonthModal()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold text-xs transition" title="建立新月份蜂巢">+ 新增</button>
-          <select id="globalDateSelect" onchange="LogisticsMonthCtx.setDate(this.value)" aria-label="營運日期" class="bg-slate-800 text-amber-300 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-amber-400 cursor-pointer"></select>
+          <select id="globalDateSelect" onchange="LogisticsMonthCtx.setDate(this.value)" aria-label="營運日期" class="hidden bg-slate-800 text-amber-300 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-amber-400 cursor-pointer"></select>
           <span id="topAuditBadge" class="px-2 py-1 rounded-lg text-[11px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">稽核</span>
         </div>
 
@@ -2412,7 +2412,7 @@
       if (rLabel) rLabel.innerText = `${dateVal} (${wStr})`;
     }
 
-    let currentTab = 'tab-cars';
+    let currentTab = 'tab-demand';
     let currentShift = 'all'; // 'day', 'night', 'all'
     let currentPlanTable = 'actual'; // 預設實際營運出勤模式 (動態綁定司機真實出勤與U車)
     let selectedCar = 'Car_B';
@@ -2519,8 +2519,17 @@
       return '方案三 (終極滿分班表 - 100.0分 PASSED ★)';
     }
 
+    function syncContextDateVisibility() {
+      const dateSel = document.getElementById('globalDateSelect');
+      if (!dateSel) return;
+      const dateRelevantTab = (currentTab === 'tab-roster')
+        || ((currentTab === 'tab-fabs' || currentTab === 'tab-cars') && currentPlanTable === 'actual');
+      dateSel.classList.toggle('hidden', !dateRelevantTab);
+    }
+
     function setGlobalPlan(planTable) {
       currentPlanTable = planTable;
+      syncContextDateVisibility();
       if (typeof timelineCarFilters !== 'undefined') {
         if (planTable === 'actual') {
           const targetDate = (typeof currentOpsDate !== 'undefined' && currentOpsDate)
@@ -2948,6 +2957,7 @@
 
       const hubStrip = document.getElementById('monthlyHubStrip');
       if (hubStrip) hubStrip.classList.toggle('hidden', tabId !== 'tab-demand');
+      syncContextDateVisibility();
 
       document.querySelectorAll('.nav-tab').forEach(btn => {
         btn.classList.remove('active-tab', 'bg-blue-600', 'text-white', 'shadow-md');
