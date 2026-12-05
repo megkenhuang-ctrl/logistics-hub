@@ -19,9 +19,9 @@
     const xlBtn = document.getElementById('btnRosterExportXlsx');
     const csvBtn = document.getElementById('btnRosterExportCsv');
     const jsonBtn = document.getElementById('btnRosterExportJson');
-    if (xlBtn) xlBtn.href = `/api/months/${yearMonth}/export/roster?format=xlsx`;
-    if (csvBtn) csvBtn.href = `/api/months/${yearMonth}/export/roster?format=csv`;
-    if (jsonBtn) jsonBtn.href = `/api/months/${yearMonth}/export/roster?format=json`;
+    if (xlBtn) xlBtn.href = apiUrl(`/api/months/${yearMonth}/export/roster?format=xlsx`);
+    if (csvBtn) csvBtn.href = apiUrl(`/api/months/${yearMonth}/export/roster?format=csv`);
+    if (jsonBtn) jsonBtn.href = apiUrl(`/api/months/${yearMonth}/export/roster?format=json`);
 
     const hdrTitle = document.getElementById('rosterHubTitle');
     if (hdrTitle) {
@@ -173,7 +173,7 @@
     let trendData = null;
     if (!ctx.state.offlineMode) {
       try {
-        const resp = await fetch(`/api/monthly_trend?month=${encodeURIComponent(yearMonth)}&table=${encodeURIComponent(baseTbl)}`, { cache: 'no-store' });
+        const resp = await apiFetch(`/api/monthly_trend?month=${encodeURIComponent(yearMonth)}&table=${encodeURIComponent(baseTbl)}`, { cache: 'no-store' });
         if (resp.ok) trendData = await resp.json();
       } catch (_e) { /* fallback */ }
     }
@@ -312,7 +312,7 @@
     const nextMode = curRow && curRow.ops_mode === 'planned_suspend' ? 'normal' : 'planned_suspend';
 
     try {
-      const resp = await fetch(`/api/months/${ym}/calendar`, {
+      const resp = await apiFetch(`/api/months/${ym}/calendar`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: dateStr, ops_mode: nextMode, note: curRow ? (curRow.note || '') : '' }),

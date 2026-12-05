@@ -18,8 +18,9 @@ import os
 import sqlite3
 import sys
 
+from paths import DB_PATH as DEFAULT_DB_PATH, resolve_data_file
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_DB_PATH = os.path.join(BASE_DIR, 'logistics.db')
 
 PLATE_MAP_202611 = {
     'Car_A': 'KPC-6593',
@@ -509,7 +510,7 @@ def _migrate_202611(conn, now_ts):
             json.dumps(OUTER_QUOTAS_202612, ensure_ascii=False),
             tot_202611,
             tot_202611,
-            'Demand_from_to_Ori.xlsx',
+            resolve_data_file('Demand_from_to_Ori.xlsx'),
             now_ts,
         ),
     )

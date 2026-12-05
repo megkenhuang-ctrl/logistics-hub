@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>廠區物流時刻表資料庫戰情網 | Fab Fleet Logistics Hub</title>
   <!-- Offline Embedded Data (Instant Load & Safe for file://) -->
-  <script src="db_data.js"></script>
-  <link rel="stylesheet" href="static/css/warroom.css">
-  <script src="static/js/month_context.js"></script>
-  <script src="static/js/monthly_hub.js"></script>
-  <script src="static/js/import_wizard.js"></script>
-  <script src="static/js/demand_editor.js"></script>
-  <script src="static/js/roster_and_trend.js"></script>
+  <script src="public/snapshot/db_data.js"></script>
+  <link rel="stylesheet" href="src/css/warroom.css">
+  <script src="src/js/api_client.js"></script>
+  <script src="src/js/month_context.js"></script>
+  <script src="src/js/monthly_hub.js"></script>
+  <script src="src/js/import_wizard.js"></script>
+  <script src="src/js/demand_editor.js"></script>
+  <script src="src/js/roster_and_trend.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
@@ -727,7 +728,7 @@
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <a href="audit_report_plan3.html" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3.5 py-2 rounded-lg font-extrabold transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30">
+            <a href="/api/reports/audit_report_plan3" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3.5 py-2 rounded-lg font-extrabold transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30">
               <i class="fa-solid fa-clipboard-check"></i>
               <span>開啟獨立稽核報告</span>
             </a>
@@ -760,7 +761,7 @@
             </div>
             <div class="flex items-center justify-between pt-1 text-[10px] text-slate-400">
               <span>點擊切換此方案報表</span>
-              <a href="audit_report.html" target="_blank" onclick="event.stopPropagation()" class="text-rose-300 hover:underline">查看原基準稽核 ➔</a>
+              <a href="/api/reports/audit_report" target="_blank" onclick="event.stopPropagation()" class="text-rose-300 hover:underline">查看原基準稽核 ➔</a>
             </div>
           </div>
 
@@ -780,7 +781,7 @@
             </div>
             <div class="flex items-center justify-between pt-1 text-[10px] text-emerald-300 font-semibold">
               <span>★ 目前預設啟用之兩階段最佳化方案</span>
-              <a href="audit_report_plan3.html" target="_blank" onclick="event.stopPropagation()" class="text-white underline font-bold">查看驗收報告 ➔</a>
+              <a href="/api/reports/audit_report_plan3" target="_blank" onclick="event.stopPropagation()" class="text-white underline font-bold">查看驗收報告 ➔</a>
             </div>
           </div>
         </div>
@@ -2759,7 +2760,7 @@
       let isAuthenticated = false;
       if (isLiveServer) {
         try {
-          const res = await fetch('/api/login', {
+          const res = await apiFetch('/api/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password })
@@ -2914,7 +2915,7 @@
 
       // 2. Check live backend API
       try {
-        const res = await fetch('/api/cars');
+        const res = await apiFetch('/api/cars');
         if (res.ok) {
           isLiveServer = true;
           const badge = document.getElementById('dbStatusBadge');
@@ -2931,7 +2932,7 @@
       // 3. If live server unavailable, try fetching db_export.json
       if (!fallbackData) {
         try {
-          const res = await fetch('db_export.json');
+          const res = await fetch('public/snapshot/db_export.json');
           if (res.ok) {
             fallbackData = await res.json();
           }
@@ -3050,7 +3051,7 @@
         }
         if (mode && mode !== 'ALL') url += `&mode=${encodeURIComponent(mode)}`;
         if (search) url += `&search=${encodeURIComponent(search)}`;
-        const res = await fetch(url);
+        const res = await apiFetch(url);
         return await res.json();
       }
 
@@ -3237,7 +3238,7 @@
           if (currentPlanTable === 'actual') {
             url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
           }
-          const res = await fetch(url);
+          const res = await apiFetch(url);
           if (res.ok) return await res.json();
         } catch (e) {
           console.warn('Fallback to client calculation for car_od_summary', e);
@@ -3249,7 +3250,7 @@
       }
       if (!fallbackData) {
         try {
-          const r = await fetch('db_export.json');
+          const r = await fetch('public/snapshot/db_export.json');
           if (r.ok) fallbackData = await r.json();
         } catch (err) {}
       }
@@ -3652,7 +3653,7 @@
         if (currentPlanTable === 'actual') {
           url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
         }
-        const res = await fetch(url);
+        const res = await apiFetch(url);
         return await res.json();
       }
 
@@ -4299,7 +4300,7 @@
       if (isLiveServer) {
         const ym = _getActiveYmFallback();
         try {
-          const res = await fetch(`/api/summary?shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`);
+          const res = await apiFetch(`/api/summary?shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`);
           if (res.ok) {
             const apiData = await res.json();
             if (Array.isArray(apiData) && apiData.length > 0 && apiData[0].fab_code) {
@@ -4628,7 +4629,7 @@
         if (currentPlanTable === 'actual') {
           url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
         }
-        const res = await fetch(url);
+        const res = await apiFetch(url);
         return await res.json();
       }
 
@@ -5095,7 +5096,7 @@
 
       if (isLiveServer) {
         try {
-          const res = await fetch('/api/sql_query', {
+          const res = await apiFetch('/api/sql_query', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ sql })
@@ -5133,7 +5134,7 @@
       if (!confirm('確定要從原始時刻表重新建置 SQLite 資料庫 (logistics.db) 嗎？')) return;
       if (isLiveServer) {
         try {
-          const res = await fetch('/api/reload_db', { method: 'POST' });
+          const res = await apiFetch('/api/reload_db', { method: 'POST' });
           const json = await res.json();
           if (json.success) {
             alert('🎉 資料庫重構成功！');
@@ -5271,7 +5272,7 @@
         if (shift && shift !== 'all') url += `shift=${shift}&`;
         if (carId && carId !== 'ALL') url += `car_id=${carId}&`;
         try {
-          const res = await fetch(url);
+          const res = await apiFetch(url);
           return await res.json();
         } catch (e) {
           console.warn('API error, falling back to local data:', e);
@@ -5454,7 +5455,7 @@
       if (isLiveServer) {
         try {
           const ym = _getActiveYmFallback();
-          const res = await fetch(`/api/driver_stats?month=${encodeURIComponent(ym)}`);
+          const res = await apiFetch(`/api/driver_stats?month=${encodeURIComponent(ym)}`);
           stats = await res.json();
         } catch(e) {
           console.warn('API error for driver stats', e);
@@ -5581,7 +5582,7 @@
       let rows = [];
       if (isLiveServer) {
         try {
-          const res = await fetch(`/api/roster?month=${encodeURIComponent(_getActiveYmFallback())}`);
+          const res = await apiFetch(`/api/roster?month=${encodeURIComponent(_getActiveYmFallback())}`);
           rows = await res.json();
         } catch(e) {}
       }
@@ -5693,7 +5694,7 @@
 
       if (isLiveServer) {
         try {
-          const res = await fetch(`/api/monthly_trend?month=${encodeURIComponent(ym)}&table=${encodeURIComponent(baseTbl)}`);
+          const res = await apiFetch(`/api/monthly_trend?month=${encodeURIComponent(ym)}&table=${encodeURIComponent(baseTbl)}`);
           if (res.ok) {
             trendData = await res.json();
           }
@@ -6575,7 +6576,7 @@
       if (bar) bar.style.width = '50%';
       if (pct) pct.textContent = '50%';
 
-      fetch('/api/reset_demand', {
+      apiFetch('/api/reset_demand', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({})
@@ -6682,7 +6683,7 @@
         }
         const base64Data = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + window.btoa(binary);
 
-        fetch('/api/upload_demand', {
+        apiFetch('/api/upload_demand', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -7065,7 +7066,7 @@
     if (isLiveServer) {
       try {
         const ym = _getActiveYmFallback();
-        const res = await fetch(`/api/actual_operations?date=${date}&shift=${shift}&table=${plan}&month=${encodeURIComponent(ym)}`);
+        const res = await apiFetch(`/api/actual_operations?date=${date}&shift=${shift}&table=${plan}&month=${encodeURIComponent(ym)}`);
         if (res.ok) {
           return await res.json();
         }

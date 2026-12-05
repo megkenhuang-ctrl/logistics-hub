@@ -5,8 +5,9 @@ import json
 import math
 from datetime import datetime
 
+from paths import DB_PATH, ensure_export_dir, resolve_data_file
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, 'logistics.db')
 
 def clean_cell(c):
     return c.strip()
@@ -147,7 +148,7 @@ def init_database(db_path=DB_PATH):
 
     # Insert Demand Matrix (from Demand_from_to_Ori.xlsx - 2026-11 baseline 5,742 batches)
     demands_24h = []
-    ori_xlsx = os.path.join(BASE_DIR, 'Demand_from_to_Ori.xlsx')
+    ori_xlsx = resolve_data_file('Demand_from_to_Ori.xlsx')
     if os.path.exists(ori_xlsx):
         try:
             import openpyxl
@@ -316,7 +317,7 @@ def init_database(db_path=DB_PATH):
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_roster_driver ON driver_roster(driver);')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_roster_car ON driver_roster(car_id);')
 
-    roster_file = os.path.join(BASE_DIR, 'driver_roster_202611.json')
+    roster_file = resolve_data_file('driver_roster_202611.json')
     if os.path.exists(roster_file):
         with open(roster_file, 'r', encoding='utf-8') as rf:
             roster_data = json.load(rf)
@@ -345,7 +346,7 @@ def init_database(db_path=DB_PATH):
             'driver_roster': [dict(r) for r in conn.execute('SELECT * FROM driver_roster').fetchall()],
             'exported_at': datetime.now().isoformat()
         }
-        with open(os.path.join(BASE_DIR, 'db_export.json'), 'w', encoding='utf-8') as ef:
+        with open(os.path.join(ensure_export_dir(), 'db_export.json'), 'w', encoding='utf-8') as ef:
             json.dump(export_data, ef, ensure_ascii=False, indent=2)
 
     conn.close()

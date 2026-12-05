@@ -25,9 +25,8 @@ if BASE_DIR not in sys.path:
 import actual_operations_engine as aoe
 import init_db
 import migrate_multi_month as mm
+from paths import DB_PATH as LIVE_DB
 from validator import ScheduleValidator
-
-LIVE_DB = os.path.join(BASE_DIR, 'logistics.db')
 
 
 class TestSchemaAndMigration(unittest.TestCase):

@@ -41,9 +41,9 @@
 
 ## 三、常用執行與驗證指令
 
-* **啟動本地戰情網站與 REST API**：`python server.py`（或 `uv run python server.py`，預設 Port `5000`）
-* **執行數位規則稽核引擎**：`python validator.py --table schedules_plan3 --report audit_report_plan3.html`
-* **同步靜態匯出與前嵌快照**：`python -c "from dynamic_scheduler import sync_db_exports; sync_db_exports()"`
+* **啟動本地 REST API（純 API 模式）**：`python backend/server.py`（預設 Port `5000`；單埠代管前端請設定 `SERVE_FRONTEND_DIR=..\frontend` 或執行 `啟動網站.bat`）
+* **執行數位規則稽核引擎**：`python backend/validator.py --table schedules_plan3 --html audit_report_plan3.html`（報告輸出至 `backend/exports/`）
+* **同步靜態匯出與離線快照**：`python scripts/sync_snapshot.py`
 
 ---
 

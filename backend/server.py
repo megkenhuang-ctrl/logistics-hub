@@ -49,10 +49,31 @@ from roster_importer import RosterValidationError, import_roster_to_db, parse_ro
 from schedule_importer import import_schedule_excel, inherit_month_schedule
 from validator import ScheduleValidator
 
+from paths import DB_PATH, EXPORT_DIR, get_serve_frontend_dir, resolve_data_file
+
 PORT = int(os.environ.get('PORT', '5000'))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, 'logistics.db')
 _SYNC_LOCK = threading.Lock()
+_ALLOWED_REPORT_NAMES = {'audit_report', 'audit_report_plan2', 'audit_report_plan3'}
+_DEFAULT_ALLOWED_ORIGINS = (
+    'http://localhost:5000,http://127.0.0.1:5000,'
+    'http://localhost:8080,http://127.0.0.1:8080,'
+    'http://localhost:5173,http://127.0.0.1:5173'
+)
+
+
+def _get_allowed_origins() -> List[str]:
+    raw = os.environ.get('ALLOWED_ORIGINS', _DEFAULT_ALLOWED_ORIGINS)
+    return [o.strip().rstrip('/') for o in raw.split(',') if o.strip()]
+
+
+def _is_origin_allowed(origin: str) -> bool:
+    if not origin:
+        return True
+    allowed = _get_allowed_origins()
+    if '*' in allowed:
+        return True
+    return origin.strip().rstrip('/') in allowed
 
 
 def _sync_db_exports_locked() -> None:
@@ -203,20 +224,39 @@ def _parse_multipart_form_data(content_type: str, body: bytes) -> Tuple[Dict[str
 
 class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=BASE_DIR, **kwargs)
+        serve_dir = get_serve_frontend_dir()
+        super().__init__(*args, directory=(serve_dir or BASE_DIR), **kwargs)
 
     def log_message(self, format, *args):
         # 避免高頻測試造成大量終端雜訊，維持精簡輸出
         return
 
     def end_headers(self):
-        self.send_header('Access-Control-Allow-Origin', '*')
+        origin = (self.headers.get('Origin') or '').strip().rstrip('/')
+        allowed = _get_allowed_origins()
+        if '*' in allowed and not origin:
+            self.send_header('Access-Control-Allow-Origin', '*')
+        elif origin and _is_origin_allowed(origin):
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
         super().end_headers()
 
+    def _reject_disallowed_origin(self) -> bool:
+        origin = (self.headers.get('Origin') or '').strip()
+        if origin and not _is_origin_allowed(origin):
+            self.send_json({'error': 'Forbidden: origin not allowed'}, status=403)
+            return True
+        return False
+
     def do_OPTIONS(self):
+        path = urllib.parse.urlparse(self.path).path
+        if not path.startswith('/api/'):
+            return self.send_json({'error': 'Not found'}, status=404)
+        if self._reject_disallowed_origin():
+            return
         self.send_response(200)
         self.end_headers()
 
@@ -258,7 +298,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
     # ------------------------------------------------------------------
     # Static Asset Security Guard (CHK-R02)
     # ------------------------------------------------------------------
-    def _guard_and_serve_static(self, raw_path: str):
+    def _guard_and_serve_static(self, raw_path: str, serve_dir: str):
         decoded = urllib.parse.unquote(raw_path).split('?')[0]
         if '\x00' in decoded or '..' in decoded or '\\' in decoded:
             return self.send_json({'error': 'Forbidden: path traversal blocked'}, status=403)
@@ -277,7 +317,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
             if seg.startswith('.') or seg.lower() in _BLOCKED_TOP_SEGMENTS:
                 return self.send_json({'error': 'Forbidden: protected directory or dotfile'}, status=403)
 
-        base_real = os.path.realpath(BASE_DIR)
+        base_real = os.path.realpath(serve_dir)
         target_real = os.path.realpath(os.path.join(base_real, *parts))
         try:
             if os.path.commonpath([base_real, target_real]) != base_real:
@@ -304,12 +344,27 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
 
         if not path.startswith('/api/'):
-            return self._guard_and_serve_static(self.path)
+            serve_dir = get_serve_frontend_dir()
+            if serve_dir is None:
+                return self.send_json({'error': 'Not found: API server only serves /api/* endpoints'}, status=404)
+            return self._guard_and_serve_static(self.path, serve_dir)
 
         try:
             # ==== Multi-Month Endpoints ====
             if path == '/api/months':
                 return self._handle_get_months()
+
+            m_rep = re.match(r'^/api/reports/([^/]+)$', path)
+            if m_rep:
+                rep_name = urllib.parse.unquote(m_rep.group(1)).removesuffix('.html')
+                if rep_name not in _ALLOWED_REPORT_NAMES:
+                    return self.send_json({'error': 'Forbidden: report name not in whitelist'}, status=403)
+                for base_dir in (EXPORT_DIR, BASE_DIR):
+                    rep_path = os.path.join(base_dir, f'{rep_name}.html')
+                    if os.path.isfile(rep_path):
+                        with open(rep_path, 'rb') as rf:
+                            return self.send_bytes(rf.read(), 'text/html; charset=utf-8')
+                return self.send_json({'error': f'Report not found: {rep_name}'}, status=404)
 
             m_route = re.match(r'^/api/months/([^/]+)/(demand|roster|calendar|schedule|export/roster)$', path)
             if m_route:
@@ -981,6 +1036,8 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
     # PUT Router
     # ------------------------------------------------------------------
     def do_PUT(self):
+        if self._reject_disallowed_origin():
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
@@ -1007,6 +1064,8 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
     # POST Router
     # ------------------------------------------------------------------
     def do_POST(self):
+        if self._reject_disallowed_origin():
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
@@ -1061,7 +1120,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
 
             if path == '/api/reset_demand':
                 ym, _ = _resolve_legacy_month(qs)
-                xlsx_path = os.path.join(BASE_DIR, 'Demand_from_to.xlsx')
+                xlsx_path = resolve_data_file('Demand_from_to.xlsx')
                 parsed_res = parse_demand_excel(xlsx_path)
                 import_demand_to_db(parsed_res, DB_PATH, year_month=ym, source_file='Demand_from_to.xlsx')
                 res = optimize_month(DB_PATH, ym, plan_code='both')
@@ -1660,7 +1719,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
             conn.close()
 
     def _handle_download_template(self):
-        xlsx_path = os.path.join(BASE_DIR, 'Demand_from_to.xlsx')
+        xlsx_path = resolve_data_file('Demand_from_to.xlsx')
         if os.path.isfile(xlsx_path):
             with open(xlsx_path, 'rb') as f:
                 data = f.read()

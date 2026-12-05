@@ -266,7 +266,7 @@
 
     const statusEl = document.getElementById('demandEditorStatusMsg');
     try {
-      const resp = await fetch(`/api/months/${edState.yearMonth}/demand`, {
+      const resp = await apiFetch(`/api/months/${edState.yearMonth}/demand`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

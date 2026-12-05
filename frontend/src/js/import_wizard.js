@@ -136,7 +136,7 @@
       : `/api/months/${ym}/roster?dry_run=true`;
 
     try {
-      const resp = await fetch(endpoint, { method: 'POST', body: fd });
+      const resp = await apiFetch(endpoint, { method: 'POST', body: fd });
       const data = await resp.json();
       if (!resp.ok) {
         throw new Error(data.error || `預檢失敗 (${resp.status})`);
@@ -166,7 +166,7 @@
       : `/api/months/${ym}/roster`;
 
     try {
-      const resp = await fetch(endpoint, { method: 'POST', body: fd });
+      const resp = await apiFetch(endpoint, { method: 'POST', body: fd });
       const data = await resp.json();
       if (!resp.ok) {
         throw new Error(data.error || `寫入失敗 (${resp.status})`);
@@ -191,7 +191,7 @@
     const optBtn = document.getElementById('wizardOptimizeBtn');
     if (optBtn) optBtn.disabled = true;
     try {
-      const resp = await fetch(`/api/months/${ym}/optimize`, {
+      const resp = await apiFetch(`/api/months/${ym}/optimize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan_code: 'both' }),

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>廠區物流排程優化方案全覽 | Logistics Optimization Plans Comparison</title>
+  <script src="src/js/api_client.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome -->
@@ -56,7 +57,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2.5">
-        <a href="audit_report_plan3.html" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-xs text-indigo-300 border border-indigo-500/40 transition">
+        <a href="/api/reports/audit_report_plan3" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-xs text-indigo-300 border border-indigo-500/40 transition">
           <i class="fa-solid fa-shield-halved text-indigo-400"></i>
           <span>兩階段最佳化驗收報告 (100% PASS)</span>
         </a>
@@ -344,7 +345,7 @@
               </div>
             </div>
             <div class="pt-2">
-              <a href="audit_report.html" class="flex items-center justify-between p-3 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 text-xs font-semibold transition group">
+              <a href="/api/reports/audit_report" class="flex items-center justify-between p-3 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 text-xs font-semibold transition group">
                 <span class="flex items-center gap-2">
                   <i class="fa-solid fa-triangle-exclamation text-rose-400 text-sm"></i>
                   <span>開啟原方案獨立稽核報告 (FAILED)</span>
@@ -403,7 +404,7 @@
               </div>
             </div>
             <div class="pt-2">
-              <a href="audit_report_plan3.html" class="flex items-center justify-between p-3 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/60 text-emerald-200 text-xs font-bold transition group shadow-lg shadow-emerald-950/50">
+              <a href="/api/reports/audit_report_plan3" class="flex items-center justify-between p-3 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/60 text-emerald-200 text-xs font-bold transition group shadow-lg shadow-emerald-950/50">
                 <span class="flex items-center gap-2">
                   <i class="fa-solid fa-file-shield text-emerald-300 text-sm"></i>
                   <span>開啟兩階段最佳化驗收報告 (100.0分 PASSED)</span>
@@ -667,7 +668,7 @@
               <p class="text-xs text-emerald-300/80 mt-0.5">獨立存放於資料庫 <code>schedules_plan3</code> (198 站) ｜ 原 <code>schedules</code> 完全保留不更動 ｜ 排除 Car U</p>
             </div>
           </div>
-          <a href="audit_report_plan3.html" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold transition shadow-lg shadow-emerald-600/30">
+          <a href="/api/reports/audit_report_plan3" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold transition shadow-lg shadow-emerald-600/30">
             <i class="fa-solid fa-clipboard-check"></i>
             <span>開啟方案三滿分驗收報告</span>
           </a>
@@ -751,7 +752,7 @@
               <p class="text-xs text-slate-400 mt-0.5">獨立存放於資料庫 <code>schedules_plan2</code> ｜ 24H 運能 7,776 批 ｜ 最高利用率 84.7% ｜ 0 碼頭衝突、4 次連續同向警告</p>
             </div>
           </div>
-          <a href="audit_report_plan2.html" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-950/60 hover:bg-amber-900/80 text-xs text-amber-300 border border-amber-500/40 font-bold transition shadow-lg">
+          <a href="/api/reports/audit_report_plan2" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-950/60 hover:bg-amber-900/80 text-xs text-amber-300 border border-amber-500/40 font-bold transition shadow-lg">
             <i class="fa-solid fa-file-shield"></i>
             <span>開啟方案二稽核驗收報告</span>
           </a>
@@ -1034,7 +1035,7 @@
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <a href="audit_report_plan3.html" target="_blank" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2 shadow-lg shadow-emerald-600/30">
+          <a href="/api/reports/audit_report_plan3" target="_blank" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2 shadow-lg shadow-emerald-600/30">
             <i class="fa-solid fa-arrow-up-right-from-square"></i> 開啟獨立驗收專頁
           </a>
           <a href="spec.html#sec-checklist" target="_blank" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-2">
@@ -2984,7 +2985,7 @@
       if (bar) bar.style.width = '50%';
       if (pct) pct.textContent = '50%';
 
-      fetch('/api/reset_demand', {
+      apiFetch('/api/reset_demand', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({})
@@ -3063,7 +3064,7 @@
         }
         const base64Data = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + window.btoa(binary);
 
-        fetch('/api/upload_demand', {
+        apiFetch('/api/upload_demand', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

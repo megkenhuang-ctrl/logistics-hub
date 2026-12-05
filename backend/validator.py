@@ -126,7 +126,10 @@ class ScheduleValidator:
         'plan3': '方案三 (100% 剛性合規落地版)',
     }
 
-    def __init__(self, db_path='logistics.db', table_name='schedules', year_month=None, plan_code=None, strict_loop=None):
+    def __init__(self, db_path=None, table_name='schedules', year_month=None, plan_code=None, strict_loop=None):
+        if db_path is None:
+            from paths import DB_PATH as _DEFAULT_DB_PATH
+            db_path = _DEFAULT_DB_PATH
         if table_name not in ALLOWED_TABLES:
             raise ValueError(f"Unauthorized schedule table: {table_name!r}")
         if plan_code is not None and plan_code not in ALLOWED_PLANS:
@@ -414,7 +417,15 @@ class ScheduleValidator:
             1 for b in breaks
             if '停車區' in ((b.get('station_raw') or '') + (b.get('station_location') or ''))
         )
-        assets_ok = all(
+        from paths import FRONTEND_DIR
+        assets_ok = (
+            os.path.exists(os.path.join(FRONTEND_DIR, 'index.html'))
+            and os.path.exists(os.path.join(FRONTEND_DIR, 'plans.html'))
+            and (
+                os.path.exists(os.path.join(FRONTEND_DIR, 'public', 'snapshot', 'db_data.js'))
+                or os.path.exists(os.path.join(BASE_DIR, 'exports', 'db_data.js'))
+            )
+        ) or all(
             os.path.exists(os.path.join(BASE_DIR, fn))
             for fn in ('index.html', 'plans.html', 'db_data.js')
         )
@@ -1368,8 +1379,9 @@ class ScheduleValidator:
 
 
 def main():
+    from paths import DB_PATH as _DEFAULT_DB_PATH, ensure_export_dir
     parser = argparse.ArgumentParser(description="半導體廠區物流排程 - 獨立約束驗證與合規稽核器")
-    parser.add_argument('--db', default='logistics.db', help="SQLite 資料庫路徑 (預設: logistics.db)")
+    parser.add_argument('--db', default=_DEFAULT_DB_PATH, help="SQLite 資料庫路徑 (預設: backend/data/logistics.db)")
     parser.add_argument('--table', default='schedules', help="要驗收的排程資料表名稱 (預設: schedules)")
     parser.add_argument('--month', default=None, help="指定驗收月份 YYYY-MM (啟用 plan_schedules 隔離檢驗)")
     parser.add_argument('--plan', default=None, help="指定方案代碼 (original / plan2 / plan3)")
@@ -1378,6 +1390,11 @@ def main():
     parser.add_argument('--html', default='audit_report.html', help="輸出 HTML 報告路徑")
     parser.add_argument('--strict', action='store_true', help="若硬約束不合規則以 exit code 1 終止 (用於 CI/CD 自動化)")
     args = parser.parse_args()
+
+    def _resolve_out(p: str) -> str:
+        if not p or os.path.isabs(p) or os.path.dirname(p):
+            return p
+        return os.path.join(ensure_export_dir(), p)
 
     strict_loop_arg = True if args.strict_loop else None
     validator = ScheduleValidator(
@@ -1392,12 +1409,14 @@ def main():
         print(validator.generate_cli_report(report))
 
         if args.json:
-            with open(args.json, 'w', encoding='utf-8') as f:
+            json_out = _resolve_out(args.json)
+            with open(json_out, 'w', encoding='utf-8') as f:
                 json.dump(report, f, ensure_ascii=False, indent=2)
-            print(f"JSON Audit Report saved: {args.json}")
+            print(f"JSON Audit Report saved: {json_out}")
 
         if args.html:
-            validator.generate_html_report(report, args.html)
+            html_out = _resolve_out(args.html)
+            validator.generate_html_report(report, html_out)
 
         if args.strict and report['summary']['verdict'] == 'FAILED':
             sys.exit(1)

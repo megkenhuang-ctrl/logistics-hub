@@ -16,9 +16,9 @@ if exist ".venv\Scripts\python.exe" (
 ) else (
     where uv >nul 2>&1
     if not errorlevel 1 (
-        set "RUN_PY=uv run --python 3.12 --with-requirements requirements.txt python"
+        set "RUN_PY=uv run --python 3.12 --with-requirements backend\requirements.txt python"
     ) else if exist "%USERPROFILE%\.local\bin\uv.exe" (
-        set "RUN_PY="%USERPROFILE%\.local\bin\uv.exe" run --python 3.12 --with-requirements requirements.txt python"
+        set "RUN_PY="%USERPROFILE%\.local\bin\uv.exe" run --python 3.12 --with-requirements backend\requirements.txt python"
     ) else if exist "%LOCALAPPDATA%\Python\bin\python.exe" (
         set "RUN_PY="%LOCALAPPDATA%\Python\bin\python.exe""
     ) else (
@@ -30,13 +30,14 @@ if exist ".venv\Scripts\python.exe" (
     )
 )
 
-if not exist logistics.db (
-    echo [1/2] 正在建立並初始化資料庫 (logistics.db)...
-    %RUN_PY% init_db.py
+if not exist backend\data\logistics.db (
+    echo [1/2] 正在建立並初始化資料庫 (backend\data\logistics.db)...
+    %RUN_PY% backend\init_db.py
 )
 
+set "SERVE_FRONTEND_DIR=..\frontend"
 echo [2/2] 正在啟動服務並開啟瀏覽器 (http://localhost:5000)...
 start "" /b cmd /c "timeout /t 2 /nobreak >nul & start http://localhost:5000"
-%RUN_PY% server.py
+%RUN_PY% backend\server.py
 
 pause

@@ -106,7 +106,7 @@
 
   async function refreshMonthsList(preferredMonth) {
     try {
-      const resp = await fetch('/api/months', { cache: 'no-store' });
+      const resp = await apiFetch('/api/months', { cache: 'no-store' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       const months = data.months || [];
@@ -149,12 +149,12 @@
 
     try {
       const [demRes, rosRes, calRes, p3Res, p2Res, origRes] = await Promise.all([
-        fetch(`/api/months/${ym}/demand?format=matrix`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
-        fetch(`/api/months/${ym}/roster`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
-        fetch(`/api/months/${ym}/calendar`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
-        fetch(`/api/months/${ym}/schedule?plan=plan3`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
-        fetch(`/api/months/${ym}/schedule?plan=plan2`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
-        fetch(`/api/months/${ym}/schedule?plan=original`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        apiFetch(`/api/months/${ym}/demand?format=matrix`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        apiFetch(`/api/months/${ym}/roster`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        apiFetch(`/api/months/${ym}/calendar`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        apiFetch(`/api/months/${ym}/schedule?plan=plan3`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        apiFetch(`/api/months/${ym}/schedule?plan=plan2`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        apiFetch(`/api/months/${ym}/schedule?plan=original`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
       ]);
       const emb = _getEmbedded();
       const embMonth = (emb && emb.months && emb.months[ym]) || {};
@@ -356,7 +356,7 @@
     if (errEl) errEl.classList.add('hidden');
 
     try {
-      const resp = await fetch('/api/months', {
+      const resp = await apiFetch('/api/months', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ year_month: ym, clone_from: cloneFrom }),

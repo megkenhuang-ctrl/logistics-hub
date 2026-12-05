@@ -34,6 +34,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from actual_operations_engine import ALLOWED_PLANS, DB_PATH, PLAN_TO_TABLE, TABLE_TO_PLAN, YM_RE
+from paths import EXPORT_DIR, ensure_export_dir
 from validator import ScheduleValidator, norm_fab
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -898,12 +899,13 @@ def optimize_month(
     return out
 
 
-def sync_db_exports(db_path: str = DB_PATH) -> None:
+def sync_db_exports(db_path: str = DB_PATH, export_dir: Optional[str] = None) -> None:
     """
     將多月份完整資料（months[YYYY-MM]）與向前相容之頂層預設欄位（2026-11）
-    匯出至與 db_path 同目錄的 db_export.json 與 db_data.js。
+    匯出至 export_dir（預設為 backend/exports/）的 db_export.json 與 db_data.js。
     """
-    target_dir = os.path.dirname(os.path.abspath(db_path)) or BASE_DIR
+    target_dir = export_dir or ensure_export_dir()
+    os.makedirs(target_dir, exist_ok=True)
     export_json_path = os.path.join(target_dir, 'db_export.json')
     export_js_path = os.path.join(target_dir, 'db_data.js')
 

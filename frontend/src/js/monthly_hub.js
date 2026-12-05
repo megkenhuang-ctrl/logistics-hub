@@ -85,7 +85,7 @@
     if (!ctx || ctx.state.offlineMode) return;
     const targetYm = ym || ctx.state.activeMonth;
     try {
-      const resp = await fetch(`/api/months/${targetYm}/optimize`, {
+      const resp = await apiFetch(`/api/months/${targetYm}/optimize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan_code: 'both' }),
