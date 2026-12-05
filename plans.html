@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>廠區物流排程優化方案全覽 | Logistics Optimization Plans Comparison</title>
+  <script src="static/js/api_client.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome -->
@@ -2984,7 +2985,7 @@
       if (bar) bar.style.width = '50%';
       if (pct) pct.textContent = '50%';
 
-      fetch('/api/reset_demand', {
+      apiFetch('/api/reset_demand', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({})
@@ -3063,7 +3064,7 @@
         }
         const base64Data = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + window.btoa(binary);
 
-        fetch('/api/upload_demand', {
+        apiFetch('/api/upload_demand', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

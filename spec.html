@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>廠區物流系統規範與性能算法 | System Specs & Performance Methodology</title>
+  <script src="static/js/api_client.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome -->
@@ -1275,7 +1276,7 @@
     async function openLocalPpt() {
       try {
         showToast('正在請求伺服器以 PowerPoint 開啟簡報...', true);
-        const res = await fetch('/api/open_ppt');
+        const res = await apiFetch('/api/open_ppt');
         const data = await res.json();
         if (data.status === 'opened') {
           showToast('已在本機成功啟動 PowerPoint 開啟主管簡報！', true);
@@ -1299,7 +1300,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       const isGitHubPages = window.location.hostname.includes('github.io') || window.location.protocol === 'file:';
       const pptFilename = '半導體廠區物流排程優化_高階主管報告與演算法規格.pptx';
-      const pptUrl = isGitHubPages ? ('./' + encodeURIComponent(pptFilename)) : '/api/download_ppt';
+      const pptUrl = isGitHubPages ? ('./' + encodeURIComponent(pptFilename)) : apiUrl('/api/download_ppt');
       document.querySelectorAll('a[href="/api/download_ppt"]').forEach(a => {
         a.href = pptUrl;
       });

@@ -7,6 +7,7 @@
   <!-- Offline Embedded Data (Instant Load & Safe for file://) -->
   <script src="db_data.js"></script>
   <link rel="stylesheet" href="static/css/warroom.css">
+  <script src="static/js/api_client.js"></script>
   <script src="static/js/month_context.js"></script>
   <script src="static/js/monthly_hub.js"></script>
   <script src="static/js/import_wizard.js"></script>
@@ -2759,7 +2760,7 @@
       let isAuthenticated = false;
       if (isLiveServer) {
         try {
-          const res = await fetch('/api/login', {
+          const res = await apiFetch('/api/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password })
@@ -2914,7 +2915,7 @@
 
       // 2. Check live backend API
       try {
-        const res = await fetch('/api/cars');
+        const res = await apiFetch('/api/cars');
         if (res.ok) {
           isLiveServer = true;
           const badge = document.getElementById('dbStatusBadge');
@@ -3050,7 +3051,7 @@
         }
         if (mode && mode !== 'ALL') url += `&mode=${encodeURIComponent(mode)}`;
         if (search) url += `&search=${encodeURIComponent(search)}`;
-        const res = await fetch(url);
+        const res = await apiFetch(url);
         return await res.json();
       }
 
@@ -3237,7 +3238,7 @@
           if (currentPlanTable === 'actual') {
             url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
           }
-          const res = await fetch(url);
+          const res = await apiFetch(url);
           if (res.ok) return await res.json();
         } catch (e) {
           console.warn('Fallback to client calculation for car_od_summary', e);
@@ -3652,7 +3653,7 @@
         if (currentPlanTable === 'actual') {
           url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
         }
-        const res = await fetch(url);
+        const res = await apiFetch(url);
         return await res.json();
       }
 
@@ -4299,7 +4300,7 @@
       if (isLiveServer) {
         const ym = _getActiveYmFallback();
         try {
-          const res = await fetch(`/api/summary?shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`);
+          const res = await apiFetch(`/api/summary?shift=${shift}&table=${currentPlanTable}&month=${encodeURIComponent(ym)}`);
           if (res.ok) {
             const apiData = await res.json();
             if (Array.isArray(apiData) && apiData.length > 0 && apiData[0].fab_code) {
@@ -4628,7 +4629,7 @@
         if (currentPlanTable === 'actual') {
           url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
         }
-        const res = await fetch(url);
+        const res = await apiFetch(url);
         return await res.json();
       }
 
@@ -5095,7 +5096,7 @@
 
       if (isLiveServer) {
         try {
-          const res = await fetch('/api/sql_query', {
+          const res = await apiFetch('/api/sql_query', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ sql })
@@ -5133,7 +5134,7 @@
       if (!confirm('確定要從原始時刻表重新建置 SQLite 資料庫 (logistics.db) 嗎？')) return;
       if (isLiveServer) {
         try {
-          const res = await fetch('/api/reload_db', { method: 'POST' });
+          const res = await apiFetch('/api/reload_db', { method: 'POST' });
           const json = await res.json();
           if (json.success) {
             alert('🎉 資料庫重構成功！');
@@ -5271,7 +5272,7 @@
         if (shift && shift !== 'all') url += `shift=${shift}&`;
         if (carId && carId !== 'ALL') url += `car_id=${carId}&`;
         try {
-          const res = await fetch(url);
+          const res = await apiFetch(url);
           return await res.json();
         } catch (e) {
           console.warn('API error, falling back to local data:', e);
@@ -5454,7 +5455,7 @@
       if (isLiveServer) {
         try {
           const ym = _getActiveYmFallback();
-          const res = await fetch(`/api/driver_stats?month=${encodeURIComponent(ym)}`);
+          const res = await apiFetch(`/api/driver_stats?month=${encodeURIComponent(ym)}`);
           stats = await res.json();
         } catch(e) {
           console.warn('API error for driver stats', e);
@@ -5581,7 +5582,7 @@
       let rows = [];
       if (isLiveServer) {
         try {
-          const res = await fetch(`/api/roster?month=${encodeURIComponent(_getActiveYmFallback())}`);
+          const res = await apiFetch(`/api/roster?month=${encodeURIComponent(_getActiveYmFallback())}`);
           rows = await res.json();
         } catch(e) {}
       }
@@ -5693,7 +5694,7 @@
 
       if (isLiveServer) {
         try {
-          const res = await fetch(`/api/monthly_trend?month=${encodeURIComponent(ym)}&table=${encodeURIComponent(baseTbl)}`);
+          const res = await apiFetch(`/api/monthly_trend?month=${encodeURIComponent(ym)}&table=${encodeURIComponent(baseTbl)}`);
           if (res.ok) {
             trendData = await res.json();
           }
@@ -6575,7 +6576,7 @@
       if (bar) bar.style.width = '50%';
       if (pct) pct.textContent = '50%';
 
-      fetch('/api/reset_demand', {
+      apiFetch('/api/reset_demand', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({})
@@ -6682,7 +6683,7 @@
         }
         const base64Data = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + window.btoa(binary);
 
-        fetch('/api/upload_demand', {
+        apiFetch('/api/upload_demand', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -7065,7 +7066,7 @@
     if (isLiveServer) {
       try {
         const ym = _getActiveYmFallback();
-        const res = await fetch(`/api/actual_operations?date=${date}&shift=${shift}&table=${plan}&month=${encodeURIComponent(ym)}`);
+        const res = await apiFetch(`/api/actual_operations?date=${date}&shift=${shift}&table=${plan}&month=${encodeURIComponent(ym)}`);
         if (res.ok) {
           return await res.json();
         }
