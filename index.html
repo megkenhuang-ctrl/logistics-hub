@@ -157,197 +157,156 @@
   </div>
 
 
-  <!-- Top Navbar (收斂為 2 層：品牌＋系統選單 ／ 單一上下文＋As-Is/To-Be 視角＋班別) -->
-  <header class="bg-slate-800/95 backdrop-blur border-b border-slate-700 sticky top-0 z-50 px-4 lg:px-8 py-2.5 shadow-xl">
-    <div class="max-w-7xl mx-auto space-y-2.5">
+  <!-- App Shell: 左側固定導覽欄 ＋ 右側單行極簡頂列與主工作區 -->
+  <div class="min-h-screen flex flex-col lg:flex-row">
 
-      <!-- Row 1: Brand, System Status & Secondary Tools Menu -->
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/30">
-            <i class="fa-solid fa-truck-fast text-white text-base"></i>
+    <!-- Left Navigation Sidebar -->
+    <aside class="lg:w-60 lg:shrink-0 bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen z-40">
+      <div class="p-4 space-y-5 overflow-y-auto">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 px-1">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-sm shrink-0">
+            <i class="fa-solid fa-truck-fast text-white text-sm"></i>
           </div>
-          <div>
-            <h1 class="font-extrabold text-base lg:text-lg tracking-tight text-white flex items-center gap-2">
-              廠區物流時刻表與運能戰情室
-              <span class="text-[11px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full font-mono font-medium">SQLite DB</span>
-            </h1>
-            <p class="text-[11px] text-slate-400 hidden sm:block">Fab Fleet Operations &amp; Two-Stage Optimization Workbench</p>
+          <div class="min-w-0">
+            <h1 class="font-bold text-sm text-white truncate">跨廠物流戰情室</h1>
+            <p class="text-[11px] text-slate-500 font-mono truncate">Fab Fleet · SQLite</p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <!-- DB Live Indicator -->
-          <div class="hidden sm:flex items-center gap-1.5 bg-slate-900/70 border border-emerald-500/30 text-emerald-400 px-2.5 py-1 rounded-lg text-xs font-mono">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span id="dbStatusBadge">logistics.db 連線中</span>
-          </div>
+        <!-- Primary Navigation -->
+        <nav class="space-y-1">
+          <div class="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">營運與規劃工作區</div>
+          <button onclick="switchTab('tab-demand')" id="nav-tab-demand" class="nav-tab active-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 bg-blue-600 text-white transition-all shadow-md">
+            <i class="fa-solid fa-boxes-stacked w-4 text-center"></i>
+            <span>1. 運輸需求與試算</span>
+          </button>
+          <button onclick="switchTab('tab-fabs')" id="nav-tab-fabs" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+            <i class="fa-solid fa-industry w-4 text-center text-slate-400"></i>
+            <span>2. 廠區時刻與班距</span>
+          </button>
+          <button onclick="switchTab('tab-cars')" id="nav-tab-cars" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+            <i class="fa-solid fa-clock w-4 text-center text-slate-400"></i>
+            <span>3. 車隊路線時刻</span>
+          </button>
+          <button onclick="switchTab('tab-roster')" id="nav-tab-roster" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+            <i class="fa-solid fa-id-card-clip w-4 text-center text-slate-400"></i>
+            <span>4. 司機排班與趨勢</span>
+          </button>
+          <button onclick="switchTab('tab-summary')" id="nav-tab-summary" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+            <i class="fa-solid fa-chart-pie w-4 text-center text-slate-400"></i>
+            <span>5. 統計對比報表</span>
+          </button>
+        </nav>
 
-          <!-- Secondary Reports & Tools Dropdown (收斂 6.優化方案 / 7.資料庫 / 8.規格) -->
-          <details id="systemToolsMenu" class="relative">
-            <summary class="list-none cursor-pointer px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-700/80 border border-slate-600 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition select-none">
-              <i class="fa-solid fa-sliders text-cyan-400"></i>
-              <span>報告與系統工具</span>
-              <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
-            </summary>
-            <div class="absolute right-0 mt-2 w-60 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-1.5 z-50 space-y-1 text-xs">
-              <a href="plans.html" target="_blank" onclick="document.getElementById('systemToolsMenu').open=false" class="flex items-center gap-2 px-3 py-2 rounded-lg text-emerald-300 hover:bg-emerald-500/15 font-semibold transition">
-                <i class="fa-solid fa-code-compare w-4 text-center"></i>
-                <span>新舊方案評估全景報告</span>
-              </a>
-              <button id="nav-tab-db" onclick="switchTab('tab-db'); document.getElementById('systemToolsMenu').open=false" class="nav-tab w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-700 font-semibold transition">
-                <i class="fa-solid fa-database w-4 text-center text-indigo-400"></i>
-                <span>資料庫管理與 SQL 終端</span>
+        <!-- Secondary Reports & Tools -->
+        <div class="pt-3 border-t border-slate-800/90 space-y-1">
+          <div class="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">評估報告與系統</div>
+          <a href="plans.html" target="_blank" class="w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between text-emerald-300 hover:bg-emerald-500/10 transition-all">
+            <span class="flex items-center gap-2.5"><i class="fa-solid fa-code-compare w-4 text-center"></i>方案對比報告</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
+          </a>
+          <button onclick="switchTab('tab-db')" id="nav-tab-db" class="nav-tab w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 text-slate-300 hover:bg-slate-800/80 transition-all">
+            <i class="fa-solid fa-database w-4 text-center text-slate-400"></i>
+            <span>資料庫與 SQL 終端</span>
+          </button>
+          <a href="spec.html" target="_blank" class="w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between text-cyan-300 hover:bg-cyan-500/10 transition-all">
+            <span class="flex items-center gap-2.5"><i class="fa-solid fa-book-open w-4 text-center"></i>系統規格手冊</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer: DB Status & User -->
+      <div class="hidden lg:block p-3 border-t border-slate-800/90 space-y-2 text-xs">
+        <div class="flex items-center justify-between px-2 py-1 rounded bg-slate-900/90 text-[11px] font-mono text-slate-400">
+          <span class="flex items-center gap-1.5 text-emerald-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="dbStatusBadge">SQLite 連線中</span>
+          </span>
+          <span id="liveClock">--:--:--</span>
+        </div>
+        <div id="userProfileArea" class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
+          <span class="text-slate-300 font-semibold flex items-center gap-1.5">
+            <i class="fa-solid fa-user-shield text-blue-400"></i>
+            <span id="headerUserName" class="font-mono">adm</span>
+          </span>
+          <button onclick="handleLogout()" class="text-[11px] text-slate-400 hover:text-rose-300 px-1.5 py-0.5 rounded hover:bg-rose-500/10 transition-all font-semibold" title="登出系統">
+            登出
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Content Shell -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Single-Row Minimalist Top Bar (<= 56px) -->
+      <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 sticky top-0 z-30 px-4 lg:px-6 py-2 min-h-[56px] flex flex-wrap items-center justify-between gap-2">
+        <!-- Left: Unified Month / Date / Audit -->
+        <div class="flex items-center gap-2 text-xs flex-wrap">
+          <select id="globalMonthSelect" onchange="LogisticsMonthCtx.setMonth(this.value)" aria-label="月份" class="bg-slate-800 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-cyan-400 cursor-pointer"></select>
+          <button id="addMonthBtn" onclick="LogisticsMonthCtx.openAddMonthModal()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold text-xs transition" title="建立新月份蜂巢">+ 新增</button>
+          <select id="globalDateSelect" onchange="LogisticsMonthCtx.setDate(this.value)" aria-label="營運日期" class="bg-slate-800 text-amber-300 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-amber-400 cursor-pointer"></select>
+          <span id="topAuditBadge" class="px-2 py-1 rounded-lg text-[11px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">稽核</span>
+        </div>
+
+        <!-- Right: Perspective + Shift + Import -->
+        <div class="flex items-center gap-2 text-xs flex-wrap">
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-0.5 flex items-center gap-0.5 font-semibold" title="切換檢視視角：現況營運或新方案評估">
+            <div id="wrapperPlanActual" class="inline-flex items-center rounded-md transition-all">
+              <button id="btnPlanActual" onclick="setGlobalPlan('actual')" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5 bg-purple-600 text-white font-bold text-xs" title="依據司機真實每日出勤計算產能">
+                <span>實際營運</span>
               </button>
-              <a href="spec.html" target="_blank" onclick="document.getElementById('systemToolsMenu').open=false" class="flex items-center gap-2 px-3 py-2 rounded-lg text-cyan-300 hover:bg-cyan-500/15 font-semibold transition">
-                <i class="fa-solid fa-book-open w-4 text-center"></i>
-                <span>系統物理規格與算法手冊</span>
-              </a>
-              <div class="border-t border-slate-800 my-1 pt-1 px-3 py-1 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>系統時間</span>
-                <span id="liveClock">--:--:--</span>
-              </div>
             </div>
-          </details>
-
-          <!-- Logged-in User Profile & Logout -->
-          <div id="userProfileArea" class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 px-2.5 py-1 rounded-lg text-xs">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span class="text-slate-300 font-semibold flex items-center gap-1">
-              <i class="fa-solid fa-user-shield text-indigo-400"></i>
-              <span id="headerUserName" class="font-mono">adm</span>
-            </span>
-            <button onclick="handleLogout()" class="ml-1 text-[11px] text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 px-2 py-0.5 rounded border border-red-500/30 transition-all font-semibold flex items-center gap-1" title="登出系統">
-              <i class="fa-solid fa-right-from-bracket"></i>
-              <span>登出</span>
+            <button id="btnPlan1" onclick="setGlobalPlan('schedules')" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white" title="現況理論基準表 (As-Is)">
+              <span>原基準</span>
+            </button>
+            <button id="btnPlan3" onclick="setGlobalPlan('schedules_plan3')" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white" title="兩階段最佳化方案 (To-Be)">
+              <span>最佳化</span>
             </button>
           </div>
-        </div>
-      </div>
 
-      <!-- Row 2: Unified Context Bar + As-Is / To-Be Perspective + Shift -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700/60">
-        <!-- Group 1: Single Month & Date Context + Audit + Import -->
-        <div class="bg-slate-900/95 border border-cyan-500/40 rounded-xl px-2.5 py-1 flex items-center gap-2 text-xs shadow-inner flex-wrap">
-          <span class="text-cyan-300 font-bold flex items-center gap-1"><i class="fa-solid fa-calendar-days"></i>月份</span>
-          <select id="globalMonthSelect" onchange="LogisticsMonthCtx.setMonth(this.value)" class="bg-slate-800 text-white border border-slate-600 rounded-lg px-2 py-1 text-xs font-mono font-bold outline-none focus:border-cyan-400 cursor-pointer"></select>
-          <button id="addMonthBtn" onclick="LogisticsMonthCtx.openAddMonthModal()" class="px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs transition shadow" title="建立新月份蜂巢">+ 新增月份</button>
-          <span class="text-slate-600">|</span>
-          <span class="text-slate-400 font-semibold hidden md:inline">📆 日期</span>
-          <select id="globalDateSelect" onchange="LogisticsMonthCtx.setDate(this.value)" class="bg-slate-800 text-amber-300 border border-slate-600 rounded-lg px-2 py-1 text-xs font-mono font-bold outline-none focus:border-amber-400 cursor-pointer"></select>
-          <span id="topAuditBadge" class="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-600">🛡️ 稽核</span>
-          <button id="openImportWizardBtn" onclick="LogisticsImportWizard.open()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition flex items-center gap-1 shadow">
-            <i class="fa-solid fa-file-import"></i> 月度匯入中心
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-0.5 flex items-center font-medium">
+            <button id="btnShiftDay" onclick="setGlobalShift('day')" title="日班 (07:35~19:35)" class="px-2 py-1 rounded-md transition-all text-slate-400 hover:text-white">日</button>
+            <button id="btnShiftNight" onclick="setGlobalShift('night')" title="夜班 (19:35~07:35)" class="px-2 py-1 rounded-md transition-all text-slate-400 hover:text-white">夜</button>
+            <button id="btnShiftAll" onclick="setGlobalShift('all')" title="24 小時全日" class="px-2 py-1 rounded-md transition-all bg-blue-600 text-white font-bold">24H</button>
+          </div>
+
+          <button id="openImportWizardBtn" onclick="LogisticsImportWizard.open()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-import"></i>
+            <span>匯入</span>
           </button>
         </div>
+      </header>
 
-        <!-- Group 2: Clear Perspective Selector (As-Is 現況 vs To-Be 新方案評估) + Shift -->
-        <div class="flex items-center gap-2 flex-wrap">
-          <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-1 flex items-center gap-1 text-xs font-bold shadow-inner" title="切換檢視視角：現況營運 (As-Is) 或 新方案評估 (To-Be)">
-            <span class="px-1.5 text-[11px] text-slate-400 font-semibold hidden xl:inline">視角：</span>
-            <div id="wrapperPlanActual" class="inline-flex items-center rounded-lg p-0.5 transition-all bg-gradient-to-r from-purple-950/90 to-indigo-950/90 border border-purple-500/60 shadow-md">
-              <button id="btnPlanActual" onclick="setGlobalPlan('actual')" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-xs shadow-md shadow-purple-600/30" title="依據司機真實每日出勤計算產能，呈現現場實際營運與 Car U 預警">
-                <span class="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
-                <span>🟣 實際營運</span>
-              </button>
+      <!-- Slim Actual Ops Context Strip (僅於「實際營運」視角顯示) -->
+      <div id="topActualOpsBar" class="bg-slate-900/70 border-b border-slate-800 px-4 lg:px-6 py-1.5 text-xs transition-all">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-purple-300 font-semibold font-mono" id="topActualBarDateBadge">--</span>
+            <input type="date" id="topOpsDateInput" onchange="changeGlobalOpsDate(this.value)" class="hidden" aria-hidden="true">
+            <span id="topOpsTodayBadge" onclick="changeGlobalOpsDate(TODAY_ACTUAL_DATE)" class="font-mono text-amber-300 bg-slate-800 px-2 py-0.5 rounded text-[11px] border border-slate-700 cursor-pointer hover:bg-slate-700 transition-all" title="點擊快速切換為當月基準日期">基準日</span>
+
+            <div class="inline-flex items-center bg-slate-950 p-0.5 rounded-md border border-slate-800 text-[11px]">
+              <button id="btnActualBaseAsIs" onclick="setActualOpsBaseTable('schedules')" class="px-2 py-0.5 rounded font-bold transition-all bg-rose-600 text-white" title="以原基準班表反映現場現況 (As-Is)">現況基底 (As-Is)</button>
+              <button id="btnActualBaseToBe" onclick="setActualOpsBaseTable('schedules_plan3')" class="px-2 py-0.5 rounded font-medium transition-all text-slate-400 hover:text-white" title="以兩階段最佳化方案模擬出勤 (To-Be)">最佳化基底 (To-Be)</button>
             </div>
-            <button id="btnPlan1" onclick="setGlobalPlan('schedules')" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white" title="現況理論基準表 (As-Is Baseline)">
-              <span>📋 原基準班表</span>
-            </button>
-            <button id="btnPlan3" onclick="setGlobalPlan('schedules_plan3')" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white" title="新方案評估：兩階段最佳化方案 (Stage 1 空間配額 + Stage 2 時序防撞)">
-              <span>✨ 兩階段最佳化</span>
-            </button>
           </div>
 
-          <!-- Shift Selector (預設 24H 全日) -->
-          <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-1 flex items-center text-xs font-medium">
-            <button id="btnShiftDay" onclick="setGlobalShift('day')" title="日班 (07:35~19:35)" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white">
-              <span>☀️</span><span>日班</span>
-            </button>
-            <button id="btnShiftNight" onclick="setGlobalShift('night')" title="夜班 (19:35~07:35)" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 text-slate-400 hover:text-white">
-              <span>🌙</span><span>夜班</span>
-            </button>
-            <button id="btnShiftAll" onclick="setGlobalShift('all')" title="24 小時全日連續時間軸" class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 bg-indigo-600 text-white shadow font-bold">
-              <span>🕒</span><span>24H</span>
-            </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="topFleetRosterBadges" class="flex items-center gap-1.5 flex-wrap"></div>
+            <div id="topOverloadSummaryBadge" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold font-mono text-[11px]">
+              0 條超載
+            </div>
           </div>
         </div>
       </div>
 
-    </div>
-
-    <!-- Navigation Tabs (收斂為 5 個核心營運／規劃分頁) -->
-    <div class="max-w-7xl mx-auto mt-2.5 pt-2 border-t border-slate-700/60 flex space-x-1 lg:space-x-2 overflow-x-auto text-sm items-center">
-      <button onclick="switchTab('tab-demand')" id="nav-tab-demand" class="nav-tab active-tab px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-2 bg-blue-600 text-white transition-all shadow-md shrink-0">
-        <i class="fa-solid fa-boxes-stacked text-cyan-300"></i>
-        <span>1. 運輸需求與試算</span>
-      </button>
-      <button onclick="switchTab('tab-fabs')" id="nav-tab-fabs" class="nav-tab px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-2 text-slate-300 hover:bg-slate-700 transition-all shrink-0">
-        <i class="fa-solid fa-industry"></i>
-        <span>2. 廠區時刻與班距</span>
-      </button>
-      <button onclick="switchTab('tab-cars')" id="nav-tab-cars" class="nav-tab px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-2 text-slate-300 hover:bg-slate-700 transition-all shrink-0">
-        <i class="fa-solid fa-clock"></i>
-        <span>3. 車隊路線時刻</span>
-      </button>
-      <button onclick="switchTab('tab-roster')" id="nav-tab-roster" class="nav-tab px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-2 text-slate-300 hover:bg-slate-700 transition-all shrink-0">
-        <i class="fa-solid fa-id-card-clip text-amber-400"></i>
-        <span>4. 司機排班與趨勢</span>
-      </button>
-      <button onclick="switchTab('tab-summary')" id="nav-tab-summary" class="nav-tab px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-2 text-slate-300 hover:bg-slate-700 transition-all shrink-0">
-        <i class="fa-solid fa-chart-pie"></i>
-        <span>5. 統計對比報表</span>
-      </button>
-      <a href="plans.html" target="_blank" class="ml-auto px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all border border-emerald-500/30 shrink-0" title="開啟原基準 vs. 兩階段最佳化方案完整對比報告">
-        <i class="fa-solid fa-code-compare text-emerald-400"></i>
-        <span>方案對比報告 ↗</span>
-      </a>
-    </div>
-  </header>
-  <!-- Compact Actual Operations Strip (僅於「實際營運」視角顯示：對齊 As-Is 現況 vs To-Be 最佳化模擬基底) -->
-  <div id="topActualOpsBar" class="bg-slate-900/95 border-b border-purple-500/40 px-4 lg:px-8 py-2 shadow-lg transition-all">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-200 border border-purple-500/40 font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-truck-fast text-purple-400"></i>
-          <span>實際出勤模擬</span>
-          <span class="font-mono text-purple-300" id="topActualBarDateBadge">--</span>
-        </span>
-        <input type="date" id="topOpsDateInput" onchange="changeGlobalOpsDate(this.value)" class="hidden" aria-hidden="true">
-        <span id="topOpsTodayBadge" onclick="changeGlobalOpsDate(TODAY_ACTUAL_DATE)" class="font-mono text-amber-300 bg-amber-950/80 px-2 py-0.5 rounded text-[11px] border border-amber-500/40 font-bold cursor-pointer hover:bg-amber-900 transition-all" title="點擊快速切換為當月基準日期">基準日</span>
-
-        <!-- Dual Switching Base Selector -->
-        <div class="inline-flex items-center bg-slate-950/90 p-0.5 rounded-lg border border-purple-500/40 text-xs shadow-inner">
-          <button id="btnActualBaseAsIs" onclick="setActualOpsBaseTable('schedules')" 
-            class="px-2.5 py-1 rounded-md font-bold transition-all flex items-center gap-1.5 bg-rose-600 text-white shadow-md shadow-rose-600/30" 
-            title="採用原基準班表為基底，忠實反映現場現況與瓶頸（As-Is 現況）">
-            <span>📋 現況班表 (As-Is)</span>
-          </button>
-          <button id="btnActualBaseToBe" onclick="setActualOpsBaseTable('schedules_plan3')" 
-            class="px-2.5 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 text-slate-400 hover:text-white" 
-            title="採用兩階段最佳化方案為基底，模擬導入新方案後的出勤表現（To-Be 評估）">
-            <span>✨ 最佳化模擬 (To-Be)</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Live Fleet Summary & Overload Indicator -->
-      <div class="flex flex-wrap items-center gap-2">
-        <div id="topFleetRosterBadges" class="flex items-center gap-1.5 flex-wrap">
-          <!-- Populated by JS -->
-        </div>
-        <div id="topOverloadSummaryBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold font-mono">
-          🟢 0 條超載
-        </div>
-      </div>
-    </div>
-  </div>
-
-
-  <!-- Main Content Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 space-y-6">
-    <!-- Monthly Hub (3-Card Readiness Strip) -->
-    <div id="monthlyHubStrip"></div>
+      <!-- Main Content Container -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 space-y-5">
+        <!-- Monthly Hub (僅於總覽／需求首頁顯示) -->
+        <div id="monthlyHubStrip"></div>
 
     <!-- ========================================== -->
     <!-- TAB 1: 班車車班查詢 (Fleet Schedules)        -->
@@ -2343,6 +2302,8 @@
       </div>
     </div>
   </footer>
+    </div>
+  </div>
 
   <!-- Application Logic -->
   <script>
@@ -2991,6 +2952,9 @@
       currentTab = tabId;
       document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
       document.getElementById(tabId).classList.remove('hidden');
+
+      const hubStrip = document.getElementById('monthlyHubStrip');
+      if (hubStrip) hubStrip.classList.toggle('hidden', tabId !== 'tab-demand');
 
       document.querySelectorAll('.nav-tab').forEach(btn => {
         btn.classList.remove('active-tab', 'bg-blue-600', 'text-white', 'shadow-md');
