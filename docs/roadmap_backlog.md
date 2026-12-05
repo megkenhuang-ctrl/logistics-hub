@@ -68,7 +68,7 @@
 > 審查文件：`docs/four_gate_review_split_workspace.md`（2026-12-05）。前置條件：PR #2 合併 `main`、打 tag `pre-split-baseline`。
 
 - [x] P1：新增 `api_client.js` 集中化 42 處 `/api/` 呼叫（同源行為不變）
-- [ ] P2：`git mv` 搬遷至 `backend/`／`frontend/`；`sync_db_exports()` 改用 `EXPORT_DIR`；新增 `GET /api/reports/<name>`；快照移出 Git 追蹤
+- [x] P2：`git mv` 搬遷至 `backend/`／`frontend/`；`sync_db_exports()` 改用 `EXPORT_DIR`；新增 `GET /api/reports/<name>`；快照移出 Git 追蹤
 - [ ] P3：後端改純 API（移除根目錄靜態代管）＋ `ALLOWED_ORIGINS` CORS 白名單＋寫入端點 Origin 檢查；保留 `SERVE_FRONTEND_DIR` 單埠相容模式
 - [ ] P4：E2E Harness 改雙程序；更新 `Dockerfile`／`docker-compose.yml`（api＋nginx web）／`啟動網站.bat`
 - [ ] P5：稽核閘門（`2026-11` 5,952 批／100.0 分／5,883.2 批、`2026-12` 6,454 批、Tier 1～4、跨源瀏覽器實測）

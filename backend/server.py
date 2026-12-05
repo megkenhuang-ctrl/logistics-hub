@@ -49,10 +49,12 @@ from roster_importer import RosterValidationError, import_roster_to_db, parse_ro
 from schedule_importer import import_schedule_excel, inherit_month_schedule
 from validator import ScheduleValidator
 
+from paths import DB_PATH, EXPORT_DIR, FRONTEND_DIR, resolve_data_file
+
 PORT = int(os.environ.get('PORT', '5000'))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, 'logistics.db')
 _SYNC_LOCK = threading.Lock()
+_ALLOWED_REPORT_NAMES = {'audit_report', 'audit_report_plan2', 'audit_report_plan3'}
 
 
 def _sync_db_exports_locked() -> None:
@@ -203,7 +205,8 @@ def _parse_multipart_form_data(content_type: str, body: bytes) -> Tuple[Dict[str
 
 class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=BASE_DIR, **kwargs)
+        static_dir = FRONTEND_DIR if os.path.isdir(FRONTEND_DIR) else BASE_DIR
+        super().__init__(*args, directory=static_dir, **kwargs)
 
     def log_message(self, format, *args):
         # 避免高頻測試造成大量終端雜訊，維持精簡輸出
@@ -277,7 +280,8 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
             if seg.startswith('.') or seg.lower() in _BLOCKED_TOP_SEGMENTS:
                 return self.send_json({'error': 'Forbidden: protected directory or dotfile'}, status=403)
 
-        base_real = os.path.realpath(BASE_DIR)
+        static_dir = FRONTEND_DIR if os.path.isdir(FRONTEND_DIR) else BASE_DIR
+        base_real = os.path.realpath(static_dir)
         target_real = os.path.realpath(os.path.join(base_real, *parts))
         try:
             if os.path.commonpath([base_real, target_real]) != base_real:
@@ -310,6 +314,18 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
             # ==== Multi-Month Endpoints ====
             if path == '/api/months':
                 return self._handle_get_months()
+
+            m_rep = re.match(r'^/api/reports/([^/]+)$', path)
+            if m_rep:
+                rep_name = urllib.parse.unquote(m_rep.group(1)).removesuffix('.html')
+                if rep_name not in _ALLOWED_REPORT_NAMES:
+                    return self.send_json({'error': 'Forbidden: report name not in whitelist'}, status=403)
+                for base_dir in (EXPORT_DIR, BASE_DIR):
+                    rep_path = os.path.join(base_dir, f'{rep_name}.html')
+                    if os.path.isfile(rep_path):
+                        with open(rep_path, 'rb') as rf:
+                            return self.send_bytes(rf.read(), 'text/html; charset=utf-8')
+                return self.send_json({'error': f'Report not found: {rep_name}'}, status=404)
 
             m_route = re.match(r'^/api/months/([^/]+)/(demand|roster|calendar|schedule|export/roster)$', path)
             if m_route:
@@ -1061,7 +1077,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
 
             if path == '/api/reset_demand':
                 ym, _ = _resolve_legacy_month(qs)
-                xlsx_path = os.path.join(BASE_DIR, 'Demand_from_to.xlsx')
+                xlsx_path = resolve_data_file('Demand_from_to.xlsx')
                 parsed_res = parse_demand_excel(xlsx_path)
                 import_demand_to_db(parsed_res, DB_PATH, year_month=ym, source_file='Demand_from_to.xlsx')
                 res = optimize_month(DB_PATH, ym, plan_code='both')
@@ -1660,7 +1676,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
             conn.close()
 
     def _handle_download_template(self):
-        xlsx_path = os.path.join(BASE_DIR, 'Demand_from_to.xlsx')
+        xlsx_path = resolve_data_file('Demand_from_to.xlsx')
         if os.path.isfile(xlsx_path):
             with open(xlsx_path, 'rb') as f:
                 data = f.read()

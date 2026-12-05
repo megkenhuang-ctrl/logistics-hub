@@ -16,9 +16,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from paths import DB_PATH
 from validator import parse_od_pairs, norm_fab
-
-DB_PATH = os.path.join(BASE_DIR, 'logistics.db')
 
 ALLOWED_TABLES = {'schedules', 'schedules_plan2', 'schedules_plan3'}
 ALLOWED_PLANS = {'original', 'plan2', 'plan3'}

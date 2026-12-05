@@ -30,6 +30,10 @@ ENV/
 scratch/
 scratch_*.png
 
+# Backend runtime exports (snapshots & audit reports)
+backend/exports/
+
+
 # Operating System
 .DS_Store
 Thumbs.db

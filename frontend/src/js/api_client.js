@@ -41,4 +41,14 @@
   };
   global.apiUrl = apiUrl;
   global.apiFetch = apiFetch;
+
+  if (global.document) {
+    global.document.addEventListener('DOMContentLoaded', function () {
+      if (!getApiBase()) return;
+      global.document.querySelectorAll('a[href^="/api/"]').forEach(function (a) {
+        const rawHref = a.getAttribute('href');
+        if (rawHref) a.setAttribute('href', apiUrl(rawHref));
+      });
+    });
+  }
 })(window);

@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>廠區物流時刻表資料庫戰情網 | Fab Fleet Logistics Hub</title>
   <!-- Offline Embedded Data (Instant Load & Safe for file://) -->
-  <script src="db_data.js"></script>
-  <link rel="stylesheet" href="static/css/warroom.css">
-  <script src="static/js/api_client.js"></script>
-  <script src="static/js/month_context.js"></script>
-  <script src="static/js/monthly_hub.js"></script>
-  <script src="static/js/import_wizard.js"></script>
-  <script src="static/js/demand_editor.js"></script>
-  <script src="static/js/roster_and_trend.js"></script>
+  <script src="public/snapshot/db_data.js"></script>
+  <link rel="stylesheet" href="src/css/warroom.css">
+  <script src="src/js/api_client.js"></script>
+  <script src="src/js/month_context.js"></script>
+  <script src="src/js/monthly_hub.js"></script>
+  <script src="src/js/import_wizard.js"></script>
+  <script src="src/js/demand_editor.js"></script>
+  <script src="src/js/roster_and_trend.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
@@ -728,7 +728,7 @@
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <a href="audit_report_plan3.html" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3.5 py-2 rounded-lg font-extrabold transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30">
+            <a href="/api/reports/audit_report_plan3" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3.5 py-2 rounded-lg font-extrabold transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30">
               <i class="fa-solid fa-clipboard-check"></i>
               <span>開啟獨立稽核報告</span>
             </a>
@@ -761,7 +761,7 @@
             </div>
             <div class="flex items-center justify-between pt-1 text-[10px] text-slate-400">
               <span>點擊切換此方案報表</span>
-              <a href="audit_report.html" target="_blank" onclick="event.stopPropagation()" class="text-rose-300 hover:underline">查看原基準稽核 ➔</a>
+              <a href="/api/reports/audit_report" target="_blank" onclick="event.stopPropagation()" class="text-rose-300 hover:underline">查看原基準稽核 ➔</a>
             </div>
           </div>
 
@@ -781,7 +781,7 @@
             </div>
             <div class="flex items-center justify-between pt-1 text-[10px] text-emerald-300 font-semibold">
               <span>★ 目前預設啟用之兩階段最佳化方案</span>
-              <a href="audit_report_plan3.html" target="_blank" onclick="event.stopPropagation()" class="text-white underline font-bold">查看驗收報告 ➔</a>
+              <a href="/api/reports/audit_report_plan3" target="_blank" onclick="event.stopPropagation()" class="text-white underline font-bold">查看驗收報告 ➔</a>
             </div>
           </div>
         </div>
@@ -2932,7 +2932,7 @@
       // 3. If live server unavailable, try fetching db_export.json
       if (!fallbackData) {
         try {
-          const res = await fetch('db_export.json');
+          const res = await fetch('public/snapshot/db_export.json');
           if (res.ok) {
             fallbackData = await res.json();
           }
@@ -3250,7 +3250,7 @@
       }
       if (!fallbackData) {
         try {
-          const r = await fetch('db_export.json');
+          const r = await fetch('public/snapshot/db_export.json');
           if (r.ok) fallbackData = await r.json();
         } catch (err) {}
       }
