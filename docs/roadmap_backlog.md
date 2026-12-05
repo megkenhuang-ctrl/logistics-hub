@@ -50,7 +50,7 @@
 - [x] 執行 `2026-12` 端到端實測（確認 6,454 批、黃朝裕連七黃燈告警、`12/07～12/10` 計畫暫停區分與正常營運 27 天達標口徑）（`204fd33`）
 - [x] 完成需求線上編輯 `PUT` 儲存重載實測、全專案零 `2026-11` 硬編碼掃描、`CHK-R01`～`CHK-R03` 安全檢查與瀏覽器 UI 實測（Tier 2 37/37、Tier 3 18/18、Tier 4 7/7）（`204fd33`）
 - [x] 完成多月份前端連動修復、`/api/car_od_summary` 結構對齊、方案二/三收斂為「兩階段最佳化方案」、車輛客觀母港標示、`OD ➔ 路線` 文案統一、`plans.html` 休息列比對修正，以及 Agent 規範與 Skills 同步優化
-- [ ] 同步勾選本文件並合併 PR #2 至 `main`（已於 `204fd33` 完成測試驗證並推送 `feat/multi-month-hive-architecture`，待 PR #2 審查後合併）
+- [x] 同步勾選本文件並準備合併 PR #2 至 `main`（已完成 `2026-11` / `2026-12` 稽核與回歸測試驗證，含方案 2 四關審查定案紀錄）
 
 ---
 
@@ -60,3 +60,16 @@
 - [ ] **單日減量營運模式（`planned_reduced`）**：支援歲修半日或部分停線時按折數（如 50%）調整單日基準需求線
 - [ ] **圖片版班表 OCR 輔助匯入**：針對截圖版排班表（如內含圖片之 `.xlsx`）提供結構化解析預檢與人工確認校對流程
 - [ ] **指定月份離線單頁快照匯出**：一鍵打包單一 `YYYY-MM` 完整資料為可攜式離線檢視檔
+
+---
+
+## 五、 方案 2｜前後端徹底分離為雙工作區（`refactor/split-frontend-backend`，四關審查定案、暫緩實作）
+
+> 審查文件：`docs/four_gate_review_split_workspace.md`（2026-12-05）。前置條件：PR #2 合併 `main`、打 tag `pre-split-baseline`。
+
+- [ ] P1：新增 `api_client.js` 集中化 42 處 `/api/` 呼叫（同源行為不變）
+- [ ] P2：`git mv` 搬遷至 `backend/`／`frontend/`；`sync_db_exports()` 改用 `EXPORT_DIR`；新增 `GET /api/reports/<name>`；快照移出 Git 追蹤
+- [ ] P3：後端改純 API（移除根目錄靜態代管）＋ `ALLOWED_ORIGINS` CORS 白名單＋寫入端點 Origin 檢查；保留 `SERVE_FRONTEND_DIR` 單埠相容模式
+- [ ] P4：E2E Harness 改雙程序；更新 `Dockerfile`／`docker-compose.yml`（api＋nginx web）／`啟動網站.bat`
+- [ ] P5：稽核閘門（`2026-11` 5,952 批／100.0 分／5,883.2 批、`2026-12` 6,454 批、Tier 1～4、跨源瀏覽器實測）
+- [ ] 待調因子：遷出 Google Drive 後導入 Vite／TypeScript；以真實認證取代 `mock-token`；後端套件化與 Router 拆分

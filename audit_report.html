@@ -2,7 +2,7 @@
 <html lang="zh-TW" class="dark">
 <head>
   <meta charset="UTF-8">
-  <title>廠區物流排程 - 獨立驗收與合規稽核報告 (方案三 (100% 剛性合規落地版))</title>
+  <title>廠區物流排程 - 獨立驗收與合規稽核報告 (2026-12 / 方案三 (100% 剛性合規落地版))</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
@@ -12,7 +12,7 @@
 </head>
 <body class="p-4 lg:p-8">
   <div class="max-w-7xl mx-auto space-y-6">
-    
+
     <!-- Top Navigation Bar -->
     <div class="flex flex-wrap items-center justify-between gap-4 pb-1">
       <div class="flex flex-wrap items-center gap-2">
@@ -21,7 +21,7 @@
           <span>戰情總網 (index.html)</span>
         </a>
         <a href="plans.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition font-bold">
-          <i class="fa-solid fa-Code-compare"></i>
+          <i class="fa-solid fa-code-compare"></i>
           <span>三方案優化對比報告 (plans.html)</span>
         </a>
         <a href="spec.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 transition">
@@ -33,15 +33,15 @@
         
             <a href="audit_report.html" class="px-3.5 py-2 rounded-xl text-xs border transition flex items-center gap-2 bg-slate-800/90 hover:bg-slate-700 text-slate-300 border-slate-700">
               <span>🔴 原方案 (Baseline 原始基準)</span>
-              <span class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-[11px]">61.1分</span>
+              <span class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-[11px]">65.0分</span>
             </a>
             <a href="audit_report_plan2.html" class="px-3.5 py-2 rounded-xl text-xs border transition flex items-center gap-2 bg-slate-800/90 hover:bg-slate-700 text-slate-300 border-slate-700">
               <span>🟡 方案二 (CP-SAT 雙層路網優化)</span>
-              <span class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-[11px]">97.6分</span>
+              <span class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-[11px]">98.9分</span>
             </a>
             <a href="audit_report_plan3.html" class="px-3.5 py-2 rounded-xl text-xs border transition flex items-center gap-2 bg-indigo-600 text-white border-indigo-400 shadow-lg shadow-indigo-600/30 font-extrabold">
-              <span>🟢 方案三 (100% 剛性合規落地版)</span>
-              <span class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-[11px]">100.0分</span>
+              <span>🟡 方案三 (100% 剛性合規落地版)</span>
+              <span class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-[11px]">99.2分</span>
             </a>
       </div>
     </div>
@@ -54,16 +54,16 @@
             <i class="fa-solid fa-stamp"></i> 獨立數位稽核員 (Automated Constraint Validator)
           </span>
           <span class="px-2.5 py-1 rounded-full text-xs font-mono bg-slate-800 text-cyan-300 border border-slate-700">
-            檢驗目標表：schedules_plan3 (方案三 (100% 剛性合規落地版))
+            月份：2026-12 ｜ 目標：schedules_plan3 (方案三 (100% 剛性合規落地版))
           </span>
-          <span class="text-xs text-slate-400">驗收時間: 2026-11-09 00:29:28</span>
+          <span class="text-xs text-slate-400">驗收時間: 2026-12-05 22:02:51 ｜ 正常日 27 天 / 暫停日 4 天</span>
         </div>
         <h1 class="text-2xl lg:text-3xl font-extrabold text-white mt-2">廠區物流排程合規性檢驗與驗收報告</h1>
-        <p class="text-xs text-slate-400 mt-1">嚴格依據《問題敘述_限制條件.txt》與 24H 最新需求矩陣 (5,742 批 / 22 條走廊 / Car A~E 5車)，執行 6 大硬約束、2 大軟約束與雙目標函數驗收</p>
+        <p class="text-xs text-slate-400 mt-1">嚴格依據《問題敘述_限制條件.txt》與 2026-12 24H 最新需求矩陣 (6,454 批 / 22 條走廊 / Car A~E 5車)，執行 6 大硬約束、2 大軟約束與雙目標函數驗收</p>
       </div>
-      <div class="px-5 py-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/50 text-emerald-400 font-bold text-center min-w-[280px]">
+      <div class="px-5 py-3.5 rounded-2xl bg-amber-950/60 border border-amber-500/50 text-amber-400 font-bold text-center min-w-[280px]">
         <div class="text-[11px] uppercase tracking-wider text-slate-400">最終驗收裁決 Verdict</div>
-        <div class="text-base lg:text-lg font-black mt-0.5">🟢 稽核完全通過 (PASSED) - 卓越排程品質，准予正式營運</div>
+        <div class="text-base lg:text-lg font-black mt-0.5">🟡 稽核條件通過 (WARNING) - 硬約束 100% 合規，存在軟約束改善建議</div>
       </div>
     </div>
 
@@ -71,33 +71,33 @@
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
       <div class="glass-card p-4 rounded-2xl space-y-1">
         <span class="text-[11px] text-slate-400">硬約束合規率 (Hard Rate)</span>
-        <div class="text-2xl font-black font-mono text-emerald-400">100.0%</div>
+        <div class="text-2xl font-black font-mono text-amber-400">100.0%</div>
         <div class="text-[11px] text-slate-500">6/6 項剛性指標通過</div>
       </div>
       <div class="glass-card p-4 rounded-2xl space-y-1">
         <span class="text-[11px] text-slate-400">軟約束評分 (Soft Score)</span>
-        <div class="text-2xl font-black font-mono text-cyan-400">100.0 <span class="text-xs font-normal">/100</span></div>
-        <div class="text-[11px] text-slate-500">0 件軟約束建議</div>
+        <div class="text-2xl font-black font-mono text-cyan-400">97.5 <span class="text-xs font-normal">/100</span></div>
+        <div class="text-[11px] text-slate-500">2 件軟約束建議</div>
       </div>
       <div class="glass-card p-4 rounded-2xl space-y-1">
         <span class="text-[11px] text-slate-400">綜合品質得分 (Overall)</span>
-        <div class="text-2xl font-black font-mono text-amber-400">100.0 <span class="text-xs font-normal">/100</span></div>
+        <div class="text-2xl font-black font-mono text-amber-400">99.2 <span class="text-xs font-normal">/100</span></div>
         <div class="text-[11px] text-slate-500">70% 硬約束 + 30% 軟約束</div>
       </div>
       <div class="glass-card p-4 rounded-2xl space-y-1">
         <span class="text-[11px] text-slate-400">24H 需求 vs 有效運能</span>
-        <div class="text-xl font-black font-mono text-white">5,742 <span class="text-xs text-slate-400">/ 7,776批</span></div>
-        <div class="text-[11px] text-slate-500">5 車 198 站 (22 條走廊)</div>
+        <div class="text-xl font-black font-mono text-white">6,454 <span class="text-xs text-slate-400">/ 9,600批</span></div>
+        <div class="text-[11px] text-slate-500">5 車 240 站 (22 條走廊)</div>
       </div>
       <div class="glass-card p-4 rounded-2xl space-y-1">
         <span class="text-[11px] text-slate-400">最高走廊利用率 (上限85%)</span>
-        <div class="text-2xl font-black font-mono text-emerald-400">84.7%</div>
-        <div class="text-[11px] text-slate-500">全網平均利用率 73.8%</div>
+        <div class="text-2xl font-black font-mono text-emerald-400">83.2%</div>
+        <div class="text-[11px] text-slate-500">全網平均利用率 67.2%</div>
       </div>
       <div class="glass-card p-4 rounded-2xl space-y-1">
         <span class="text-[11px] text-slate-400">雙目標：Slack / 等候時間</span>
-        <div class="text-xl font-black font-mono text-indigo-300">0分 <span class="text-xs text-slate-400">/ 75.7分</span></div>
-        <div class="text-[11px] text-slate-500">加權等候 434,942 批·分</div>
+        <div class="text-xl font-black font-mono text-indigo-300">0分 <span class="text-xs text-slate-400">/ 62.4分</span></div>
+        <div class="text-[11px] text-slate-500">加權等候 402,894 批·分</div>
       </div>
     </div>
 
@@ -133,13 +133,13 @@
                 
               </td>
               <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-500/40 font-bold text-[11px]">🔴 FAILED</span></td>
-              <td class="py-3 px-3 text-center font-mono font-bold text-rose-400">66.7% (4/6)</td>
-              <td class="py-3 px-3 text-center font-mono text-cyan-300 font-bold">48.0 <span class="text-[11px] text-slate-400">(29警)</span></td>
-              <td class="py-3 px-3 text-center font-mono font-black text-amber-300 text-sm">61.1</td>
-              <td class="py-3 px-3 text-right font-mono text-slate-200">5,742 / 6,000 批</td>
-              <td class="py-3 px-3 text-center font-mono text-rose-400 font-bold">200.0% <span class="text-[11px] text-slate-400">(均 95.7%)</span></td>
-              <td class="py-3 px-3 text-center font-mono text-emerald-300">60 分</td>
-              <td class="py-3 px-3 text-right font-mono text-indigo-300">74.1 分 <span class="text-[10px] text-slate-400">(425,525 批·分)</span></td>
+              <td class="py-3 px-3 text-center font-mono font-bold text-rose-400">50.0% (3/6)</td>
+              <td class="py-3 px-3 text-center font-mono text-cyan-300 font-bold">100.0 <span class="text-[11px] text-slate-400">(0警)</span></td>
+              <td class="py-3 px-3 text-center font-mono font-black text-amber-300 text-sm">65.0</td>
+              <td class="py-3 px-3 text-right font-mono text-slate-200">6,454 / 0 批</td>
+              <td class="py-3 px-3 text-center font-mono text-rose-400 font-bold">999.9% <span class="text-[11px] text-slate-400">(均 0.0%)</span></td>
+              <td class="py-3 px-3 text-center font-mono text-emerald-300">0 分</td>
+              <td class="py-3 px-3 text-right font-mono text-indigo-300">720.0 分 <span class="text-[10px] text-slate-400">(4,646,880 批·分)</span></td>
             </tr>
             <tr class="border-b border-slate-800/80 transition hover:bg-slate-800/40">
               <td class="py-3 px-4 font-bold text-white">
@@ -148,26 +148,26 @@
               </td>
               <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40 font-bold text-[11px]">🟡 WARNING</span></td>
               <td class="py-3 px-3 text-center font-mono font-bold text-emerald-400">100.0% (6/6)</td>
-              <td class="py-3 px-3 text-center font-mono text-cyan-300 font-bold">92.0 <span class="text-[11px] text-slate-400">(4警)</span></td>
-              <td class="py-3 px-3 text-center font-mono font-black text-amber-300 text-sm">97.6</td>
-              <td class="py-3 px-3 text-right font-mono text-slate-200">5,742 / 7,776 批</td>
-              <td class="py-3 px-3 text-center font-mono text-emerald-400 font-bold">84.7% <span class="text-[11px] text-slate-400">(均 73.8%)</span></td>
+              <td class="py-3 px-3 text-center font-mono text-cyan-300 font-bold">96.2 <span class="text-[11px] text-slate-400">(3警)</span></td>
+              <td class="py-3 px-3 text-center font-mono font-black text-amber-300 text-sm">98.9</td>
+              <td class="py-3 px-3 text-right font-mono text-slate-200">6,454 / 9,216 批</td>
+              <td class="py-3 px-3 text-center font-mono text-emerald-400 font-bold">83.2% <span class="text-[11px] text-slate-400">(均 70.0%)</span></td>
               <td class="py-3 px-3 text-center font-mono text-emerald-300">0 分</td>
-              <td class="py-3 px-3 text-right font-mono text-indigo-300">75.7 分 <span class="text-[10px] text-slate-400">(434,942 批·分)</span></td>
+              <td class="py-3 px-3 text-right font-mono text-indigo-300">66.8 分 <span class="text-[10px] text-slate-400">(431,214 批·分)</span></td>
             </tr>
             <tr class="border-b border-slate-800/80 transition bg-indigo-950/40 border-l-4 border-l-indigo-400">
               <td class="py-3 px-4 font-bold text-white">
                 <a href="audit_report_plan3.html" class="hover:text-indigo-300 underline decoration-dotted">方案三 (100% 剛性合規落地版)</a>
                 <span class='ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-indigo-500/30 text-indigo-200'>目前檢視</span>
               </td>
-              <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40 font-bold text-[11px]">🟢 PASSED</span></td>
+              <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40 font-bold text-[11px]">🟡 WARNING</span></td>
               <td class="py-3 px-3 text-center font-mono font-bold text-emerald-400">100.0% (6/6)</td>
-              <td class="py-3 px-3 text-center font-mono text-cyan-300 font-bold">100.0 <span class="text-[11px] text-slate-400">(0警)</span></td>
-              <td class="py-3 px-3 text-center font-mono font-black text-amber-300 text-sm">100.0</td>
-              <td class="py-3 px-3 text-right font-mono text-slate-200">5,742 / 7,776 批</td>
-              <td class="py-3 px-3 text-center font-mono text-emerald-400 font-bold">84.7% <span class="text-[11px] text-slate-400">(均 73.8%)</span></td>
+              <td class="py-3 px-3 text-center font-mono text-cyan-300 font-bold">97.5 <span class="text-[11px] text-slate-400">(2警)</span></td>
+              <td class="py-3 px-3 text-center font-mono font-black text-amber-300 text-sm">99.2</td>
+              <td class="py-3 px-3 text-right font-mono text-slate-200">6,454 / 9,600 批</td>
+              <td class="py-3 px-3 text-center font-mono text-emerald-400 font-bold">83.2% <span class="text-[11px] text-slate-400">(均 67.2%)</span></td>
               <td class="py-3 px-3 text-center font-mono text-emerald-300">0 分</td>
-              <td class="py-3 px-3 text-right font-mono text-indigo-300">75.7 分 <span class="text-[10px] text-slate-400">(434,942 批·分)</span></td>
+              <td class="py-3 px-3 text-right font-mono text-indigo-300">62.4 分 <span class="text-[10px] text-slate-400">(402,894 批·分)</span></td>
             </tr>
           </tbody>
         </table>
@@ -191,7 +191,7 @@
               </span>
               <span class="px-2.5 py-0.5 rounded text-xs font-mono font-bold shrink-0 bg-emerald-950/40 border-emerald-500/40 text-emerald-300">[HARD] PASS</span>
             </div>
-            <p class="text-xs text-slate-400">每部車廂至多容納 4 部籠車，每籠車 12 儲位，全車單趟載運極限為 48 批 (Car U 不納入規劃)。</p>
+            <p class="text-xs text-slate-400">每部車廂至多容納 4 部籠車，每籠車 12 儲位，全車離站累積在載極限為 48 批 (Car U 不納入規劃)。</p>
           </div>
         </div>
 
@@ -208,16 +208,24 @@
           </div>
         </div>
 
-        <div class="p-4 rounded-2xl border bg-emerald-950/40 border-emerald-500/40 text-emerald-300 space-y-2 flex flex-col justify-between">
+        <div class="p-4 rounded-2xl border bg-amber-950/40 border-amber-500/40 text-amber-300 space-y-2 flex flex-col justify-between">
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-sm text-white flex items-center gap-2">
-                <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold bg-emerald-950/40 border-emerald-500/40 text-emerald-300"><i class="fa-solid fa-check"></i></span>
+                <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold bg-amber-950/40 border-amber-500/40 text-amber-300"><i class="fa-solid fa-exclamation"></i></span>
                 <span>軟約束 1：碼頭進站間隔 ≥ 10 分鐘 (泊位互斥防塞車｜休息移至專屬停車區不佔泊位)</span>
               </span>
-              <span class="px-2.5 py-0.5 rounded text-xs font-mono font-bold shrink-0 bg-emerald-950/40 border-emerald-500/40 text-emerald-300">[SOFT] PASS</span>
+              <span class="px-2.5 py-0.5 rounded text-xs font-mono font-bold shrink-0 bg-amber-950/40 border-amber-500/40 text-amber-300">[SOFT] WARN</span>
             </div>
             <p class="text-xs text-slate-400">碼頭空間有限，不同車輛相鄰進站時間應錯開至少 10 分鐘；且車輛用餐／休息時移至專屬停車區或司機休息室旁，不佔據碼頭裝卸作業泊位。</p>
+          </div>
+
+          <div class="bg-amber-950/40 p-3 rounded-xl border border-amber-800/50 text-xs space-y-1 mt-2">
+            <strong class="text-amber-400 block font-semibold">⚠️ 軟約束警示明細 (2 件):</strong>
+            <ul class="list-disc list-inside space-y-0.5 text-amber-200 max-h-36 overflow-y-auto">
+              <li>FAB8F (day)：Car D (09:01) 與 Car B (09:05) 到站僅隔 4 分鐘 (< 10分)</li>
+              <li>FAB8S (day)：Car B (17:55) 與 Car D (17:55) 到站僅隔 0 分鐘 (< 10分)</li>
+            </ul>
           </div>
         </div>
 
@@ -265,11 +273,11 @@
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-sm text-white flex items-center gap-2">
                 <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold bg-emerald-950/40 border-emerald-500/40 text-emerald-300"><i class="fa-solid fa-check"></i></span>
-                <span>硬約束 5：司機休息合規 (午晚餐/交接60分鐘｜本廠專屬停車區不佔泊位｜嘉晶外廠不可休息)</span>
+                <span>硬約束 5：司機休息合規 (午晚餐/交接各60分鐘｜本廠專屬停車區不佔泊位｜嘉晶外廠不可休息)</span>
               </span>
               <span class="px-2.5 py-0.5 rounded text-xs font-mono font-bold shrink-0 bg-emerald-950/40 border-emerald-500/40 text-emerald-300">[HARD] PASS</span>
             </div>
-            <p class="text-xs text-slate-400">日班午休 60 分鐘、夜班晚餐 60 分鐘與跨班交接固定充足（允許 ±20m 梯次錯峰）；車輛休息時移至本廠區專屬停車區或司機休息室旁（不佔據碼頭泊位），且外包廠區（嘉晶創新／嘉晶篤行）嚴禁安排休息。</p>
+            <p class="text-xs text-slate-400">日班午休 60 分鐘、夜班晚餐 60 分鐘與跨班交接 60 分鐘固定充足；車輛休息時移至本廠區專屬停車區或司機休息室旁（不佔據碼頭泊位），且外包廠區（嘉晶創新／嘉晶篤行）嚴禁安排休息。</p>
           </div>
         </div>
 
@@ -278,11 +286,11 @@
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-sm text-white flex items-center gap-2">
                 <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold bg-emerald-950/40 border-emerald-500/40 text-emerald-300"><i class="fa-solid fa-check"></i></span>
-                <span>硬約束 6：行車與作業時間不可壓縮 (物理剛性不可突破)</span>
+                <span>硬約束 6：行車與作業時間不可壓縮 (物理剛性與歐拉母港閉合)</span>
               </span>
               <span class="px-2.5 py-0.5 rounded text-xs font-mono font-bold shrink-0 bg-emerald-950/40 border-emerald-500/40 text-emerald-300">[HARD] PASS</span>
             </div>
-            <p class="text-xs text-slate-400">鄰近 5 分鐘、跨區 10 分鐘、外廠 15 分鐘，碼頭裝卸時間不可壓縮，嚴禁排定 0 分鐘瞬間移動或紙上虛假工時。</p>
+            <p class="text-xs text-slate-400">鄰近 5 分鐘、跨區 10 分鐘、外廠 15 分鐘，碼頭裝卸時間 ≥15 分鐘不可壓縮，嚴禁時間倒流與未閉合母港迴路。</p>
           </div>
         </div>
 
@@ -316,17 +324,17 @@
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H01</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold">硬性條件</span></td>
               <td class="py-2.5 px-3 font-bold text-white">車廂物理容量極限 (4 部籠車 × 12 儲位 = 48 批)</td>
-              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">單站裝載量 ≤ 48 批</td>
+              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">離站累積在載量 ≤ 48 批</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">全車隊 198 站次 100% 符合 ≤ 48 批物理上限</td>
+              <td class="py-2.5 px-3 text-slate-300">受稽核 240 站次違規 0 件</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H02</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold">硬性條件</span></td>
               <td class="py-2.5 px-3 font-bold text-white">環廠滾動裝載與空間預留原則 (48 / 保底24空位 / 48)</td>
-              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">首站≤48、下兩站卸後在途≤24、倒數第二站≤48</td>
+              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">卸後在途≤24 批、離站≤48 批</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">首站滿載 48 批，下兩站各保底 ≥24 批淨空位，倒數第二站滿車 48 批直達末站卸空</td>
+              <td class="py-2.5 px-3 text-slate-300">預留空間與累積在載違規 0 件</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H03</td>
@@ -334,7 +342,7 @@
               <td class="py-2.5 px-3 font-bold text-white">22 條有需求 OD 每 12Hrs 至少訪問一次</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">日班 ≥ 1 趟 且 夜班 ≥ 1 趟</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">22/22 條走廊日夜班每 12H 皆 ≥ 1 趟服務，零跨班斷料</td>
+              <td class="py-2.5 px-3 text-slate-300">22/22 條走廊日夜班每 12H 皆 ≥ 1 趟服務</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H04</td>
@@ -342,39 +350,39 @@
               <td class="py-2.5 px-3 font-bold text-white">每一段有需求 OD 走廊利用率 ≤ 85.0%</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">Demand / Capacity ≤ 85.0%</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">最高走廊利用率 84.7% (全網平均 73.8%)</td>
+              <td class="py-2.5 px-3 text-slate-300">最高走廊利用率 83.2% (全網平均 67.2%)</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H05</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold">硬性條件</span></td>
-              <td class="py-2.5 px-3 font-bold text-white">司機午晚餐與跨班交接 60 分鐘足額保障 (±20m 梯次錯峰｜嘉晶創新/篤行不可休息)</td>
-              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">連續 60 分鐘 & 外包廠區 0 休息</td>
+              <td class="py-2.5 px-3 font-bold text-white">司機午晚餐與跨班交接 60 分鐘足額保障 (嘉晶外廠不可休息)</td>
+              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">餐休 60m + 交接 60m & 外廠 0 休息</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">全車隊 100% 於本廠區 (8E/8S/8AB/8F/8CD) 執行 60 分鐘休息與交接，嘉晶創新/篤行 0 休息</td>
+              <td class="py-2.5 px-3 text-slate-300">休息合規違規 0 件</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H06</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold">硬性條件</span></td>
-              <td class="py-2.5 px-3 font-bold text-white">車輛用餐／休息時移至專屬停車區或司機休息室旁，不佔據碼頭裝卸作業泊位</td>
+              <td class="py-2.5 px-3 font-bold text-white">車輛用餐／休息時移至專屬停車區或司機休息室旁，不佔據碼頭泊位</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">is_break=1 移至專屬停車區，0 佔用碼頭泊位</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">完成裝卸後立即駛離碼頭移至專屬停車區/休息室旁，100% 零佔用裝卸泊位</td>
+              <td class="py-2.5 px-3 text-slate-300">停車區標示站次: 20/20 ｜ 前端雙模資產: 齊全</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H07</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold">硬性條件</span></td>
               <td class="py-2.5 px-3 font-bold text-white">站點間行車時間與操作時間不可壓縮</td>
-              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">鄰近5m / 跨區10m / 外廠15m</td>
+              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">鄰近5m / 跨區10m / 外廠15m / 停靠≥15m</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">違規壓縮 0 件</td>
+              <td class="py-2.5 px-3 text-slate-300">物理剛性與閉合違規 0 件</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H08</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold">硬性條件</span></td>
               <td class="py-2.5 px-3 font-bold text-white">Car U 不納入規劃 (全由 Car A~E 5 部正班車承接)</td>
-              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">Car_U 班次 = 0</td>
+              <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">Car_U 規劃站次 = 0</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">全廠 5,742 批需求 100% 由 Car A~E 五部常態正班車獨立承載</td>
+              <td class="py-2.5 px-3 text-slate-300">全廠 6,454 批需求由 Car A~E 5 部正班車承載</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-H09</td>
@@ -382,15 +390,15 @@
               <td class="py-2.5 px-3 font-bold text-white">OD 走廊動態分級與服務平準化原則 (Tier 1 Hmax≤90m / Tier 2 Hmax≤150m)</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">Tier 1 ≤90m, Tier 2 ≤150m, Tier 3 12H≥1</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">Tier 1 最大班距 ≤90m、Tier 2 最大班距 ≤144m，100% 達標</td>
+              <td class="py-2.5 px-3 text-slate-300">依各走廊實際發車趟次核算平準化指標</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-S01</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold">軟性條件</span></td>
               <td class="py-2.5 px-3 font-bold text-white">碼頭進站時間間隔 ≥ 10 分鐘 (泊位互斥防塞車)</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">|t_arr(c1) - t_arr(c2)| ≥ 10m</td>
-              <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">碼頭進站衝突警示 0 件</td>
+              <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-500/40">⚠️ WARN</span></td>
+              <td class="py-2.5 px-3 text-slate-300">碼頭進站衝突警示 2 件</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-S02</td>
@@ -398,15 +406,15 @@
               <td class="py-2.5 px-3 font-bold text-white">從廠區出發的車輛，下一個目的地不要連續兩班都相同</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">dest(f, m) ≠ dest(f, m+1)</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">連續同向發車警示 0 件 (跨車微創交換 100% 根除)</td>
+              <td class="py-2.5 px-3 text-slate-300">連續同向發車警示 0 件 (微創交換優化)</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-A01</td>
               <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold">兩階段算法</span></td>
-              <td class="py-2.5 px-3 font-bold text-white">Stage 1 雙層歐拉閉迴路拓撲與 MILP 運能配置 + Stage 2 CP-SAT 時空排程與微創鄰域搜尋</td>
+              <td class="py-2.5 px-3 font-bold text-white">Stage 1 歐拉閉迴路拓撲與 MILP 運能配置 + Stage 2 時空排程與微創搜尋</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">min ∑Slack & min ∑(Wait×Demand)</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">Slack = 0 分 ｜ 加權平均等候 = 75.7 分 (434,942 批·分)</td>
+              <td class="py-2.5 px-3 text-slate-300">Slack = 0 分 ｜ 加權平均等候 = 62.4 分 (402,894 批·分)</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-R01</td>
@@ -414,7 +422,7 @@
               <td class="py-2.5 px-3 font-bold text-white">程式碼品質、廠區標準命名規範 (8XX 廠) 與跨檔資料同步審查</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">AST 0 錯誤 & 舊命名 0 殘留</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">廠區標準命名違規: 0 件 ｜ 核心模組 AST 語法與跨表結構: 100% 通過</td>
+              <td class="py-2.5 px-3 text-slate-300">廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-R02</td>
@@ -422,7 +430,7 @@
               <td class="py-2.5 px-3 font-bold text-white">Security Review：SQL 參數化查詢、表單白名單、路徑防護與零硬編碼金鑰審查</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">0 資安弱點 / 100% 參數化</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">SQL 參數化查詢: 100% ｜ 路由與表單白名單: 已啟用 ｜ 敏感憑證外洩: 0 件</td>
+              <td class="py-2.5 px-3 text-slate-300">SQL 參數化查詢: 100% ｜ ALLOWED_TABLES 與 commonpath 防護: 已啟用 ｜ 憑證外洩: 0 件</td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-indigo-300 font-bold">CHK-R03</td>
@@ -430,21 +438,21 @@
               <td class="py-2.5 px-3 font-bold text-white">UI & UX Review：廠區與專屬停車區語意標籤、響應式排版與雙模零延遲切換體驗</td>
               <td class="py-2.5 px-3 font-mono text-cyan-300 text-[11px]">WCAG 對比達標 & 互動流暢</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">✅ PASS</span></td>
-              <td class="py-2.5 px-3 text-slate-300">廠區/停車區標籤語意: 100% 清晰 ｜ 響應式導覽與雙模快取: 100% 正常</td>
+              <td class="py-2.5 px-3 text-slate-300">停車區標示站次: 20/20 ｜ 前端雙模資產: 齊全</td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
 
-    <!-- 22 OD Corridors Verification Table -->
+    <!-- OD Corridors Verification Table -->
     <div class="glass-card rounded-3xl p-6 lg:p-8 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base lg:text-lg font-bold text-white flex items-center gap-2">
           <i class="fa-solid fa-route text-cyan-400"></i>
           <span>22 條跨廠 OD 走廊運能供給、利用率 (≤85.0%) 與等候時間明細驗收表</span>
         </h2>
-        <span class="text-xs font-mono text-slate-400">24H 總需求：5,742 批 ｜ 24H 有效總運能：7,776 批 ｜ 全網平均利用率：73.8%</span>
+        <span class="text-xs font-mono text-slate-400">24H 總需求：6,454 批 ｜ 24H 有效總運能：9,600 批 ｜ 全網平均利用率：67.2%</span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
@@ -464,101 +472,101 @@
             
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#01</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8F ➔ FAB8S</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">858 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">13 / 13 <span class="text-slate-500">(26趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">1,032 批 <span class="text-[10px] text-slate-500">(516+516)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8AB ➔ FAB8F</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">666 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">9 / 8 <span class="text-slate-500">(17趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">816 批 <span class="text-[10px] text-slate-500">(432+384)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-teal-400" style="width:83.1%"></div>
+                    <div class="h-full bg-teal-400" style="width:81.6%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">83.1%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">81.6%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">27.7 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">40.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#02</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8S ➔ FAB8F</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">858 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">13 / 13 <span class="text-slate-500">(26趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">1,032 批 <span class="text-[10px] text-slate-500">(516+516)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8F ➔ FAB8AB</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">666 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">9 / 8 <span class="text-slate-500">(17趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">816 批 <span class="text-[10px] text-slate-500">(432+384)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-teal-400" style="width:83.1%"></div>
+                    <div class="h-full bg-teal-400" style="width:81.6%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">83.1%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">81.6%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">27.7 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">40.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#03</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8AB ➔ FAB8F</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">532 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">7 / 7 <span class="text-slate-500">(14趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">672 批 <span class="text-[10px] text-slate-500">(336+336)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8F ➔ FAB8S</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">639 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">8 / 8 <span class="text-slate-500">(16趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">768 批 <span class="text-[10px] text-slate-500">(384+384)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:79.2%"></div>
+                    <div class="h-full bg-teal-400" style="width:83.2%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">79.2%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">83.2%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">51.4 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">45.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#04</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8F ➔ FAB8AB</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">532 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">7 / 7 <span class="text-slate-500">(14趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">672 批 <span class="text-[10px] text-slate-500">(336+336)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8S ➔ FAB8F</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">639 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">8 / 8 <span class="text-slate-500">(16趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">768 批 <span class="text-[10px] text-slate-500">(384+384)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:79.2%"></div>
+                    <div class="h-full bg-teal-400" style="width:83.2%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">79.2%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">83.2%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">51.4 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">45.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#05</td>
               <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8CD ➔ FAB8F</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">439 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">6 / 6 <span class="text-slate-500">(12趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">576 批 <span class="text-[10px] text-slate-500">(288+288)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">576 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">8 / 7 <span class="text-slate-500">(15趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">720 批 <span class="text-[10px] text-slate-500">(384+336)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:76.2%"></div>
+                    <div class="h-full bg-emerald-500" style="width:80.0%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">76.2%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">80.0%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">60.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">45.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#06</td>
               <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8F ➔ FAB8CD</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">439 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">8 / 8 <span class="text-slate-500">(16趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">696 批 <span class="text-[10px] text-slate-500">(348+348)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">576 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">8 / 7 <span class="text-slate-500">(15趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">720 批 <span class="text-[10px] text-slate-500">(384+336)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:63.1%"></div>
+                    <div class="h-full bg-emerald-500" style="width:80.0%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">63.1%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">80.0%</span>
                 </div>
               </td>
               <td class="py-2.5 px-3 text-right font-mono text-indigo-300">45.0 分</td>
@@ -567,151 +575,151 @@
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#07</td>
               <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8CD ➔ FAB8E</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">373 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">7 / 7 <span class="text-slate-500">(14趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">456 批 <span class="text-[10px] text-slate-500">(228+228)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">422 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">6 / 5 <span class="text-slate-500">(11趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">528 批 <span class="text-[10px] text-slate-500">(288+240)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-teal-400" style="width:81.8%"></div>
+                    <div class="h-full bg-emerald-500" style="width:79.9%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">81.8%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">79.9%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">51.4 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">60.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#08</td>
               <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ FAB8CD</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">373 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">7 / 7 <span class="text-slate-500">(14趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">600 批 <span class="text-[10px] text-slate-500">(300+300)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">422 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">6 / 5 <span class="text-slate-500">(11趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">528 批 <span class="text-[10px] text-slate-500">(288+240)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:62.2%"></div>
+                    <div class="h-full bg-emerald-500" style="width:79.9%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">62.2%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">79.9%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">51.4 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">60.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#09</td>
               <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8AB ➔ FAB8E</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">302 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">4 / 4 <span class="text-slate-500">(8趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">384 批 <span class="text-[10px] text-slate-500">(192+192)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">351 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">5 / 4 <span class="text-slate-500">(9趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">432 批 <span class="text-[10px] text-slate-500">(240+192)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:78.6%"></div>
+                    <div class="h-full bg-teal-400" style="width:81.2%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">78.6%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">81.2%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">90.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">72.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#10</td>
               <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ FAB8AB</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">302 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">4 / 4 <span class="text-slate-500">(8趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">384 批 <span class="text-[10px] text-slate-500">(192+192)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">351 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">5 / 4 <span class="text-slate-500">(9趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">432 批 <span class="text-[10px] text-slate-500">(240+192)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:78.6%"></div>
+                    <div class="h-full bg-teal-400" style="width:81.2%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">78.6%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">81.2%</span>
+                </div>
+              </td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">72.0 分</td>
+              <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
+            </tr>
+            <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
+              <td class="py-2.5 px-3 font-mono text-slate-400">#11</td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ FAB8S</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">244 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">4 / 5 <span class="text-slate-500">(9趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">432 批 <span class="text-[10px] text-slate-500">(192+240)</span></td>
+              <td class="py-2.5 px-3 w-48">
+                <div class="flex items-center gap-2">
+                  <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-emerald-500" style="width:56.5%"></div>
+                  </div>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">56.5%</span>
                 </div>
               </td>
               <td class="py-2.5 px-3 text-right font-mono text-indigo-300">90.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
-              <td class="py-2.5 px-3 font-mono text-slate-400">#11</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ 嘉晶篤行</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">96 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">2 / 2 <span class="text-slate-500">(4趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">192 批 <span class="text-[10px] text-slate-500">(96+96)</span></td>
-              <td class="py-2.5 px-3 w-48">
-                <div class="flex items-center gap-2">
-                  <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:50.0%"></div>
-                  </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">50.0%</span>
-                </div>
-              </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">180.0 分</td>
-              <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
-            </tr>
-            <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#12</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">嘉晶篤行 ➔ FAB8E</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">96 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">2 / 2 <span class="text-slate-500">(4趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">192 批 <span class="text-[10px] text-slate-500">(96+96)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8S ➔ FAB8E</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">244 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">4 / 5 <span class="text-slate-500">(9趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">432 批 <span class="text-[10px] text-slate-500">(192+240)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:50.0%"></div>
+                    <div class="h-full bg-emerald-500" style="width:56.5%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">50.0%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">56.5%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">180.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">90.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#13</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8AB ➔ FAB8S</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">74 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">1 / 1 <span class="text-slate-500">(2趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">96 批 <span class="text-[10px] text-slate-500">(48+48)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8CD ➔ FAB8S</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">98 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">3 / 3 <span class="text-slate-500">(6趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">288 批 <span class="text-[10px] text-slate-500">(144+144)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:77.1%"></div>
+                    <div class="h-full bg-emerald-500" style="width:34.0%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">77.1%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">34.0%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">360.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">120.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#14</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8S ➔ FAB8AB</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">74 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">1 / 1 <span class="text-slate-500">(2趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">96 批 <span class="text-[10px] text-slate-500">(48+48)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8S ➔ FAB8CD</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">98 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">3 / 3 <span class="text-slate-500">(6趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">288 批 <span class="text-[10px] text-slate-500">(144+144)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:77.1%"></div>
+                    <div class="h-full bg-emerald-500" style="width:34.0%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">77.1%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">34.0%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">360.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">120.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#15</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8CD ➔ FAB8S</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">61 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">3 / 3 <span class="text-slate-500">(6趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">72 批 <span class="text-[10px] text-slate-500">(36+36)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ 嘉晶篤行</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">96 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">3 / 2 <span class="text-slate-500">(5趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">240 批 <span class="text-[10px] text-slate-500">(144+96)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-teal-400" style="width:84.7%"></div>
+                    <div class="h-full bg-emerald-500" style="width:40.0%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">84.7%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">40.0%</span>
                 </div>
               </td>
               <td class="py-2.5 px-3 text-right font-mono text-indigo-300">120.0 分</td>
@@ -719,121 +727,121 @@
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#16</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8S ➔ FAB8CD</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">61 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">1 / 1 <span class="text-slate-500">(2趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">96 批 <span class="text-[10px] text-slate-500">(48+48)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">嘉晶篤行 ➔ FAB8E</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">96 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">3 / 2 <span class="text-slate-500">(5趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">240 批 <span class="text-[10px] text-slate-500">(144+96)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:63.5%"></div>
+                    <div class="h-full bg-emerald-500" style="width:40.0%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">63.5%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">40.0%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">360.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">120.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#17</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ 嘉晶創新</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">48 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">1 / 1 <span class="text-slate-500">(2趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">96 批 <span class="text-[10px] text-slate-500">(48+48)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8AB ➔ FAB8S</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">49 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">2 / 2 <span class="text-slate-500">(4趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">192 批 <span class="text-[10px] text-slate-500">(96+96)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:50.0%"></div>
+                    <div class="h-full bg-emerald-500" style="width:25.5%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">50.0%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">25.5%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">360.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">180.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#18</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">嘉晶創新 ➔ FAB8E</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">48 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">1 / 1 <span class="text-slate-500">(2趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">96 批 <span class="text-[10px] text-slate-500">(48+48)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8S ➔ FAB8AB</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">49 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">2 / 2 <span class="text-slate-500">(4趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">192 批 <span class="text-[10px] text-slate-500">(96+96)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:50.0%"></div>
+                    <div class="h-full bg-emerald-500" style="width:25.5%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">50.0%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">25.5%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">360.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">180.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#19</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ FAB8F</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">45 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">3 / 3 <span class="text-slate-500">(6趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">72 批 <span class="text-[10px] text-slate-500">(36+36)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ 嘉晶創新</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">48 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">2 / 2 <span class="text-slate-500">(4趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">192 批 <span class="text-[10px] text-slate-500">(96+96)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:62.5%"></div>
+                    <div class="h-full bg-emerald-500" style="width:25.0%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">62.5%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">25.0%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">120.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">180.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#20</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8F ➔ FAB8E</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">45 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">1 / 1 <span class="text-slate-500">(2趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">96 批 <span class="text-[10px] text-slate-500">(48+48)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">嘉晶創新 ➔ FAB8E</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">48 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">2 / 2 <span class="text-slate-500">(4趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">192 批 <span class="text-[10px] text-slate-500">(96+96)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:46.9%"></div>
+                    <div class="h-full bg-emerald-500" style="width:25.0%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">46.9%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">25.0%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">360.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">180.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#21</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ FAB8S</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">43 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">1 / 1 <span class="text-slate-500">(2趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">96 批 <span class="text-[10px] text-slate-500">(48+48)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8E ➔ FAB8F</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">38 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">2 / 2 <span class="text-slate-500">(4趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">192 批 <span class="text-[10px] text-slate-500">(96+96)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:44.8%"></div>
+                    <div class="h-full bg-emerald-500" style="width:19.8%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">44.8%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">19.8%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">360.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">180.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
             <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-xs">
               <td class="py-2.5 px-3 font-mono text-slate-400">#22</td>
-              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8S ➔ FAB8E</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">43 批</td>
-              <td class="py-2.5 px-3 text-center font-mono text-slate-300">3 / 3 <span class="text-slate-500">(6趟)</span></td>
-              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">72 批 <span class="text-[10px] text-slate-500">(36+36)</span></td>
+              <td class="py-2.5 px-3 font-bold text-white font-mono">FAB8F ➔ FAB8E</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-300 font-bold">38 批</td>
+              <td class="py-2.5 px-3 text-center font-mono text-slate-300">2 / 2 <span class="text-slate-500">(4趟)</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-cyan-300 font-bold">192 批 <span class="text-[10px] text-slate-500">(96+96)</span></td>
               <td class="py-2.5 px-3 w-48">
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:59.7%"></div>
+                    <div class="h-full bg-emerald-500" style="width:19.8%"></div>
                   </div>
-                  <span class="font-mono font-bold w-14 text-right text-emerald-300">59.7%</span>
+                  <span class="font-mono font-bold w-14 text-right text-emerald-300">19.8%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">120.0 分</td>
+              <td class="py-2.5 px-3 text-right font-mono text-indigo-300">180.0 分</td>
               <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">PASS ≤85%</span></td>
             </tr>
           </tbody>
