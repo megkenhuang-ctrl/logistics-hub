@@ -7,8 +7,22 @@ REPO_ROOT = os.path.dirname(BACKEND_DIR)
 DATA_DIR = os.environ.get('LOGISTICS_DATA_DIR') or os.path.join(BACKEND_DIR, 'data')
 DB_PATH = os.environ.get('LOGISTICS_DB_PATH') or os.path.join(DATA_DIR, 'logistics.db')
 EXPORT_DIR = os.environ.get('LOGISTICS_EXPORT_DIR') or os.path.join(BACKEND_DIR, 'exports')
-FRONTEND_DIR = os.environ.get('SERVE_FRONTEND_DIR') or os.path.join(REPO_ROOT, 'frontend')
+FRONTEND_DIR = os.path.join(REPO_ROOT, 'frontend')
 ARCHIVE_DIR = os.path.join(REPO_ROOT, 'archive')
+
+
+def get_serve_frontend_dir():
+    """單埠相容模式：僅當設定 SERVE_FRONTEND_DIR 且目錄存在時回傳前端目錄，否則回傳 None（純 API 模式）。"""
+    raw = os.environ.get('SERVE_FRONTEND_DIR', '').strip()
+    if not raw:
+        return None
+    if raw.lower() in ('1', 'true', 'auto'):
+        cand = FRONTEND_DIR
+    elif os.path.isabs(raw):
+        cand = raw
+    else:
+        cand = os.path.abspath(os.path.join(BACKEND_DIR, raw))
+    return cand if os.path.isdir(cand) else None
 
 
 def ensure_export_dir() -> str:
