@@ -1,3 +1,4 @@
+import os
 import sys
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -401,7 +402,8 @@ def create_deck():
                 p.font.bold = True
             p.alignment = PP_ALIGN.CENTER
 
-    ppt_path = "g:/我的雲端硬碟/AI/Logistics/半導體廠區物流運籌系統問題與運能分析.pptx"
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    ppt_path = os.path.join(base_dir, "半導體廠區物流運籌系統問題與運能分析.pptx")
     prs.save(ppt_path)
     print("PowerPoint deck successfully generated at:", ppt_path)
 

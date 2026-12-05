@@ -26,30 +26,31 @@
 ## 三、 PR #2：多月份蜂巢式架構重構計畫（`feat/multi-month-hive-architecture`）
 
 ### M1 — 資料層月度化、基準遷移與實戰月建檔（資料架構師）
-- [ ] **先跑四關審查**：依 `four-gate-logistics-review` 鎖定多月份 SQLite Schema 與 REST API 契約
-- [ ] 新增月度控制與擴充資料表：`monthly_plans`、`demand_raw_inputs`、`plan_schedules`、`daily_ops_calendar`、`audit_snapshots`，並為 `demand_matrix` 與 `driver_roster` 加上 `year_month` 索引；清理庫內過時 `schedules_test*` 暫存表
-- [ ] 無損遷移既有 `2026-11` 資料（30 天 / 360 筆班表 / 5,742 批需求 / 原方案 5,952 批 / 方案三 100.0 分）至 `year_month = '2026-11'`
-- [ ] 建檔 `2026-12` 實戰月份（31 天）：寫入格式 2 單向委工原表（3,083 批 → 內廠往返 6,166 批＋嘉晶外廠 288 批＝ 6,454 批）、31 天司機班表（18 位司機與月度輪調車牌 `A:KPC-6586` 等），並於 `daily_ops_calendar` 將 `2026-12-07`～`2026-12-10` 標記為 `planned_suspend`（計畫暫停運送）
-- [ ] 升級 `actual_operations_engine.py` 支援 `year_month`、動態天數（28～31 天）、月度綁定車牌與正常日／計畫暫停日雙口徑趨勢計算
+- [x] **先跑四關審查**：依 `four-gate-logistics-review` 鎖定多月份 SQLite Schema 與 REST API 契約（審查定案：docs/four_gate_review_pr2.md，commit 8dbf1b4）
+- [x] 新增月度控制與擴充資料表：`monthly_plans`、`demand_raw_inputs`、`plan_schedules`、`daily_ops_calendar`、`audit_snapshots`，並為 `demand_matrix` 與 `driver_roster` 加上 `year_month` 索引；清理庫內過時 `schedules_test*` 暫存表 (commit 1373a5e)
+- [x] 無損遷移既有 `2026-11` 資料（30 天 / 360 筆班表 / 5,742 批需求 / 原方案 5,952 批 / 方案三 100.0 分）至 `year_month = '2026-11'` (commit 1373a5e)
+- [x] 建檔 `2026-12` 實戰月份（31 天）：寫入格式 2 單向委工原表（3,083 批 → 內廠往返 6,166 批＋嘉晶外廠 288 批＝ 6,454 批）、31 天司機班表（18 位司機與月度輪調車牌 `A:KPC-6586` 等），並於 `daily_ops_calendar` 將 `2026-12-07`～`2026-12-10` 標記為 `planned_suspend`（計畫暫停運送） (commit 1373a5e)
+- [x] 升級 `actual_operations_engine.py` 支援 `year_month`、動態天數（28～31 天）、月度綁定車牌與正常日／計畫暫停日雙口徑趨勢計算 (commit 1373a5e)
 
 ### M2 — 三大月度匯入器、線上需求編輯儲存與求解引擎升級（後端與 OR 工程師）
-- [ ] 升級 `demand_importer.py`：自動偵測「格式 1（7×7 對稱）」與「格式 2（6×6 單向委工原表，自動合併 `8C+8D ➔ FAB8CD`＋往返對稱換算）」，保留可編輯之嘉晶外廠配額與 `lot size` 紀錄
-- [ ] 新增 `roster_importer.py`（支援橫向月曆矩陣與縱向明細表匯入，含撞車、24H 連班、連續出勤 $\ge 7$ 天一例一休檢核）與 `schedule_importer.py`（支援方案繼承複製、Excel 匯入與月度綁定）
-- [ ] 升級 `server.py` 月度 REST API：`/api/months`、`/api/months/<ym>/demand`（含 `PUT` 線上編輯儲存與預檢試算）、`/roster`、`/schedule`、`/calendar`（切換計畫暫停運送日）、`/optimize`、`/export/roster` 動態 Excel/CSV/JSON 產出，以及既有端點全面支援 `?month=YYYY-MM`
-- [ ] 升級動態重算管線（`dynamic_scheduler.py` / 求解器）：依當月 `demand_matrix` 真實重配走廊趟次與泊位時序並產生 `2026-12` 優化方案，通過 `validator.py` 與月度雙口徑稽核
+- [x] 升級 `demand_importer.py`：自動偵測「格式 1（7×7 對稱）」與「格式 2（6×6 單向委工原表，自動合併 `8C+8D ➔ FAB8CD`＋往返對稱換算）」，保留可編輯之嘉晶外廠配額與 `lot size` 紀錄 (commit d64ada4)
+- [x] 新增 `roster_importer.py`（支援橫向月曆矩陣與縱向明細表匯入，含撞車、24H 連班、連續出勤 $\ge 7$ 天一例一休檢核）與 `schedule_importer.py`（支援方案繼承複製、Excel 匯入與月度綁定） (commit d64ada4)
+- [x] 升級 `server.py` 月度 REST API：`/api/months`、`/api/months/<ym>/demand`（含 `PUT` 線上編輯儲存與預檢試算）、`/roster`、`/schedule`、`/calendar`（切換計畫暫停運送日）、`/optimize`、`/export/roster` 動態 Excel/CSV/JSON 產出，以及既有端點全面支援 `?month=YYYY-MM` (commit d64ada4)
+- [x] 升級動態重算管線（`dynamic_scheduler.py` / 求解器）：依當月 `demand_matrix` 真實重配走廊趟次與泊位時序並產生 `2026-12` 優化方案，通過 `validator.py` 與月度雙口徑稽核 (commit d64ada4)
 
 ### M3 — UX/UI 模組化改版與互動編輯體驗（UX/UI 設計師）
-- [ ] 拆分 `static/js/` 與 `static/css/` 模組，消除 `index.html` 與 `plans.html` 所有 `2026-11` / `30天` / `202611` 硬編碼殘留
-- [ ] 實作頂部全域月份上下文切換列（`YYYY-MM`＋`+ 新增月份`）與「月度總控台（Monthly Hub）」狀態看板
-- [ ] 實作「三步驟月度匯入精靈（Monthly Import Wizard）」與單日營運日曆狀態切換（正常／計畫暫停運送）
-- [ ] 實作「需求矩陣線上直接編輯與儲存 UI」（6×6 單向委工原表＋可編輯嘉晶外廠配額 / 7×7 對稱矩陣＋對稱連動鎖＋Dirty State 差額預標＋What-If 85% 紅線衝擊側欄＋儲存按鈕）
-- [ ] 升級動態運能趨勢圖與排班矩陣支援 28～31 天自動縮放、真實週末標示，並以灰藍半透明區塊＋「⏸️ 計畫暫停運送」呈現 `12/07～12/10`
+- [x] 拆分 `static/js/` 與 `static/css/` 模組，消除 `index.html` 與 `plans.html` 所有 `2026-11` / `30天` / `202611` 硬編碼殘留（`204fd33`）
+- [x] 實作頂部全域月份上下文切換列（`YYYY-MM`＋`+ 新增月份`）與「月度總控台（Monthly Hub）」狀態看板（`204fd33`）
+- [x] 實作「三步驟月度匯入精靈（Monthly Import Wizard）」與單日營運日曆狀態切換（正常／計畫暫停運送）（`204fd33`）
+- [x] 實作「需求矩陣線上直接編輯與儲存 UI」（6×6 單向委工原表＋可編輯嘉晶外廠配額 / 7×7 對稱矩陣＋對稱連動鎖＋Dirty State 差額預標＋What-If 85% 紅線衝擊側欄＋儲存按鈕）（`204fd33`）
+- [x] 升級動態運能趨勢圖與排班矩陣支援 28～31 天自動縮放、真實週末標示，並以灰藍半透明區塊＋「⏸️ 計畫暫停運送」呈現 `12/07～12/10`（`204fd33`）
 
 ### M4 — 獨立稽核員驗收與發行簽核（稽核員）
-- [ ] 執行 `2026-11` 基準回歸測試（確認 5,952 批 / 100.0 分 / 月均 5,883.2 批 100% 吻合）
-- [ ] 執行 `2026-12` 端到端實測（確認 6,454 批、黃朝裕連七黃燈告警、`12/07～12/10` 計畫暫停區分與正常營運 27 天達標口徑）
-- [ ] 完成需求線上編輯 `PUT` 儲存重載實測、全專案零 `2026-11` 硬編碼掃描、`CHK-R01`～`CHK-R03` 安全檢查與瀏覽器 UI 實測
-- [ ] 同步勾選本文件並合併 PR #2 至 `main`
+- [x] 執行 `2026-11` 基準回歸測試（確認 `schedules_plan3` 100.0 分 / 6/6 硬約束通過 / 實際營運日均 5,883.2 批 100% 吻合）（`204fd33`）
+- [x] 執行 `2026-12` 端到端實測（確認 6,454 批、黃朝裕連七黃燈告警、`12/07～12/10` 計畫暫停區分與正常營運 27 天達標口徑）（`204fd33`）
+- [x] 完成需求線上編輯 `PUT` 儲存重載實測、全專案零 `2026-11` 硬編碼掃描、`CHK-R01`～`CHK-R03` 安全檢查與瀏覽器 UI 實測（Tier 2 37/37、Tier 3 18/18、Tier 4 7/7）（`204fd33`）
+- [x] 完成多月份前端連動修復、`/api/car_od_summary` 結構對齊、方案二/三收斂為「兩階段最佳化方案」、車輛客觀母港標示、`OD ➔ 路線` 文案統一、`plans.html` 休息列比對修正，以及 Agent 規範與 Skills 同步優化
+- [x] 同步勾選本文件並準備合併 PR #2 至 `main`（已完成 `2026-11` / `2026-12` 稽核與回歸測試驗證，含方案 2 四關審查定案紀錄）
 
 ---
 
@@ -59,3 +60,16 @@
 - [ ] **單日減量營運模式（`planned_reduced`）**：支援歲修半日或部分停線時按折數（如 50%）調整單日基準需求線
 - [ ] **圖片版班表 OCR 輔助匯入**：針對截圖版排班表（如內含圖片之 `.xlsx`）提供結構化解析預檢與人工確認校對流程
 - [ ] **指定月份離線單頁快照匯出**：一鍵打包單一 `YYYY-MM` 完整資料為可攜式離線檢視檔
+
+---
+
+## 五、 方案 2｜前後端徹底分離為雙工作區（`refactor/split-frontend-backend`，四關審查定案、暫緩實作）
+
+> 審查文件：`docs/four_gate_review_split_workspace.md`（2026-12-05）。前置條件：PR #2 合併 `main`、打 tag `pre-split-baseline`。
+
+- [ ] P1：新增 `api_client.js` 集中化 42 處 `/api/` 呼叫（同源行為不變）
+- [ ] P2：`git mv` 搬遷至 `backend/`／`frontend/`；`sync_db_exports()` 改用 `EXPORT_DIR`；新增 `GET /api/reports/<name>`；快照移出 Git 追蹤
+- [ ] P3：後端改純 API（移除根目錄靜態代管）＋ `ALLOWED_ORIGINS` CORS 白名單＋寫入端點 Origin 檢查；保留 `SERVE_FRONTEND_DIR` 單埠相容模式
+- [ ] P4：E2E Harness 改雙程序；更新 `Dockerfile`／`docker-compose.yml`（api＋nginx web）／`啟動網站.bat`
+- [ ] P5：稽核閘門（`2026-11` 5,952 批／100.0 分／5,883.2 批、`2026-12` 6,454 批、Tier 1～4、跨源瀏覽器實測）
+- [ ] 待調因子：遷出 Google Drive 後導入 Vite／TypeScript；以真實認證取代 `mock-token`；後端套件化與 Router 拆分

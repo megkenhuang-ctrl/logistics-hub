@@ -2,9 +2,11 @@ import sqlite3
 import re
 import os
 import json
+import math
 from datetime import datetime
 
-DB_PATH = 'logistics.db'
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, 'logistics.db')
 
 def clean_cell(c):
     return c.strip()
@@ -37,17 +39,17 @@ def parse_mins_from_text(t_text):
         return int(m.group(1))
     return 0
 
-def init_database():
-    if os.path.exists(DB_PATH):
+def init_database(db_path=DB_PATH):
+    if os.path.exists(db_path):
         try:
-            os.remove(DB_PATH)
+            os.remove(db_path)
         except Exception:
             pass
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
 
-    # 1. Create Cars table
+    # 1. Create Cars table (with plate_no directly in schema)
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS cars (
         id TEXT PRIMARY KEY,
@@ -56,7 +58,8 @@ def init_database():
         hub TEXT NOT NULL,
         phone TEXT NOT NULL,
         shift_target_cap INTEGER NOT NULL,
-        description TEXT
+        description TEXT,
+        plate_no TEXT
     );
     ''')
 
@@ -105,36 +108,30 @@ def init_database():
     );
     ''')
 
-    # 4. Create Demand Matrix table (from Demand_from_to.xlsx)
+    # 4. Create Demand Matrix table (Multi-Month Hive Schema)
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS demand_matrix (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        year_month TEXT NOT NULL DEFAULT '2026-11',
         from_fab TEXT NOT NULL,
         to_fab TEXT NOT NULL,
         demand_batches INTEGER NOT NULL,
-        demand_shift_batches INTEGER NOT NULL
+        demand_shift_batches INTEGER NOT NULL,
+        UNIQUE(year_month, from_fab, to_fab)
     );
     ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_demand_ym_od ON demand_matrix(year_month, from_fab, to_fab);')
 
     # Insert Cars Metadata
     car_meta = [
-        ('Car_A', 'Car A', '外廠門戶與全廠巡迴旗艦', 'FAB8E 1F 大廳', '8644824（0960-717239）', 360, '專車直達（晨間）+ 嘉晶外廠專營 + 環廠巡迴'),
-        ('Car_B', 'Car B', 'FAB8F 代工母港主動脈專車', 'FAB8F 代工出入口', '8644828（0960-717178）', 600, '8F 十字路口超級重砲，高密度對開與午休跨休專車'),
-        ('Car_C', 'Car C', 'FAB8AB 力行心臟與 8F 密集對開', 'FAB8AB 1F 大廳', '8644830（0960-717258）', 520, '力行 8AB 大廳主力與午後大環巡迴'),
-        ('Car_D', 'Car D', 'FAB8CD 母港全日純環廠巡迴車', 'FAB8CD 裝卸碼頭上 3F', '8681029（0965-702916）', 240, '全廠巡迴（8CD➔8F➔8S➔8E➔8AB），主扛 8S 庫房'),
-        ('Car_E', 'Car E', 'FAB8S 庫房母港專車與小環', 'FAB8S 1F 碼頭/8S5A', '8681030（0965-702918）', 480, '8S 庫房始發，日班試運行，密集庫房出入料'),
-        ('Car_U', 'Car U', '聯電同仁支援加班車（專車+小環）', 'FAB8S 1F 碼頭/8S5A', '8638834（0975-612990）', 496, '專車(站次1~12) + 藍色框小環(站次13~18)，窗口：8_MIT-PTI 洪婷 8638833，車牌 RGE-2107')
+        ('Car_A', 'Car A', '外廠門戶與全廠巡迴旗艦', 'FAB8E 1F 大廳', '8644824（0960-717239）', 360, '專車直達（晨間）+ 嘉晶外廠專營 + 環廠巡迴', 'KPC-6593'),
+        ('Car_B', 'Car B', 'FAB8F 代工母港主動脈專車', 'FAB8F 代工出入口', '8644828（0960-717178）', 600, '8F 十字路口超級重砲，高密度對開與午休跨休專車', 'KPC-6586'),
+        ('Car_C', 'Car C', 'FAB8AB 力行心臟與 8F 密集對開', 'FAB8AB 1F 大廳', '8644830（0960-717258）', 520, '力行 8AB 大廳主力與午後大環巡迴', 'KPC-6588'),
+        ('Car_D', 'Car D', 'FAB8CD 母港全日純環廠巡迴車', 'FAB8CD 裝卸碼頭上 3F', '8681029（0965-702916）', 240, '全廠巡迴（8CD➔8F➔8S➔8E➔8AB），主扛 8S 庫房', 'KPA-7309'),
+        ('Car_E', 'Car E', 'FAB8S 庫房母港專車與小環', 'FAB8S 1F 碼頭/8S5A', '8681030（0965-702918）', 480, '8S 庫房始發，日班試運行，密集庫房出入料', 'KPC-6131'),
+        ('Car_U', 'Car U', '聯電同仁支援加班車（專車+小環）', 'FAB8S 1F 碼頭/8S5A', '8638834（0975-612990）', 496, '專車(站次1~12) + 藍色框小環(站次13~18)，窗口：8_MIT-PTI 洪婷 8638833，車牌 RGE-2107', 'RGE-2107')
     ]
-    cursor.executemany('INSERT INTO cars VALUES (?,?,?,?,?,?,?)', car_meta)
-
-    # Add plate_no column to cars
-    cursor.execute("ALTER TABLE cars ADD COLUMN plate_no TEXT")
-    plate_map = {
-        'Car_A': 'KPC-6593', 'Car_B': 'KPC-6586', 'Car_C': 'KPC-6588',
-        'Car_D': 'KPA-7309', 'Car_E': 'KPC-6131', 'Car_U': 'RGE-2107'
-    }
-    for cid, p in plate_map.items():
-        cursor.execute("UPDATE cars SET plate_no = ? WHERE id = ?", (p, cid))
+    cursor.executemany('INSERT INTO cars VALUES (?,?,?,?,?,?,?,?)', car_meta)
 
     # Insert Fabs Metadata (including Demand_from_to.xlsx 24H Outbound/Inbound OD sums & Excel Col J Sum)
     fab_meta = [
@@ -148,12 +145,13 @@ def init_database():
     ]
     cursor.executemany('INSERT INTO fabs VALUES (?,?,?,?,?,?,?,?)', fab_meta)
 
-    # Insert Demand Matrix (from Demand_from_to.xlsx - 24H Full Day Demand & 12H Shift Demand)
+    # Insert Demand Matrix (from Demand_from_to_Ori.xlsx - 2026-11 baseline 5,742 batches)
     demands_24h = []
-    if os.path.exists('Demand_from_to.xlsx'):
+    ori_xlsx = os.path.join(BASE_DIR, 'Demand_from_to_Ori.xlsx')
+    if os.path.exists(ori_xlsx):
         try:
             import openpyxl
-            wb = openpyxl.load_workbook('Demand_from_to.xlsx', data_only=True)
+            wb = openpyxl.load_workbook(ori_xlsx, data_only=True)
             ws = wb.active
             def norm_xl_fab(val):
                 if not val: return None
@@ -176,23 +174,26 @@ def init_database():
                     v = ws.cell(r, c).value
                     if isinstance(v, (int, float)) and v > 0:
                         d24 = int(round(v))
-                        demands_24h.append((f_from, f_to, d24, d24 // 2))
+                        demands_24h.append(('2026-11', f_from, f_to, d24, int(math.ceil(d24 / 2.0))))
         except Exception as e:
-            print(f"Warning reading Demand_from_to.xlsx via openpyxl: {e}")
+            print(f"Warning reading Demand_from_to_Ori.xlsx via openpyxl: {e}")
 
     if not demands_24h:
         raw_demands = [
-            ('FAB8AB', 'FAB8E', 150), ('FAB8AB', 'FAB8F', 250), ('FAB8AB', 'FAB8S', 50),
-            ('FAB8CD', 'FAB8E', 150), ('FAB8CD', 'FAB8F', 300), ('FAB8CD', 'FAB8S', 80),
-            ('FAB8E', 'FAB8AB', 150), ('FAB8E', 'FAB8CD', 150), ('FAB8E', 'FAB8F', 20),
-            ('FAB8E', 'FAB8S', 40), ('FAB8E', '嘉晶篤行', 30), ('FAB8E', '嘉晶創新', 30),
-            ('FAB8F', 'FAB8AB', 250), ('FAB8F', 'FAB8CD', 300), ('FAB8F', 'FAB8E', 20), ('FAB8F', 'FAB8S', 260),
-            ('FAB8S', 'FAB8AB', 50), ('FAB8S', 'FAB8CD', 80), ('FAB8S', 'FAB8E', 40), ('FAB8S', 'FAB8F', 260),
-            ('嘉晶篤行', 'FAB8E', 30), ('嘉晶創新', 'FAB8E', 30)
+            ('FAB8AB', 'FAB8E', 302), ('FAB8AB', 'FAB8F', 532), ('FAB8AB', 'FAB8S', 74),
+            ('FAB8CD', 'FAB8E', 373), ('FAB8CD', 'FAB8F', 439), ('FAB8CD', 'FAB8S', 61),
+            ('FAB8E', 'FAB8AB', 302), ('FAB8E', 'FAB8CD', 373), ('FAB8E', 'FAB8F', 45),
+            ('FAB8E', 'FAB8S', 43), ('FAB8E', '嘉晶篤行', 96), ('FAB8E', '嘉晶創新', 48),
+            ('FAB8F', 'FAB8AB', 532), ('FAB8F', 'FAB8CD', 439), ('FAB8F', 'FAB8E', 45), ('FAB8F', 'FAB8S', 858),
+            ('FAB8S', 'FAB8AB', 74), ('FAB8S', 'FAB8CD', 61), ('FAB8S', 'FAB8E', 43), ('FAB8S', 'FAB8F', 858),
+            ('嘉晶篤行', 'FAB8E', 96), ('嘉晶創新', 'FAB8E', 48)
         ]
-        demands_24h = [(o, d, v, v // 2) for (o, d, v) in raw_demands]
+        demands_24h = [('2026-11', o, d, v, int(math.ceil(v / 2.0))) for (o, d, v) in raw_demands]
 
-    cursor.executemany('INSERT INTO demand_matrix (from_fab, to_fab, demand_batches, demand_shift_batches) VALUES (?,?,?,?)', demands_24h)
+    cursor.executemany(
+        'INSERT INTO demand_matrix (year_month, from_fab, to_fab, demand_batches, demand_shift_batches) VALUES (?,?,?,?,?)',
+        demands_24h,
+    )
 
     # Read Raw Data
     import make_all_cars_unified_tables as m
@@ -289,10 +290,11 @@ def init_database():
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_sched_arr ON schedules(arr_min);')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_sched_dep ON schedules(dep_min);')
 
-    # 5. Create Driver Roster table
+    # 5. Create Driver Roster table (Multi-Month Hive Schema)
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS driver_roster (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        year_month TEXT NOT NULL DEFAULT '2026-11',
         date TEXT NOT NULL,
         weekday TEXT NOT NULL,
         shift TEXT NOT NULL, -- 'Day' or 'Night'
@@ -304,46 +306,55 @@ def init_database():
         driver TEXT,
         driver_type TEXT, -- '廠區正班', 'IJM外包', '預備車', '無'
         confidence REAL,
+        UNIQUE(year_month, date, shift, car_id),
         FOREIGN KEY(car_id) REFERENCES cars(id)
     );
     ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_roster_ym_date ON driver_roster(year_month, date, shift, car_id);')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_roster_ym_driver ON driver_roster(year_month, driver, date);')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_roster_date ON driver_roster(date, shift);')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_roster_driver ON driver_roster(driver);')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_roster_car ON driver_roster(car_id);')
 
-    roster_file = 'driver_roster_202611.json'
+    roster_file = os.path.join(BASE_DIR, 'driver_roster_202611.json')
     if os.path.exists(roster_file):
         with open(roster_file, 'r', encoding='utf-8') as rf:
             roster_data = json.load(rf)
         for r in roster_data:
             cursor.execute('''
             INSERT INTO driver_roster (
-                date, weekday, shift, shift_zh, car_id, car_name, plate, status, driver, driver_type, confidence
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                year_month, date, weekday, shift, shift_zh, car_id, car_name, plate, status, driver, driver_type, confidence
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
-                r['date'], r['weekday'], r['shift'], r['shift_zh'], r['car_id'], r['car_name'],
+                '2026-11', r['date'], r['weekday'], r['shift'], r['shift_zh'], r['car_id'], r['car_name'],
                 r['plate'], r['status'], r['driver'], r['driver_type'], r['confidence']
             ))
         print(f"Driver roster ({len(roster_data)} records) imported into database!")
 
     conn.commit()
 
-    # Export db_export.json so offline mode stays in sync
-    conn.row_factory = sqlite3.Row
-    export_data = {
-        'cars': [dict(r) for r in conn.execute('SELECT * FROM cars').fetchall()],
-        'fabs': [dict(r) for r in conn.execute('SELECT * FROM fabs').fetchall()],
-        'schedules': [dict(r) for r in conn.execute('SELECT * FROM schedules').fetchall()],
-        'demand_matrix': [dict(r) for r in conn.execute('SELECT * FROM demand_matrix').fetchall()],
-        'driver_roster': [dict(r) for r in conn.execute('SELECT * FROM driver_roster').fetchall()],
-        'exported_at': datetime.now().isoformat()
-    }
-    with open('db_export.json', 'w', encoding='utf-8') as ef:
-        json.dump(export_data, ef, ensure_ascii=False, indent=2)
+    is_default_db = os.path.abspath(db_path) == os.path.abspath(DB_PATH)
+    if is_default_db:
+        # Export db_export.json so offline mode stays in sync
+        conn.row_factory = sqlite3.Row
+        export_data = {
+            'cars': [dict(r) for r in conn.execute('SELECT * FROM cars').fetchall()],
+            'fabs': [dict(r) for r in conn.execute('SELECT * FROM fabs').fetchall()],
+            'schedules': [dict(r) for r in conn.execute('SELECT * FROM schedules').fetchall()],
+            'demand_matrix': [dict(r) for r in conn.execute('SELECT * FROM demand_matrix').fetchall()],
+            'driver_roster': [dict(r) for r in conn.execute('SELECT * FROM driver_roster').fetchall()],
+            'exported_at': datetime.now().isoformat()
+        }
+        with open(os.path.join(BASE_DIR, 'db_export.json'), 'w', encoding='utf-8') as ef:
+            json.dump(export_data, ef, ensure_ascii=False, indent=2)
 
     conn.close()
 
-    print(f"Database {DB_PATH} and db_export.json initialized successfully!")
+    # Apply multi-month Hive schema & 2026-11/2026-12 onboarding
+    import migrate_multi_month
+    migrate_multi_month.migrate(db_path)
+
+    print(f"Database {db_path} initialized successfully!")
     print(f"Total schedule records inserted: {total_stops}")
     print(f"Total demand_matrix records inserted: {len(demands_24h)}")
 

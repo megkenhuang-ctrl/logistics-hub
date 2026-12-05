@@ -1,40 +1,217 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+半導體廠區跨廠物流戰情室 — HTTP API Server (Multi-Month Hive Edition)
+- 支援多月份 REST API (/api/months, demand, roster, calendar, schedule, optimize, export/roster)
+- 所有既有 /api/* 端點全面相容 ?month=YYYY-MM 與動態月份推導
+- CHK-R02 資安強化：ALLOWED_TABLES 白名單 (400)、commonpath 路徑穿越與敏感資產阻擋 (403)、
+  /api/sql_query 唯讀 SELECT 保護 (403)、PUT CORS 支援
+"""
+
+import calendar
+import datetime as dt
 import http.server
-import socket
-import socketserver
+import io
 import json
-import sqlite3
 import os
 import re
-import sys
-import os
+import socket
+import socketserver
+import sqlite3
+import threading
 import urllib.parse
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-if BASE_DIR not in sys.path:
-    sys.path.insert(0, BASE_DIR)
-from datetime import datetime
-from validator import ScheduleValidator, parse_od_pairs
-from actual_operations_engine import evaluate_actual_operations, get_actual_cars, get_actual_schedules, get_actual_fab_analysis, get_monthly_capacity_trend
+from typing import Any, Dict, List, Optional, Tuple
 
-# Safe UTF-8 console output on Windows
-if hasattr(sys.stdout, 'reconfigure'):
-    try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    except Exception:
-        pass
+from actual_operations_engine import (
+    ALLOWED_PLANS,
+    ALLOWED_TABLES,
+    DATE_RE,
+    PLAN_TO_TABLE,
+    TABLE_TO_PLAN,
+    YM_RE,
+    evaluate_actual_operations,
+    get_actual_cars,
+    get_actual_fab_analysis,
+    get_actual_schedules,
+    get_monthly_capacity_trend,
+    parse_od_pairs,
+)
+from demand_importer import (
+    DEFAULT_OUTER_QUOTAS,
+    STANDARD_FABS,
+    import_demand_to_db,
+    parse_demand_excel,
+    parse_demand_payload,
+)
+from dynamic_scheduler import optimize_month, recompute_and_audit, sync_db_exports
+from export_driver_roster import export_month_roster_bytes
+from roster_importer import RosterValidationError, import_roster_to_db, parse_roster_file
+from schedule_importer import import_schedule_excel, inherit_month_schedule
+from validator import ScheduleValidator
 
+PORT = int(os.environ.get('PORT', '5000'))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-PORT = int(os.environ.get('PORT', 5000))
 DB_PATH = os.path.join(BASE_DIR, 'logistics.db')
+_SYNC_LOCK = threading.Lock()
 
-def get_db_connection():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+
+def _sync_db_exports_locked() -> None:
+    with _SYNC_LOCK:
+        sync_db_exports(DB_PATH)
+
+
+def _async_sync_db_exports() -> None:
+    threading.Thread(target=_sync_db_exports_locked, daemon=True).start()
+
+# 靜態檔案資安白名單 (CHK-R02)
+_ALLOWED_STATIC_EXTS = {
+    '.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.svg',
+    '.ico', '.json', '.woff2', '.webp', '.gif', '.map',
+}
+_BLOCKED_TOP_SEGMENTS = {
+    '.git', '.agent', '.agents', '.gemini', 'scratch', 'tests',
+    'docs', '__pycache__', '.pytest_cache', '.venv', 'venv',
+}
+_SQL_WRITE_KEYWORDS_RE = re.compile(
+    r'\b(INSERT|UPDATE|DELETE|DROP|ALTER|ATTACH|DETACH|PRAGMA|REPLACE|CREATE|VACUUM|REINDEX|TRUNCATE|GRANT|REVOKE)\b',
+    re.IGNORECASE,
+)
+
+
+class BadRequestError(ValueError):
+    """HTTP 400 Bad Request 專用例外。"""
+
+
+def _validate_ym_str(ym: str) -> str:
+    if not isinstance(ym, str) or not YM_RE.match(ym):
+        raise BadRequestError(f"無效月份格式 (預期 YYYY-MM): {ym!r}")
+    return ym
+
+
+def _validate_table_param(table_name: str, allow_actual: bool = False) -> str:
+    if allow_actual and table_name == 'actual':
+        return 'actual'
+    if table_name not in ALLOWED_TABLES:
+        raise BadRequestError(f"不合法的排程資料表名稱: {table_name!r}")
+    return table_name
+
+
+def _validate_plan_param(plan_code: str) -> str:
+    if plan_code not in ALLOWED_PLANS:
+        raise BadRequestError(f"不合法的方案代碼: {plan_code!r}")
+    return plan_code
+
+
+def _month_exists(conn: sqlite3.Connection, ym: str) -> bool:
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monthly_plans'").fetchone():
+        return bool(conn.execute("SELECT 1 FROM demand_matrix LIMIT 1").fetchone())
+    row = conn.execute("SELECT 1 FROM monthly_plans WHERE year_month = ?", (ym,)).fetchone()
+    return row is not None
+
+
+def _get_baseline_month(conn: sqlite3.Connection) -> str:
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monthly_plans'").fetchone():
+        first = conn.execute("SELECT year_month FROM monthly_plans ORDER BY year_month ASC LIMIT 1").fetchone()
+        if first:
+            return first[0]
+    return dt.date.today().strftime('%Y-%m')
+
+
+def _get_default_month(conn: sqlite3.Connection) -> str:
+    cur_ym = dt.date.today().strftime('%Y-%m')
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monthly_plans'").fetchone():
+        cur_row = conn.execute("SELECT year_month FROM monthly_plans WHERE year_month=?", (cur_ym,)).fetchone()
+        if cur_row:
+            return cur_row[0]
+        latest = conn.execute("SELECT year_month FROM monthly_plans ORDER BY year_month DESC LIMIT 1").fetchone()
+        if latest:
+            return latest[0]
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='demand_matrix'").fetchone():
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(demand_matrix)").fetchall()]
+        if 'year_month' in cols:
+            row = conn.execute("SELECT MAX(year_month) FROM demand_matrix").fetchone()
+            if row and row[0]:
+                return row[0]
+    return cur_ym
+
+
+def _resolve_legacy_month(qs: Dict[str, List[str]]) -> Tuple[str, str]:
+    """解析既有 /api/* 的 ?month=YYYY-MM 或由 ?date=YYYY-MM-DD 推導，回傳 (ym, date_str)。"""
+    raw_month = qs.get('month', [None])[0]
+    raw_date = qs.get('date', [None])[0]
+
+    if raw_month:
+        ym = _validate_ym_str(raw_month)
+    elif raw_date:
+        if not DATE_RE.match(raw_date):
+            raise BadRequestError(f"無效日期格式 (預期 YYYY-MM-DD): {raw_date!r}")
+        ym = raw_date[:7]
+    else:
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            ym = _get_default_month(conn)
+        finally:
+            conn.close()
+
+    if raw_date:
+        if not DATE_RE.match(raw_date):
+            raise BadRequestError(f"無效日期格式 (預期 YYYY-MM-DD): {raw_date!r}")
+        date_str = raw_date
+    else:
+        date_str = f"{ym}-01"
+    return ym, date_str
+
+
+def _parse_multipart_form_data(content_type: str, body: bytes) -> Tuple[Dict[str, bytes], Dict[str, str], Dict[str, str]]:
+    """純標準庫 multipart/form-data 解析器（相容 Python 3.12 ~ 3.14+）。"""
+    m = re.search(r'boundary=(?:"([^"]+)"|([^;\s]+))', content_type or '', re.IGNORECASE)
+    if not m:
+        raise BadRequestError("缺少 multipart boundary")
+    boundary = (m.group(1) or m.group(2)).encode('utf-8')
+    delim = b'--' + boundary
+    parts = body.split(delim)
+
+    files: Dict[str, bytes] = {}
+    filenames: Dict[str, str] = {}
+    fields: Dict[str, str] = {}
+
+    for part in parts[1:]:
+        if part.startswith(b'--'):
+            break
+        part = part.lstrip(b'\r\n')
+        if part.endswith(b'\r\n'):
+            part = part[:-2]
+        sep_idx = part.find(b'\r\n\r\n')
+        if sep_idx == -1:
+            continue
+        header_bytes = part[:sep_idx]
+        payload = part[sep_idx + 4:]
+        headers_txt = header_bytes.decode('utf-8', errors='replace')
+        nm_m = re.search(r'name="([^"]+)"', headers_txt)
+        if not nm_m:
+            continue
+        field_name = nm_m.group(1)
+        fn_m = re.search(r'filename="([^"]*)"', headers_txt)
+        if fn_m:
+            files[field_name] = payload
+            filenames[field_name] = fn_m.group(1)
+        else:
+            fields[field_name] = payload.decode('utf-8', errors='replace')
+
+    return files, filenames, fields
+
 
 class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=BASE_DIR, **kwargs)
+
+    def log_message(self, format, *args):
+        # 避免高頻測試造成大量終端雜訊，維持精簡輸出
+        return
+
     def end_headers(self):
         self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
         super().end_headers()
@@ -43,881 +220,1457 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
 
-    def send_json(self, data, status=200):
+    def send_json(self, data: Any, status: int = 200):
+        raw = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(raw)))
         self.end_headers()
-        self.wfile.write(json.dumps(data, ensure_ascii=False).encode('utf-8'))
+        self.wfile.write(raw)
 
+    def send_bytes(self, raw: bytes, content_type: str, filename: Optional[str] = None, status: int = 200):
+        self.send_response(status)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(raw)))
+        if filename:
+            self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _read_body(self) -> bytes:
+        length = int(self.headers.get('Content-Length', 0))
+        if length <= 0:
+            return b''
+        return self.rfile.read(length)
+
+    def _read_json_body(self) -> Dict[str, Any]:
+        raw = self._read_body()
+        if not raw:
+            return {}
+        try:
+            obj = json.loads(raw.decode('utf-8'))
+            if not isinstance(obj, dict):
+                raise BadRequestError("JSON 酬載必須為物件格式")
+            return obj
+        except json.JSONDecodeError as exc:
+            raise BadRequestError(f"無效 JSON 格式: {exc}")
+
+    # ------------------------------------------------------------------
+    # Static Asset Security Guard (CHK-R02)
+    # ------------------------------------------------------------------
+    def _guard_and_serve_static(self, raw_path: str):
+        decoded = urllib.parse.unquote(raw_path).split('?')[0]
+        if '\x00' in decoded or '..' in decoded or '\\' in decoded:
+            return self.send_json({'error': 'Forbidden: path traversal blocked'}, status=403)
+
+        rel = decoded.lstrip('/')
+        if rel == '':
+            rel = 'index.html'
+
+        parts = [p for p in rel.split('/') if p]
+        if not parts:
+            rel = 'index.html'
+            parts = ['index.html']
+
+        # 封鎖隱藏檔與內部目錄
+        for seg in parts:
+            if seg.startswith('.') or seg.lower() in _BLOCKED_TOP_SEGMENTS:
+                return self.send_json({'error': 'Forbidden: protected directory or dotfile'}, status=403)
+
+        base_real = os.path.realpath(BASE_DIR)
+        target_real = os.path.realpath(os.path.join(base_real, *parts))
+        try:
+            if os.path.commonpath([base_real, target_real]) != base_real:
+                return self.send_json({'error': 'Forbidden: path escapes web root'}, status=403)
+        except ValueError:
+            return self.send_json({'error': 'Forbidden: invalid path'}, status=403)
+
+        _, ext = os.path.splitext(target_real)
+        if ext.lower() not in _ALLOWED_STATIC_EXTS:
+            return self.send_json({'error': f'Forbidden: file type {ext!r} is not exposed'}, status=403)
+
+        if not os.path.isfile(target_real):
+            return self.send_json({'error': 'File not found'}, status=404)
+
+        self.path = '/' + '/'.join(parts)
+        return super().do_GET()
+
+    # ------------------------------------------------------------------
+    # GET Router
+    # ------------------------------------------------------------------
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
-        params = urllib.parse.parse_qs(parsed.query)
+        qs = urllib.parse.parse_qs(parsed.query)
 
-        # Static index route
-        if path == '/' or path == '':
-            self.path = '/index.html'
-            return super().do_GET()
+        if not path.startswith('/api/'):
+            return self._guard_and_serve_static(self.path)
 
-        # API Endpoints
-        if path == '/api/cars':
-            tbl = params.get('table', ['schedules'])[0]
-            if tbl == 'actual':
-                date_str = params.get('date', ['2026-11-01'])[0]
-                shift = params.get('shift', ['all'])[0].lower()
-                cars = get_actual_cars(DB_PATH, date_str=date_str, shift=shift)
-                return self.send_json(cars)
-            conn = get_db_connection()
-            rows = conn.execute("SELECT * FROM cars WHERE id != 'Car_U' ORDER BY id").fetchall()
-            conn.close()
-            return self.send_json([dict(r) for r in rows])
+        try:
+            # ==== Multi-Month Endpoints ====
+            if path == '/api/months':
+                return self._handle_get_months()
 
-        elif path == '/api/fabs':
-            conn = get_db_connection()
-            rows = conn.execute('SELECT * FROM fabs ORDER BY code').fetchall()
-            conn.close()
-            return self.send_json([dict(r) for r in rows])
+            m_route = re.match(r'^/api/months/([^/]+)/(demand|roster|calendar|schedule|export/roster)$', path)
+            if m_route:
+                ym = _validate_ym_str(urllib.parse.unquote(m_route.group(1)))
+                sub = m_route.group(2)
+                if sub == 'demand':
+                    return self._handle_get_month_demand(ym, qs)
+                if sub == 'roster':
+                    return self._handle_get_month_roster(ym, qs)
+                if sub == 'calendar':
+                    return self._handle_get_month_calendar(ym)
+                if sub == 'schedule':
+                    return self._handle_get_month_schedule(ym, qs)
+                if sub == 'export/roster':
+                    return self._handle_export_month_roster(ym, qs)
 
-        elif path == '/api/audit':
-            try:
-                tbl = params.get('table', ['schedules_plan3'])[0]
-                if tbl not in ['schedules', 'schedules_plan2', 'schedules_plan3']:
-                    tbl = 'schedules_plan3'
-                validator = ScheduleValidator(DB_PATH, table_name=tbl)
-                report = validator.audit()
-                return self.send_json(report)
-            except Exception as e:
-                return self.send_json({'error': str(e)}, status=500)
-
-        elif path == '/api/open_ppt':
-            try:
-                ppt_path = os.path.join(BASE_DIR, '半導體廠區物流排程優化_高階主管報告與演算法規格.pptx')
-                if not os.path.exists(ppt_path):
-                    ppt_path = os.path.join(BASE_DIR, '現況診斷與運籌痛點分析_可編輯簡報.pptx')
-                if os.name == 'nt' and hasattr(os, 'startfile') and os.path.exists(ppt_path):
-                    os.startfile(ppt_path)
-                return self.send_json({'status': 'opened', 'path': ppt_path})
-            except Exception as e:
-                return self.send_json({'error': str(e)}, status=500)
-
-        elif path == '/api/download_ppt':
-            try:
-                ppt_path = os.path.join(BASE_DIR, '半導體廠區物流排程優化_高階主管報告與演算法規格.pptx')
-                if not os.path.exists(ppt_path):
-                    ppt_path = os.path.join(BASE_DIR, '現況診斷與運籌痛點分析_可編輯簡報.pptx')
-                if not os.path.exists(ppt_path):
-                    self.send_error(404, "File not found")
-                    return
-                with open(ppt_path, 'rb') as f:
-                    content = f.read()
-                filename = os.path.basename(ppt_path)
-                quoted_filename = urllib.parse.quote(filename)
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation')
-                self.send_header('Content-Disposition', f'attachment; filename="{quoted_filename}"; filename*=UTF-8\'\'{quoted_filename}')
-                self.send_header('Content-Length', str(len(content)))
-                self.end_headers()
-                self.wfile.write(content)
-                return
-            except Exception as e:
-                return self.send_json({'error': str(e)}, status=500)
-
-        elif path == '/api/actual_operations':
-            try:
-                date_str = params.get('date', ['2026-11-01'])[0]
-                shift = params.get('shift', ['all'])[0].lower()
-                table = params.get('table', ['schedules'])[0]
-                if table not in ['schedules', 'schedules_plan2', 'schedules_plan3']:
-                    table = 'schedules_plan3'
-                result = evaluate_actual_operations(DB_PATH, date_str=date_str, shift=shift, table_name=table)
-                return self.send_json(result)
-            except Exception as e:
-                return self.send_json({'error': str(e)}, status=500)
-
-        elif path == '/api/schedules':
-            tbl = params.get('table', ['schedules'])[0]
-            car_id = params.get('car_id', [None])[0]
-            shift = params.get('shift', [None])[0]
-            fab = params.get('fab', [None])[0]
-            mode = params.get('mode', [None])[0]
-            search = params.get('search', [None])[0]
-
-            if tbl == 'actual':
-                date_str = params.get('date', ['2026-11-01'])[0]
-                rows = get_actual_schedules(
-                    DB_PATH,
-                    date_str=date_str,
-                    shift=shift,
-                    car_id=car_id,
-                    fab=fab,
-                    mode=mode,
-                    search=search,
-                    base_table=params.get('base_table', ['schedules'])[0]
-                )
+            # ==== Legacy & Month-Aware Endpoints ====
+            if path == '/api/cars':
+                table = qs.get('table', ['schedules'])[0]
+                _validate_table_param(table, allow_actual=True)
+                ym, date_str = _resolve_legacy_month(qs)
+                if table == 'actual':
+                    shift = qs.get('shift', ['all'])[0]
+                    return self.send_json(get_actual_cars(DB_PATH, date_str=date_str, shift=shift, year_month=ym))
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    plate_map = {}
+                    mp_r = conn.execute("SELECT plate_map_json FROM monthly_plans WHERE year_month=?", (ym,)).fetchone()
+                    if mp_r and mp_r[0]:
+                        try:
+                            plate_map = json.loads(mp_r[0])
+                        except Exception:
+                            plate_map = {}
+                    rows = []
+                    for r in conn.execute("SELECT * FROM cars ORDER BY id").fetchall():
+                        d = dict(r)
+                        if d['id'] in plate_map:
+                            d['plate_no'] = plate_map[d['id']]
+                            d['plate'] = plate_map[d['id']]
+                        rows.append(d)
+                finally:
+                    conn.close()
                 return self.send_json(rows)
 
-            conn = get_db_connection()
-            if tbl not in ['schedules', 'schedules_plan2', 'schedules_plan3']:
-                tbl = 'schedules'
+            if path == '/api/fabs':
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    rows = [dict(r) for r in conn.execute("SELECT * FROM fabs ORDER BY code").fetchall()]
+                finally:
+                    conn.close()
+                return self.send_json(rows)
 
-            query = f"SELECT * FROM {tbl} WHERE car_id != 'Car_U'"
-            args = []
+            if path == '/api/audit':
+                table = qs.get('table', ['schedules_plan3'])[0]
+                _validate_table_param(table)
+                ym, _ = _resolve_legacy_month(qs)
+                with sqlite3.connect(DB_PATH) as _c_def:
+                    base_ym = _get_baseline_month(_c_def)
+                strict = (ym != base_ym)
+                val = ScheduleValidator(DB_PATH, table_name=table, year_month=ym, strict_loop=strict)
+                try:
+                    rep = val.audit()
+                finally:
+                    val.close()
+                return self.send_json(rep)
 
-            if car_id and car_id != 'ALL':
-                query += ' AND car_id = ?'
-                args.append(car_id)
-
-            if shift and shift != 'all':
-                query += ' AND shift = ?'
-                args.append(shift)
-
-            if fab and fab != 'ALL':
-                query += ' AND fab_code = ?'
-                args.append(fab)
-
-            if mode and mode != 'ALL':
-                query += ' AND mode LIKE ?'
-                args.append(f'%{mode}%')
-
-            if search:
-                query += ' AND (cargo_cmd LIKE ? OR sop_details LIKE ? OR station_location LIKE ? OR od_flow LIKE ?)'
-                term = f'%{search}%'
-                args.extend([term, term, term, term])
-
-            # Ordering
-            if car_id and car_id != 'ALL':
-                query += ' ORDER BY CASE WHEN shift="day" THEN 0 ELSE 1 END, stop_no ASC'
-            else:
-                if shift == 'night':
-                    query += ' ORDER BY (arr_min - 1175 + 1440) % 1440 ASC'
-                elif shift == 'day':
-                    query += ' ORDER BY arr_min ASC'
-                else:
-                    # 24H chronological starting from day shift 07:35
-                    query += ' ORDER BY (CASE WHEN shift="day" THEN arr_min WHEN shift="night" AND arr_min >= 455 THEN arr_min ELSE arr_min + 1440 END) ASC'
-
-            rows = conn.execute(query, args).fetchall()
-            conn.close()
-            return self.send_json([dict(r) for r in rows])
-
-        elif path == '/api/fab_analysis':
-            tbl = params.get('table', ['schedules'])[0]
-            fab_code = params.get('fab', ['FAB8F'])[0]
-            shift = params.get('shift', ['day'])[0]
-
-            if tbl == 'actual':
-                date_str = params.get('date', ['2026-11-08'])[0]
-                result = get_actual_fab_analysis(
-                    DB_PATH,
-                    date_str=date_str,
-                    fab_code=fab_code,
-                    shift=shift,
-                    base_table=params.get('base_table', ['schedules'])[0]
+            if path == '/api/actual_operations':
+                base_table = qs.get('base_table', [qs.get('table', ['schedules_plan3'])[0]])[0]
+                _validate_table_param(base_table)
+                shift = qs.get('shift', ['all'])[0]
+                ym, date_str = _resolve_legacy_month(qs)
+                return self.send_json(
+                    evaluate_actual_operations(DB_PATH, date_str=date_str, shift=shift, table_name=base_table, year_month=ym)
                 )
-                return self.send_json(result)
 
-            conn = get_db_connection()
-            if tbl not in ['schedules', 'schedules_plan2', 'schedules_plan3']:
-                tbl = 'schedules'
+            if path == '/api/schedules':
+                table = qs.get('table', ['schedules'])[0]
+                _validate_table_param(table, allow_actual=True)
+                ym, date_str = _resolve_legacy_month(qs)
+                car_id = qs.get('car_id', [None])[0]
+                shift = qs.get('shift', [None])[0]
+                fab = qs.get('fab', [None])[0]
+                mode = qs.get('mode', [None])[0]
+                search = qs.get('search', [None])[0]
 
-            query = f"SELECT * FROM {tbl} WHERE is_break = 0 AND car_id != 'Car_U'"
-            args = []
-            if fab_code != 'ALL':
-                query += ' AND fab_code = ?'
-                args.append(fab_code)
-            if shift != 'all':
-                query += ' AND shift = ?'
-                args.append(shift)
+                if table == 'actual':
+                    base_table = qs.get('base_table', ['schedules_plan3'])[0]
+                    _validate_table_param(base_table)
+                    return self.send_json(
+                        get_actual_schedules(
+                            DB_PATH, date_str=date_str, shift=shift, car_id=car_id,
+                            fab=fab, mode=mode, search=search, base_table=base_table, year_month=ym,
+                        )
+                    )
 
-            if shift == 'day':
-                query += ' ORDER BY arr_min ASC'
-            elif shift == 'night':
-                query += ' ORDER BY (arr_min - 1175 + 1440) % 1440 ASC'
-            else:
-                query += ' ORDER BY (CASE WHEN shift="day" THEN arr_min WHEN shift="night" AND arr_min >= 455 THEN arr_min ELSE arr_min + 1440 END) ASC'
-            visits = [dict(r) for r in conn.execute(query, args).fetchall()]
+                plan_code = TABLE_TO_PLAN[table]
+                extra_where = []
+                params: List[Any] = []
+                if not car_id or car_id == 'ALL':
+                    extra_where.append("car_id != 'Car_U'")
+                if car_id and car_id != 'ALL':
+                    extra_where.append("car_id = ?")
+                    params.append(car_id)
+                if shift and shift != 'all':
+                    extra_where.append("shift = ?")
+                    params.append(shift)
+                if fab and fab != 'ALL':
+                    extra_where.append("fab_code = ?")
+                    params.append(fab)
+                if mode and mode != 'ALL':
+                    extra_where.append("mode LIKE ?")
+                    params.append(f"%{mode}%")
+                if search:
+                    extra_where.append("(cargo_cmd LIKE ? OR sop_details LIKE ? OR station_location LIKE ? OR od_flow LIKE ?)")
+                    t_term = f"%{search}%"
+                    params.extend([t_term, t_term, t_term, t_term])
 
-            # Calculate intervals using timeline minutes
-            def get_timeline_pos(v):
-                if v['shift'] == 'day':
-                    return v['arr_min']
-                return v['arr_min'] if v['arr_min'] >= 455 else v['arr_min'] + 1440
-
-            headways = []
-            for i in range(1, len(visits)):
-                curr_t = get_timeline_pos(visits[i])
-                prev_t = get_timeline_pos(visits[i-1])
-                diff = curr_t - prev_t
-                if diff >= 0:
-                    headways.append({
-                        'from_car': visits[i-1]['car_name'],
-                        'to_car': visits[i]['car_name'],
-                        'headway_min': diff,
-                        'time': visits[i]['arr_time']
-                    })
-                    visits[i]['headway_from_prev'] = diff
+                if car_id and car_id != 'ALL':
+                    order_by = 'ORDER BY CASE WHEN shift="day" THEN 0 ELSE 1 END, stop_no ASC'
+                elif shift == 'night':
+                    order_by = 'ORDER BY (arr_min - 1175 + 1440) % 1440 ASC'
+                elif shift == 'day':
+                    order_by = 'ORDER BY arr_min ASC'
                 else:
-                    visits[i]['headway_from_prev'] = 0
+                    order_by = 'ORDER BY (CASE WHEN shift="day" THEN arr_min WHEN shift="night" AND arr_min >= 455 THEN arr_min ELSE arr_min + 1440 END) ASC'
 
-            if visits:
-                visits[0]['headway_from_prev'] = 0
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    cnt = conn.execute(
+                        "SELECT COUNT(*) FROM plan_schedules WHERE year_month=? AND plan_code=?", (ym, plan_code)
+                    ).fetchone()[0]
+                    if cnt > 0:
+                        w_sql = (" AND " + " AND ".join(extra_where)) if extra_where else ""
+                        rows = conn.execute(
+                            f"SELECT * FROM plan_schedules WHERE year_month=? AND plan_code=? {w_sql} {order_by}",
+                            [ym, plan_code] + params,
+                        ).fetchall()
+                    else:
+                        w_sql = (" WHERE " + " AND ".join(extra_where)) if extra_where else ""
+                        rows = conn.execute(
+                            f"SELECT * FROM {table} {w_sql} {order_by}", params
+                        ).fetchall()
+                    return self.send_json([dict(r) for r in rows])
+                finally:
+                    conn.close()
 
-            avg_hw = round(sum(h['headway_min'] for h in headways) / len(headways), 1) if headways else 0
-            min_hw = min((h['headway_min'] for h in headways), default=0)
-            max_hw = max((h['headway_min'] for h in headways), default=0)
+            if path == '/api/fab_analysis':
+                table = qs.get('table', ['schedules'])[0]
+                _validate_table_param(table, allow_actual=True)
+                ym, date_str = _resolve_legacy_month(qs)
+                fab_code = qs.get('fab', ['ALL'])[0]
+                shift = qs.get('shift', ['all'])[0]
+                if table == 'actual':
+                    base_table = qs.get('base_table', ['schedules_plan3'])[0]
+                    _validate_table_param(base_table)
+                    return self.send_json(
+                        get_actual_fab_analysis(
+                            DB_PATH, date_str=date_str, fab_code=fab_code, shift=shift,
+                            base_table=base_table, year_month=ym,
+                        )
+                    )
+                plan_code = TABLE_TO_PLAN[table]
+                extra = ["is_break = 0"]
+                params = []
+                if fab_code != 'ALL':
+                    extra.append("fab_code = ?")
+                    params.append(fab_code)
+                if shift != 'all':
+                    extra.append("shift = ?")
+                    params.append(shift)
+                if shift == 'day':
+                    order_by = 'ORDER BY arr_min ASC'
+                elif shift == 'night':
+                    order_by = 'ORDER BY (arr_min - 1175 + 1440) % 1440 ASC'
+                else:
+                    order_by = 'ORDER BY (CASE WHEN shift="day" THEN arr_min WHEN shift="night" AND arr_min >= 455 THEN arr_min ELSE arr_min + 1440 END) ASC'
 
-            # Cars breakdown
-            cars_count = {}
-            for v in visits:
-                cars_count[v['car_name']] = cars_count.get(v['car_name'], 0) + 1
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    cnt = conn.execute(
+                        "SELECT COUNT(*) FROM plan_schedules WHERE year_month=? AND plan_code=?", (ym, plan_code)
+                    ).fetchone()[0]
+                    if cnt > 0:
+                        rows = conn.execute(
+                            f"SELECT * FROM plan_schedules WHERE year_month=? AND plan_code=? AND {' AND '.join(extra)} {order_by}",
+                            [ym, plan_code] + params,
+                        ).fetchall()
+                    else:
+                        rows = conn.execute(
+                            f"SELECT * FROM {table} WHERE {' AND '.join(extra)} {order_by}", params
+                        ).fetchall()
+                    visits = [dict(r) for r in rows]
+                finally:
+                    conn.close()
 
-            # Mode breakdown
-            mode_count = {}
-            for v in visits:
-                m = '專車' if '專車' in v['mode'] else ('環廠' if '環廠' in v['mode'] or '小環' in v['mode'] else '外廠/其他')
-                mode_count[m] = mode_count.get(m, 0) + 1
+                last_dep_by_fab: Dict[str, int] = {}
+                for v in visits:
+                    fc = v['fab_code']
+                    if fc in last_dep_by_fab:
+                        gap = v['arr_min'] - last_dep_by_fab[fc]
+                        if gap < 0:
+                            gap += 1440
+                        v['headway_mins'] = gap
+                    else:
+                        v['headway_mins'] = None
+                    last_dep_by_fab[fc] = v['arr_min']
+                return self.send_json(visits)
 
-            total_cap = sum(v['capacity_batches'] for v in visits)
+            if path == '/api/summary':
+                table = qs.get('table', ['schedules'])[0]
+                _validate_table_param(table, allow_actual=True)
+                ym, date_str = _resolve_legacy_month(qs)
+                if table == 'actual':
+                    base_table = qs.get('base_table', ['schedules_plan3'])[0]
+                    _validate_table_param(base_table)
+                    shift = qs.get('shift', ['all'])[0]
+                    act_rows = get_actual_schedules(
+                        DB_PATH, date_str=date_str, shift=shift, base_table=base_table, year_month=ym
+                    )
+                    by_car_s: Dict[str, Any] = {}
+                    for ar in act_rows:
+                        cid = ar['car_id']
+                        entry = by_car_s.setdefault(cid, {
+                            'car_id': cid, 'car_name': ar['car_name'],
+                            'day_cap': 0, 'night_cap': 0, 'total_cap': 0,
+                            'active_stops': 0, 'break_stops': 0,
+                        })
+                        if ar.get('is_break') == 1:
+                            entry['break_stops'] += 1
+                        else:
+                            entry['active_stops'] += 1
+                            cap = int(ar.get('capacity_batches') or 0)
+                            if str(ar.get('shift', '')).lower() == 'day':
+                                entry['day_cap'] += cap
+                            else:
+                                entry['night_cap'] += cap
+                            entry['total_cap'] += cap
+                    return self.send_json(sorted(by_car_s.values(), key=lambda x: x['car_id']))
+                plan_code = TABLE_TO_PLAN[table]
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    cnt = conn.execute(
+                        "SELECT COUNT(*) FROM plan_schedules WHERE year_month=? AND plan_code=?", (ym, plan_code)
+                    ).fetchone()[0]
+                    if cnt > 0:
+                        rows = conn.execute(
+                            """
+                            SELECT car_id, car_name,
+                                   SUM(CASE WHEN shift='day' AND is_break=0 THEN capacity_batches ELSE 0 END) as day_cap,
+                                   SUM(CASE WHEN shift='night' AND is_break=0 THEN capacity_batches ELSE 0 END) as night_cap,
+                                   SUM(CASE WHEN is_break=0 THEN capacity_batches ELSE 0 END) as total_cap,
+                                   SUM(CASE WHEN is_break=0 THEN 1 ELSE 0 END) as active_stops,
+                                   SUM(is_break) as break_stops
+                            FROM plan_schedules WHERE year_month=? AND plan_code=? AND car_id != 'Car_U' GROUP BY car_id ORDER BY car_id
+                            """,
+                            (ym, plan_code),
+                        ).fetchall()
+                    else:
+                        rows = conn.execute(
+                            f"""
+                            SELECT car_id, car_name,
+                                   SUM(CASE WHEN shift='day' AND is_break=0 THEN capacity_batches ELSE 0 END) as day_cap,
+                                   SUM(CASE WHEN shift='night' AND is_break=0 THEN capacity_batches ELSE 0 END) as night_cap,
+                                   SUM(CASE WHEN is_break=0 THEN capacity_batches ELSE 0 END) as total_cap,
+                                   SUM(CASE WHEN is_break=0 THEN 1 ELSE 0 END) as active_stops,
+                                   SUM(is_break) as break_stops
+                            FROM {table} WHERE car_id != 'Car_U' GROUP BY car_id ORDER BY car_id
+                            """
+                        ).fetchall()
+                    return self.send_json([dict(r) for r in rows])
+                finally:
+                    conn.close()
 
-            # Distinct destinations from this fab
-            destinations = list(set(v['dest_fab'] for v in visits if v['dest_fab']))
+            if path == '/api/od_matrix':
+                table = qs.get('table', ['schedules'])[0]
+                _validate_table_param(table, allow_actual=True)
+                shift = qs.get('shift', ['all'])[0].lower()
+                ym, date_str = _resolve_legacy_month(qs)
+                if table == 'actual':
+                    base_table = qs.get('base_table', ['schedules_plan3'])[0]
+                    _validate_table_param(base_table)
+                    eval_res = evaluate_actual_operations(
+                        DB_PATH, date_str=date_str, shift=shift, table_name=base_table, year_month=ym
+                    )
+                    corridors = eval_res.get('corridors', eval_res.get('corridor_results', []))
+                    dem_rows = [
+                        {
+                            'from_fab': c.get('from_fab', ''),
+                            'to_fab': c.get('to_fab', ''),
+                            'demand_batches': c.get('nominal_demand', c.get('demand', 0)),
+                            'capacity': c.get('capacity', 0),
+                            'utilization': c.get('utilization', 0.0),
+                        }
+                        for c in corridors
+                    ]
+                    return self.send_json({'year_month': ym, 'shift': shift, 'demands': dem_rows, 'matrix': {}})
+                plan_code = TABLE_TO_PLAN[table]
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    cnt = conn.execute(
+                        "SELECT COUNT(*) FROM plan_schedules WHERE year_month=? AND plan_code=?", (ym, plan_code)
+                    ).fetchone()[0]
+                    shift_clause = " AND shift=?" if shift in ('day', 'night') else ""
+                    shift_args = [shift] if shift in ('day', 'night') else []
+                    src_rows = (
+                        conn.execute(
+                            f"SELECT * FROM plan_schedules WHERE year_month=? AND plan_code=? AND is_break=0 AND car_id != 'Car_U'{shift_clause}",
+                            [ym, plan_code] + shift_args,
+                        ).fetchall()
+                        if cnt > 0
+                        else conn.execute(
+                            f"SELECT * FROM {table} WHERE is_break=0 AND car_id != 'Car_U'{shift_clause}",
+                            shift_args,
+                        ).fetchall()
+                    )
+                    dem_rows = [
+                        dict(r) for r in conn.execute(
+                            "SELECT * FROM demand_matrix WHERE year_month=?", (ym,)
+                        ).fetchall()
+                    ]
+                    fabs_meta = {r['code']: dict(r) for r in conn.execute("SELECT * FROM fabs").fetchall()}
+                finally:
+                    conn.close()
 
-            fleet_status = {}
-            for cid in ['Car_A', 'Car_B', 'Car_C', 'Car_D', 'Car_E', 'Car_U']:
-                cname = cid.replace('_', ' ')
-                is_act = (cid != 'Car_U')
-                fleet_status[cname] = {
-                    'is_active': is_act,
-                    'day_active': is_act,
-                    'night_active': is_act,
-                    'visits_here': cars_count.get(cname, 0)
+                key_fabs = ['FAB8AB', 'FAB8CD', 'FAB8E', 'FAB8F', 'FAB8S', '嘉晶篤行', '嘉晶創新']
+                mat_acc: Dict[str, Dict[str, Any]] = {
+                    f1: {f2: {'trips': 0, 'capacity': 0, 'cars': set(), 'dep_events': []} for f2 in key_fabs}
+                    for f1 in key_fabs
                 }
+                cap_map: Dict[Tuple[str, str], int] = {}
+                for sr in src_rows:
+                    rd = dict(sr)
+                    r_shift = rd['shift']
+                    dep_min = int(rd['dep_min'])
+                    t_tl = dep_min + (1440 if r_shift == 'night' and dep_min < 720 else 0)
+                    for orig, dest, b in parse_od_pairs(rd):
+                        cap_map[(orig, dest)] = cap_map.get((orig, dest), 0) + b
+                        if orig in mat_acc and dest in mat_acc[orig] and orig != dest:
+                            mat_acc[orig][dest]['trips'] += 1
+                            mat_acc[orig][dest]['capacity'] += b
+                            mat_acc[orig][dest]['cars'].add(rd['car_name'])
+                            mat_acc[orig][dest]['dep_events'].append({
+                                't': t_tl, 'dep_time': rd['dep_time'],
+                                'car': rd['car_name'], 'cap': b, 'shift': r_shift,
+                            })
 
-            conn.close()
-            return self.send_json({
-                'fab_code': fab_code,
-                'shift': shift,
-                'total_visits': len(visits),
-                'visits': visits,
-                'headways': headways,
-                'avg_headway_min': avg_hw,
-                'expected_wait_min': round(avg_hw / 2, 1) if avg_hw > 0 else 0,
-                'min_headway_min': min_hw,
-                'max_headway_min': max_hw,
-                'total_capacity': total_cap,
-                'cars_count': cars_count,
-                'mode_count': mode_count,
-                'destinations': destinations,
-                'fleet_status': fleet_status
-            })
-
-        elif path == '/api/summary':
-            conn = get_db_connection()
-            tbl = params.get('table', ['schedules'])[0]
-            if tbl not in ['schedules', 'schedules_plan2', 'schedules_plan3']:
-                tbl = 'schedules'
-            shift = params.get('shift', ['day'])[0]
-            fabs = [dict(r) for r in conn.execute('SELECT * FROM fabs ORDER BY code').fetchall()]
-
-            summary_rows = []
-            for f in fabs:
-                code = f['code']
-                
-                # Filter schedules
-                sched_q = f"SELECT * FROM {tbl} WHERE fab_code = ? AND is_break = 0 AND car_id != 'Car_U'"
-                args = [code]
-                if shift != 'all':
-                    sched_q += ' AND shift = ?'
-                    args.append(shift)
-                sched_q += ' ORDER BY arr_min ASC'
-
-                visits = [dict(r) for r in conn.execute(sched_q, args).fetchall()]
-
-                # Calculate headways
-                hw_list = []
-                for i in range(1, len(visits)):
-                    d = visits[i]['arr_min'] - visits[i-1]['arr_min']
-                    if d >= 0:
-                        hw_list.append(d)
-
-                avg_hw = round(sum(hw_list) / len(hw_list), 1) if hw_list else 0
-                min_hw = min(hw_list, default=0)
-                max_hw = max(hw_list, default=0)
-
-                # Consult / Cross-Fab OD connections count
-                od_q = f'''
-                    SELECT count(*) FROM {tbl}
-                    WHERE (fab_code = ? OR origin_fab = ? OR dest_fab LIKE ?) AND is_break = 0 AND car_id != 'Car_U'
-                '''
-                od_args = [code, code, f'%{code}%']
-                if shift != 'all':
-                    od_q += ' AND shift = ?'
-                    od_args.append(shift)
-                consult_cnt = conn.execute(od_q, od_args).fetchone()[0]
-
-                # Total Capacity
-                total_cap = sum(v['capacity_batches'] for v in visits)
-
-                # Cars serving
-                cars = sorted(list(set(v['car_name'] for v in visits)))
-
-                summary_rows.append({
-                    'fab_code': code,
-                    'fab_name': f['name'],
-                    'display_name': f['display_name'],
-                    'color': f['color'],
-                    'visits_count': len(visits),
-                    'departure_count': len(visits),
-                    'consult_count': consult_cnt,
-                    'avg_wait_min': avg_hw,
-                    'expected_wait_min': round(avg_hw / 2, 1) if avg_hw > 0 else 0,
-                    'min_wait_min': min_hw,
-                    'max_wait_min': max_hw,
-                    'total_capacity': total_cap,
-                    'demand_out_24h': f.get('demand_out_24h', 0),
-                    'demand_in_24h': f.get('demand_in_24h', 0),
-                    'demand_excel_sum': f.get('demand_excel_sum', 0),
-                    'cars_serving': ', '.join(cars)
+                dem_lookup = {(d['from_fab'], d['to_fab']): d for d in dem_rows}
+                period_mins = 1440 if shift == 'all' else 720
+                res_matrix: Dict[str, Dict[str, Any]] = {}
+                for f1 in key_fabs:
+                    res_matrix[f1] = {}
+                    for f2 in key_fabs:
+                        d_info = dem_lookup.get((f1, f2), {})
+                        d_24h = d_info.get('demand_batches', 0)
+                        d_sh = d_info.get('demand_shift_batches', d_24h // 2)
+                        bench = d_24h if shift == 'all' else d_sh
+                        cell = mat_acc[f1][f2]
+                        events = sorted(cell['dep_events'], key=lambda x: x['t'])
+                        t_list = [e['t'] for e in events]
+                        hws = [t_list[i] - t_list[i - 1] for i in range(1, len(t_list))]
+                        if len(t_list) >= 2 and (t_list[0] + period_mins - t_list[-1]) >= 0:
+                            hws.append(t_list[0] + period_mins - t_list[-1])
+                        elif len(t_list) == 1:
+                            hws = [period_mins]
+                        cap_v = cell['capacity']
+                        res_matrix[f1][f2] = {
+                            'trips': cell['trips'],
+                            'capacity': cap_v,
+                            'cars': sorted(cell['cars']),
+                            'demand': bench,
+                            'demand_24h': d_24h,
+                            'utilization': round(bench / cap_v * 100, 1) if cap_v > 0 else (0.0 if bench == 0 else 999.0),
+                            'avg_headway_mins': round(sum(hws) / len(hws), 1) if hws else 0.0,
+                            'avg_wait_mins': round(sum(hws) / len(hws) / 2.0, 1) if hws else 0.0,
+                        }
+                return self.send_json({
+                    'year_month': ym,
+                    'shift': shift,
+                    'matrix': res_matrix,
+                    'demands': dem_rows,
+                    'fabs': fabs_meta,
                 })
 
-            conn.close()
-            return self.send_json(summary_rows)
+            if path == '/api/car_od_summary':
+                car_id = qs.get('car_id', ['ALL'])[0]
+                shift = qs.get('shift', ['all'])[0].lower()
+                table = qs.get('table', ['schedules'])[0]
+                _validate_table_param(table, allow_actual=True)
+                ym, date_str = _resolve_legacy_month(qs)
 
-        elif path == '/api/od_matrix':
-            conn = get_db_connection()
-            tbl = params.get('table', ['schedules'])[0]
-            if tbl not in ['schedules', 'schedules_plan2', 'schedules_plan3']:
-                tbl = 'schedules'
-            shift = params.get('shift', ['day'])[0]
-
-            # Standard fabs for OD
-            key_fabs = ['FAB8AB', 'FAB8CD', 'FAB8E', 'FAB8F', 'FAB8S', '嘉晶篤行', '嘉晶創新']
-            matrix = {f1: {f2: {'trips': 0, 'capacity': 0, 'cars': set(), 'dep_events': []} for f2 in key_fabs} for f1 in key_fabs}
-
-            q = f"SELECT * FROM {tbl} WHERE is_break = 0 AND car_id != 'Car_U'"
-            args = []
-            if shift != 'all':
-                q += ' AND shift = ?'
-                args.append(shift)
-
-            rows = [dict(r) for r in conn.execute(q, args).fetchall()]
-            for r in rows:
-                car = r['car_name']
-                dep_min = r['dep_min']
-                r_shift = r['shift']
-                t_timeline = dep_min
-                if shift == 'all' and r_shift == 'night' and dep_min < 12 * 60:
-                    t_timeline = dep_min + 1440
-                elif shift == 'night' and dep_min < 12 * 60:
-                    t_timeline = dep_min + 1440
-
-                for orig, target, cap_each in parse_od_pairs(r):
-                    if orig in matrix and target in matrix[orig] and orig != target:
-                        matrix[orig][target]['trips'] += 1
-                        matrix[orig][target]['capacity'] += cap_each
-                        matrix[orig][target]['cars'].add(car)
-                        matrix[orig][target]['dep_events'].append({
-                            't': t_timeline,
-                            'dep_time': r['dep_time'],
-                            'car': car,
-                            'cap': cap_each,
-                            'shift': r_shift
-                        })
-
-            # Fetch demand_matrix and fabs demand metadata
-            demands = [dict(r) for r in conn.execute('SELECT * FROM demand_matrix').fetchall()]
-            demand_lookup = {(d['from_fab'], d['to_fab']): d for d in demands}
-            fabs_meta = {r['code']: dict(r) for r in conn.execute('SELECT * FROM fabs').fetchall()}
-
-            period_mins = 1440 if shift == 'all' else 720
-
-            # Convert sets to lists and attach benchmark demand, utilization, and waiting time
-            res = {}
-            for f1 in key_fabs:
-                res[f1] = {}
-                for f2 in key_fabs:
-                    d_info = demand_lookup.get((f1, f2), {})
-                    d_24h = d_info.get('demand_batches', 0)
-                    d_shift = d_info.get('demand_shift_batches', d_24h // 2)
-                    cell_m = matrix[f1][f2]
-                    events = sorted(cell_m['dep_events'], key=lambda x: x['t'])
-                    t_list = [e['t'] for e in events]
-                    hws = []
-                    if len(t_list) >= 2:
-                        for i in range(1, len(t_list)):
-                            hws.append(t_list[i] - t_list[i - 1])
-                        wrap_hw = (t_list[0] + period_mins) - t_list[-1]
-                        if wrap_hw >= 0:
-                            hws.append(wrap_hw)
-                    elif len(t_list) == 1:
-                        hws = [period_mins]
-
-                    avg_hw = round(sum(hws) / len(hws), 1) if hws else 0.0
-                    unif_wait = round(avg_hw / 2.0, 1) if avg_hw > 0 else 0.0
-                    total_h = sum(hws) if hws else 0
-                    exact_wait = round(sum(0.5 * (h ** 2) for h in hws) / total_h, 1) if total_h > 0 else 0.0
-                    min_hw = min(hws) if hws else 0
-                    max_hw = max(hws) if hws else 0
-
-                    res[f1][f2] = {
-                        'trips': cell_m['trips'],
-                        'capacity': cell_m['capacity'],
-                        'cars': sorted(list(cell_m['cars'])),
-                        'demand_24h': d_24h,
-                        'demand_shift': d_shift,
-                        'avg_headway_min': avg_hw,
-                        'expected_wait_min': unif_wait,
-                        'exact_wait_min': exact_wait,
-                        'min_headway_min': min_hw,
-                        'max_headway_min': max_hw,
-                        'dep_schedule': [f"{e['dep_time']}({e['car'].replace('Car ', '')}:{e['cap']})" for e in events if (shift != 'all' or e['shift'] == 'day')]
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    dem_rows = conn.execute(
+                        "SELECT from_fab, to_fab, demand_batches, demand_shift_batches FROM demand_matrix WHERE year_month = ?",
+                        (ym,),
+                    ).fetchall()
+                    demand_lookup = {
+                        (r['from_fab'], r['to_fab']): {
+                            'demand_batches': int(r['demand_batches'] or 0),
+                            'demand_shift_batches': int(r['demand_shift_batches'] or (int(r['demand_batches'] or 0) // 2)),
+                        }
+                        for r in dem_rows
                     }
 
-            conn.close()
-            return self.send_json({
-                'matrix': res,
-                'fabs': key_fabs,
-                'demands': demands,
-                'fabs_meta': fabs_meta
-            })
+                    if table == 'actual':
+                        base_table = qs.get('base_table', ['schedules_plan3'])[0]
+                        _validate_table_param(base_table)
+                        rows = get_actual_schedules(
+                            DB_PATH, date_str=date_str, shift=shift, base_table=base_table, year_month=ym
+                        )
+                    else:
+                        plan_code = TABLE_TO_PLAN[table]
+                        cnt = conn.execute(
+                            "SELECT COUNT(*) FROM plan_schedules WHERE year_month=? AND plan_code=?", (ym, plan_code)
+                        ).fetchone()[0]
+                        if cnt > 0:
+                            raw_rows = conn.execute(
+                                "SELECT * FROM plan_schedules WHERE year_month=? AND plan_code=? ORDER BY car_id, shift, stop_no",
+                                (ym, plan_code),
+                            ).fetchall()
+                        else:
+                            raw_rows = conn.execute(
+                                f"SELECT * FROM {table} ORDER BY car_id, shift, stop_no"
+                            ).fetchall()
+                        rows = [dict(r) for r in raw_rows]
+                finally:
+                    conn.close()
 
-        elif path == '/api/car_od_summary':
-            conn = get_db_connection()
-            tbl = params.get('table', ['schedules'])[0]
-            if tbl not in ['schedules', 'schedules_plan2', 'schedules_plan3']:
-                tbl = 'schedules'
-            car_id = params.get('car_id', ['Car_B'])[0]
-            shift = params.get('shift', ['day'])[0]
-            key_fabs = ['FAB8AB', 'FAB8CD', 'FAB8E', 'FAB8F', 'FAB8S', '嘉晶篤行', '嘉晶創新']
+                rows = [
+                    r for r in rows
+                    if (car_id == 'ALL' or r.get('car_id') == car_id)
+                    and (shift == 'all' or str(r.get('shift', '')).lower() == shift)
+                ]
+                rows.sort(key=lambda r: (
+                    str(r.get('car_id', '')),
+                    0 if str(r.get('shift', '')).lower() == 'day' else 1,
+                    int(r.get('stop_no') or 0),
+                ))
 
-            q = f"SELECT * FROM {tbl} WHERE car_id != 'Car_U'"
-            args = []
-            if car_id and car_id != 'ALL':
-                q += ' AND car_id = ?'
-                args.append(car_id)
-            if shift != 'all':
-                q += ' AND shift = ?'
-                args.append(shift)
-            q += ' ORDER BY car_id ASC, shift ASC, stop_no ASC'
-            rows = [dict(r) for r in conn.execute(q, args).fetchall()]
+                break_rows = [r for r in rows if int(r.get('is_break') or 0) == 1]
+                op_rows = [r for r in rows if int(r.get('is_break') or 0) == 0]
+                dep_rows = [r for r in op_rows if int(r.get('capacity_batches') or 0) > 0]
+                unload_rows = [r for r in op_rows if int(r.get('capacity_batches') or 0) == 0]
 
-            demands = [dict(r) for r in conn.execute('SELECT * FROM demand_matrix').fetchall()]
-            demand_lookup = {(d['from_fab'], d['to_fab']): d for d in demands}
+                direct_all = [r for r in op_rows if '專車' in str(r.get('mode') or '')]
+                direct_dep = [r for r in dep_rows if '專車' in str(r.get('mode') or '')]
+                loop_all = [r for r in op_rows if '專車' not in str(r.get('mode') or '')]
+                loop_dep = [r for r in dep_rows if '專車' not in str(r.get('mode') or '')]
 
-            total_stops = len(rows)
-            break_rows = [r for r in rows if r['is_break'] == 1]
-            op_rows = [r for r in rows if r['is_break'] == 0]
-            dep_rows = [r for r in op_rows if r['capacity_batches'] > 0]
-            unload_rows = [r for r in op_rows if r['capacity_batches'] == 0]
+                eff_direct_dep = [
+                    r for r in dep_rows
+                    if ('專車' in str(r.get('mode') or ''))
+                    or ('專車' in str(r.get('od_flow') or ''))
+                    or ('專車' in str(r.get('cargo_cmd') or ''))
+                ]
+                eff_direct_ids = {id(r) for r in eff_direct_dep}
+                eff_loop_dep = [r for r in dep_rows if id(r) not in eff_direct_ids]
 
-            direct_all = [r for r in op_rows if '專車' in r['mode']]
-            direct_dep = [r for r in dep_rows if '專車' in r['mode']]
-            loop_all = [r for r in op_rows if '專車' not in r['mode']]
-            loop_dep = [r for r in dep_rows if '專車' not in r['mode']]
+                meal_rows = [
+                    r for r in break_rows
+                    if r.get('fab_code') == '休息用餐' or ('休息' in str(r.get('mode') or ''))
+                ]
+                handover_rows = [
+                    r for r in break_rows
+                    if r.get('fab_code') == '交接整備' or ('交接' in str(r.get('mode') or ''))
+                ]
 
-            # Effective express trips (including loop terminal release / preload 48-batch express transitions)
-            eff_direct_dep = [r for r in dep_rows if ('專車' in r['mode'] or '專車' in (r['od_flow'] or '') or '專車' in (r['cargo_cmd'] or ''))]
-            eff_loop_dep = [r for r in dep_rows if r not in eff_direct_dep]
+                meal_mins = sum(int(r.get('dwell_mins') or 0) for r in meal_rows)
+                handover_mins = sum(int(r.get('dwell_mins') or 0) for r in handover_rows)
+                op_dwell_mins = sum(int(r.get('dwell_mins') or 0) for r in op_rows)
+                transit_mins = sum(int(r.get('transit_mins') or 0) for r in op_rows)
 
-            meal_rows = [r for r in break_rows if r['fab_code'] == '休息用餐' or '休息' in r['mode']]
-            handover_rows = [r for r in break_rows if r['fab_code'] == '交接整備' or '交接' in r['mode']]
+                direct_cap = sum(int(r.get('capacity_batches') or 0) for r in direct_dep)
+                loop_cap = sum(int(r.get('capacity_batches') or 0) for r in loop_dep)
+                total_cap = direct_cap + loop_cap
 
-            meal_mins = sum(r['dwell_mins'] for r in meal_rows)
-            handover_mins = sum(r['dwell_mins'] for r in handover_rows)
-            op_dwell_mins = sum(r['dwell_mins'] for r in op_rows)
-            transit_mins = sum(r['transit_mins'] for r in op_rows)
-
-            direct_cap = sum(r['capacity_batches'] for r in direct_dep)
-            loop_cap = sum(r['capacity_batches'] for r in loop_dep)
-            total_cap = direct_cap + loop_cap
-
-            od_map = {}
-            od_flow_records = 0
-            for r in dep_rows:
-                for orig, target, cap_each in parse_od_pairs(r):
-                    if orig in key_fabs and target in key_fabs and orig != target:
+                od_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+                od_flow_records = 0
+                for r in dep_rows:
+                    pairs = parse_od_pairs(r)
+                    for orig, target, cap_each in pairs:
                         od_flow_records += 1
-                        k = (orig, target)
-                        if k not in od_map:
-                            od_map[k] = {
+                        key = (orig, target)
+                        if key not in od_map:
+                            od_map[key] = {
                                 'from_fab': orig,
                                 'to_fab': target,
                                 'trips': 0,
                                 'capacity': 0,
                                 'modes': set(),
                                 'stops_day': [],
-                                'stops_all': []
                             }
-                        od_map[k]['trips'] += 1
-                        od_map[k]['capacity'] += cap_each
-                        od_map[k]['modes'].add(r['mode'])
-                        tag = f"#{r['stop_no']} {r['dep_time']}({r['mode']}:{cap_each}批)"
-                        if car_id == 'ALL':
-                            tag = f"{r['car_name'].replace('Car ', '')}#{r['stop_no']} {r['dep_time']}({cap_each}批)"
-                        od_map[k]['stops_all'].append(tag)
-                        if r['shift'] == 'day' or shift != 'all':
-                            od_map[k]['stops_day'].append(tag)
+                        od_map[key]['trips'] += 1
+                        od_map[key]['capacity'] += int(cap_each)
+                        od_map[key]['modes'].add(str(r.get('mode') or ''))
+                        if str(r.get('shift', '')).lower() == 'day' or shift != 'all':
+                            cname = str(r.get('car_name') or r.get('car_id') or '').replace('Car ', '')
+                            tag = (
+                                f"{cname}#{r.get('stop_no')} {r.get('dep_time')}({cap_each}批)"
+                                if car_id == 'ALL'
+                                else f"#{r.get('stop_no')} {r.get('dep_time')}({r.get('mode')}:{cap_each}批)"
+                            )
+                            od_map[key]['stops_day'].append(tag)
 
-            corridors = []
-            scale_to_24h = 2 if shift != 'all' else 1
-            for (o, d), v in sorted(od_map.items(), key=lambda x: (-x[1]['capacity'], x[0][0], x[0][1])):
-                d_info = demand_lookup.get((o, d), {})
-                d_24h = d_info.get('demand_batches', 0)
-                d_shift = d_info.get('demand_shift_batches', d_24h // 2)
-                d_bench = d_24h if shift == 'all' else d_shift
-                cap_24h_equiv = v['capacity'] * scale_to_24h
-                trips_24h_equiv = v['trips'] * scale_to_24h
-                corridors.append({
-                    'from_fab': o,
-                    'to_fab': d,
-                    'modes': sorted(list(v['modes'])),
-                    'trips': v['trips'],
-                    'capacity': v['capacity'],
-                    'trips_12h': v['trips'] if shift != 'all' else v['trips'] // 2,
-                    'cap_12h': v['capacity'] if shift != 'all' else v['capacity'] // 2,
-                    'trips_24h': trips_24h_equiv,
-                    'cap_24h': cap_24h_equiv,
-                    'car_share_pct': round(v['capacity'] / total_cap * 100, 1) if total_cap > 0 else 0.0,
-                    'demand_bench': d_bench,
-                    'demand_24h': d_24h,
-                    'demand_contribution_pct': round(v['capacity'] / d_bench * 100, 1) if d_bench > 0 else 0.0,
-                    'stops_detail': v['stops_day']
+                scale_to_24h = 2 if shift != 'all' else 1
+                corridors = []
+                for v in sorted(od_map.values(), key=lambda x: (-x['capacity'], x['from_fab'], x['to_fab'])):
+                    d_info = demand_lookup.get((v['from_fab'], v['to_fab']), {})
+                    d24 = int(d_info.get('demand_batches', 0))
+                    d_shift = int(d_info.get('demand_shift_batches', d24 // 2))
+                    d_bench = d24 if shift == 'all' else d_shift
+                    cap_v = v['capacity']
+                    corridors.append({
+                        'from_fab': v['from_fab'],
+                        'to_fab': v['to_fab'],
+                        'modes': sorted(v['modes']),
+                        'trips': v['trips'],
+                        'capacity': cap_v,
+                        'trips_12h': v['trips'] if shift != 'all' else (v['trips'] // 2),
+                        'cap_12h': cap_v if shift != 'all' else (cap_v // 2),
+                        'trips_24h': v['trips'] * scale_to_24h,
+                        'cap_24h': cap_v * scale_to_24h,
+                        'car_share_pct': round((cap_v / total_cap) * 1000) / 10 if total_cap > 0 else 0,
+                        'demand_bench': d_bench,
+                        'demand_24h': d24,
+                        'demand_contribution_pct': round((cap_v / d_bench) * 1000) / 10 if d_bench > 0 else 0,
+                        'stops_detail': v['stops_day'],
+                    })
+
+                return self.send_json({
+                    'car_id': car_id,
+                    'shift': shift,
+                    'year_month': ym,
+                    'total_stops': len(rows),
+                    'operating_stops': len(op_rows),
+                    'departing_stops': len(dep_rows),
+                    'unload_only_stops': len(unload_rows),
+                    'unload_stops_detail': [
+                        f"#{r.get('stop_no')} {r.get('fab_code')} ({r.get('time_range')})"
+                        for r in unload_rows
+                        if shift != 'all' or str(r.get('shift', '')).lower() == 'day'
+                    ],
+                    'break_stops': len(break_rows),
+                    'direct_mode_stops': len(direct_all),
+                    'direct_departing_trips': len(direct_dep),
+                    'direct_capacity': direct_cap,
+                    'eff_direct_trips': len(eff_direct_dep),
+                    'eff_direct_capacity': sum(int(r.get('capacity_batches') or 0) for r in eff_direct_dep),
+                    'loop_mode_stops': len(loop_all),
+                    'loop_departing_trips': len(loop_dep),
+                    'loop_capacity': loop_cap,
+                    'eff_loop_trips': len(eff_loop_dep),
+                    'eff_loop_capacity': sum(int(r.get('capacity_batches') or 0) for r in eff_loop_dep),
+                    'total_capacity': total_cap,
+                    'od_flow_records': od_flow_records,
+                    'meal_break_stops': len(meal_rows),
+                    'meal_break_mins': meal_mins,
+                    'meal_break_detail': [
+                        f"#{r.get('stop_no')} {r.get('time_range')} ({r.get('dwell_mins')}m)"
+                        for r in meal_rows
+                        if shift != 'all' or str(r.get('shift', '')).lower() == 'day'
+                    ],
+                    'handover_stops': len(handover_rows),
+                    'handover_mins': handover_mins,
+                    'handover_detail': [
+                        f"#{r.get('stop_no')} {r.get('time_range')} ({r.get('dwell_mins')}m)"
+                        for r in handover_rows
+                        if shift != 'all' or str(r.get('shift', '')).lower() == 'day'
+                    ],
+                    'total_break_mins': meal_mins + handover_mins,
+                    'operating_dwell_mins': op_dwell_mins,
+                    'transit_mins': transit_mins,
+                    'corridors': corridors,
                 })
 
-            conn.close()
-            return self.send_json({
-                'car_id': car_id,
-                'shift': shift,
-                'total_stops': total_stops,
-                'operating_stops': len(op_rows),
-                'departing_stops': len(dep_rows),
-                'unload_only_stops': len(unload_rows),
-                'unload_stops_detail': [f"#{r['stop_no']} {r['fab_code']} ({r['time_range']})" for r in unload_rows if (shift != 'all' or r['shift'] == 'day')],
-                'break_stops': len(break_rows),
-                'direct_mode_stops': len(direct_all),
-                'direct_departing_trips': len(direct_dep),
-                'direct_capacity': direct_cap,
-                'eff_direct_trips': len(eff_direct_dep),
-                'eff_direct_capacity': sum(r['capacity_batches'] for r in eff_direct_dep),
-                'loop_mode_stops': len(loop_all),
-                'loop_departing_trips': len(loop_dep),
-                'loop_capacity': loop_cap,
-                'eff_loop_trips': len(eff_loop_dep),
-                'eff_loop_capacity': sum(r['capacity_batches'] for r in eff_loop_dep),
-                'total_capacity': total_cap,
-                'od_flow_records': od_flow_records,
-                'meal_break_stops': len(meal_rows),
-                'meal_break_mins': meal_mins,
-                'meal_break_detail': [f"#{r['stop_no']} {r['time_range']} ({r['dwell_mins']}m)" for r in meal_rows if (shift != 'all' or r['shift'] == 'day')],
-                'handover_stops': len(handover_rows),
-                'handover_mins': handover_mins,
-                'handover_detail': [f"#{r['stop_no']} {r['time_range']} ({r['dwell_mins']}m)" for r in handover_rows if (shift != 'all' or r['shift'] == 'day')],
-                'total_break_mins': meal_mins + handover_mins,
-                'operating_dwell_mins': op_dwell_mins,
-                'transit_mins': transit_mins,
-                'corridors': corridors
-            })
+            if path == '/api/export_json':
+                table = qs.get('table', ['schedules'])[0]
+                _validate_table_param(table)
+                ym, _ = _resolve_legacy_month(qs)
+                plan_code = TABLE_TO_PLAN[table]
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    cnt = conn.execute(
+                        "SELECT COUNT(*) FROM plan_schedules WHERE year_month=? AND plan_code=?", (ym, plan_code)
+                    ).fetchone()[0]
+                    rows = (
+                        conn.execute(
+                            "SELECT * FROM plan_schedules WHERE year_month=? AND plan_code=? ORDER BY car_id, shift, stop_no",
+                            (ym, plan_code),
+                        ).fetchall()
+                        if cnt > 0
+                        else conn.execute(f"SELECT * FROM {table} ORDER BY car_id, shift, stop_no").fetchall()
+                    )
+                    return self.send_json([dict(r) for r in rows])
+                finally:
+                    conn.close()
 
-        elif path == '/api/export_json':
-            conn = get_db_connection()
-            data = {
-                'cars': [dict(r) for r in conn.execute("SELECT * FROM cars WHERE id != 'Car_U'").fetchall()],
-                'fabs': [dict(r) for r in conn.execute('SELECT * FROM fabs').fetchall()],
-                'schedules': [dict(r) for r in conn.execute("SELECT * FROM schedules").fetchall()],
-                'schedules_plan2': [dict(r) for r in conn.execute("SELECT * FROM schedules_plan2 WHERE car_id != 'Car_U'").fetchall()],
-                'schedules_plan3': [dict(r) for r in conn.execute("SELECT * FROM schedules_plan3").fetchall()],
-                'demand_matrix': [dict(r) for r in conn.execute('SELECT * FROM demand_matrix').fetchall()],
-                'driver_roster': [dict(r) for r in conn.execute('SELECT * FROM driver_roster').fetchall()],
-                'exported_at': datetime.now().isoformat()
-            }
-            conn.close()
-            return self.send_json(data)
+            if path == '/api/roster':
+                ym, _ = _resolve_legacy_month(qs)
+                raw_date = qs.get('date', [None])[0]
+                car_id = qs.get('car_id', [None])[0]
+                shift = qs.get('shift', [None])[0]
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    query = "SELECT * FROM driver_roster WHERE year_month = ?"
+                    params = [ym]
+                    if raw_date:
+                        if not DATE_RE.match(raw_date):
+                            raise BadRequestError(f"無效日期格式: {raw_date!r}")
+                        query += " AND date = ?"
+                        params.append(raw_date)
+                    if car_id and car_id != 'ALL':
+                        query += " AND car_id = ?"
+                        params.append(car_id)
+                    if shift and shift != 'all':
+                        query += " AND lower(shift) = ?"
+                        params.append(shift.lower())
+                    query += " ORDER BY date, shift, car_id"
+                    return self.send_json([dict(r) for r in conn.execute(query, params).fetchall()])
+                finally:
+                    conn.close()
 
-        elif path == '/api/roster':
-            conn = get_db_connection()
-            date = params.get('date', [None])[0]
-            shift = params.get('shift', [None])[0]
-            car_id = params.get('car_id', [None])[0]
-            driver = params.get('driver', [None])[0]
-            status = params.get('status', [None])[0]
+            if path == '/api/driver_stats':
+                ym, _ = _resolve_legacy_month(qs)
+                conn = sqlite3.connect(DB_PATH)
+                conn.row_factory = sqlite3.Row
+                try:
+                    rows = conn.execute(
+                        """
+                        SELECT driver, driver_type, COUNT(*) as total_shifts,
+                               SUM(CASE WHEN lower(shift)='day' THEN 1 ELSE 0 END) as day_shifts,
+                               SUM(CASE WHEN lower(shift)='night' THEN 1 ELSE 0 END) as night_shifts
+                        FROM driver_roster
+                        WHERE year_month = ? AND status = '執勤' AND driver IS NOT NULL
+                        GROUP BY driver ORDER BY total_shifts DESC
+                        """,
+                        (ym,),
+                    ).fetchall()
+                    return self.send_json([dict(r) for r in rows])
+                finally:
+                    conn.close()
 
-            query = 'SELECT * FROM driver_roster WHERE 1=1'
-            args = []
-            if date:
-                query += ' AND date = ?'
-                args.append(date)
-            if shift and shift != 'all':
-                query += ' AND (shift = ? OR shift_zh = ?)'
-                args.extend([shift, shift])
-            if car_id and car_id != 'ALL':
-                query += ' AND car_id = ?'
-                args.append(car_id)
-            if driver and driver != 'ALL':
-                query += ' AND driver LIKE ?'
-                args.append(f'%{driver}%')
-            if status and status != 'ALL':
-                query += ' AND status = ?'
-                args.append(status)
+            if path == '/api/monthly_trend':
+                base_table = qs.get('base_table', [qs.get('table', ['schedules_plan3'])[0]])[0]
+                _validate_table_param(base_table)
+                ym, _ = _resolve_legacy_month(qs)
+                return self.send_json(get_monthly_capacity_trend(DB_PATH, table_name=base_table, year_month=ym))
 
-            query += ' ORDER BY date ASC, shift ASC, car_id ASC'
-            rows = conn.execute(query, args).fetchall()
-            conn.close()
-            return self.send_json([dict(r) for r in rows])
+            if path == '/api/download_demand_template':
+                return self._handle_download_template()
 
-        elif path == '/api/driver_stats':
-            conn = get_db_connection()
-            rows = conn.execute("SELECT * FROM driver_roster WHERE status = '執勤'").fetchall()
-            conn.close()
-            from collections import Counter
-            all_shifts = [dict(r) for r in rows]
-            drivers = sorted(set(r['driver'] for r in all_shifts))
-            stats = []
-            for d in drivers:
-                d_shifts = [r for r in all_shifts if r['driver'] == d]
-                tot = len(d_shifts)
-                day = sum(1 for r in d_shifts if r['shift'] == 'Day')
-                night = sum(1 for r in d_shifts if r['shift'] == 'Night')
-                cars_cnt = Counter(r['car_name'] for r in d_shifts)
-                cars_str = ', '.join(f"{c}({cnt})" for c, cnt in cars_cnt.most_common())
-                top_car = cars_cnt.most_common(1)[0][0]
-                dtype = d_shifts[0]['driver_type']
-                stats.append({
-                    'driver': d, 'type': dtype, 'total': tot, 'day': day, 'night': night,
-                    'cars': cars_str, 'top_car': top_car, 'hours': tot * 12
-                })
-            stats.sort(key=lambda x: x['total'], reverse=True)
-            return self.send_json(stats)
+            return self.send_json({'error': 'API route not found'}, status=404)
 
-        elif path == '/api/monthly_trend':
-            try:
-                table = params.get('table', ['schedules'])[0]
-                if table not in ['schedules', 'schedules_plan2', 'schedules_plan3']:
-                    table = 'schedules'
-                res = get_monthly_capacity_trend(DB_PATH, table_name=table)
-                return self.send_json(res)
-            except Exception as e:
-                return self.send_json({'status': 'error', 'error': str(e)}, status=500)
+        except BadRequestError as e:
+            return self.send_json({'error': str(e)}, status=400)
+        except Exception as e:
+            return self.send_json({'error': str(e)}, status=500)
 
-        elif path == '/api/download_demand_template':
-            template_path = os.path.join(os.path.dirname(__file__), 'Demand_from_to.xlsx')
-            if not os.path.exists(template_path):
-                template_path = 'Demand_from_to.xlsx'
-            if os.path.exists(template_path):
-                with open(template_path, 'rb') as f:
-                    file_bytes = f.read()
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-                self.send_header('Content-Disposition', 'attachment; filename="Demand_from_to.xlsx"')
-                self.send_header('Content-Length', str(len(file_bytes)))
-                self.end_headers()
-                self.wfile.write(file_bytes)
-                return
-            else:
-                return self.send_json({'error': 'Template file Demand_from_to.xlsx not found'}, status=404)
+    # ------------------------------------------------------------------
+    # PUT Router
+    # ------------------------------------------------------------------
+    def do_PUT(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        try:
+            m_route = re.match(r'^/api/months/([^/]+)/(demand|calendar)$', path)
+            if m_route:
+                ym = _validate_ym_str(urllib.parse.unquote(m_route.group(1)))
+                sub = m_route.group(2)
+                if sub == 'demand':
+                    return self._handle_put_month_demand(ym, qs)
+                if sub == 'calendar':
+                    return self._handle_put_month_calendar(ym)
+            return self.send_json({'error': 'PUT route not found'}, status=404)
+        except BadRequestError as e:
+            return self.send_json({'error': str(e)}, status=400)
+        except RosterValidationError as e:
+            return self.send_json({'error': e.message, **e.details}, status=422)
+        except ValueError as e:
+            return self.send_json({'error': str(e)}, status=422)
+        except Exception as e:
+            return self.send_json({'error': str(e)}, status=500)
 
-        # Fallback to static files
-        return super().do_GET()
-
+    # ------------------------------------------------------------------
+    # POST Router
+    # ------------------------------------------------------------------
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
 
-        content_length = int(self.headers.get('Content-Length', 0))
-        content_type = self.headers.get('Content-Type', '')
-        raw_bytes = self.rfile.read(content_length) if content_length > 0 else b''
+        try:
+            if path == '/api/months':
+                return self._handle_post_months()
 
-        payload = {}
-        if 'application/json' in content_type:
+            m_route = re.match(r'^/api/months/([^/]+)/(demand|roster|schedule|optimize)$', path)
+            if m_route:
+                ym = _validate_ym_str(urllib.parse.unquote(m_route.group(1)))
+                sub = m_route.group(2)
+                if sub == 'demand':
+                    return self._handle_post_month_demand(ym, qs)
+                if sub == 'roster':
+                    return self._handle_post_month_roster(ym, qs)
+                if sub == 'schedule':
+                    return self._handle_post_month_schedule(ym)
+                if sub == 'optimize':
+                    return self._handle_post_month_optimize(ym)
+
+            if path == '/api/sql_query':
+                return self._handle_sql_query()
+
+            if path == '/api/login':
+                body = self._read_json_body()
+                return self.send_json({'status': 'success', 'token': 'mock-token', 'user': body.get('username', 'admin')})
+
+            if path == '/api/reload_db':
+                sync_db_exports(DB_PATH)
+                return self.send_json({'status': 'success', 'message': '已重新同步多月份 JSON / JS 快照'})
+
+            if path == '/api/upload_demand':
+                ym, _ = _resolve_legacy_month(qs)
+                return self._handle_post_month_demand(ym, qs)
+
+            if path == '/api/reoptimize':
+                ym, _ = _resolve_legacy_month(qs)
+                body = self._read_json_body()
+                table = body.get('table', 'schedules_plan3')
+                _validate_table_param(table)
+                p_code = TABLE_TO_PLAN[table]
+                if p_code == 'original':
+                    p_code = 'plan3'
+                if body.get('matrix'):
+                    raw_dict = {(k.split('->')[0], k.split('->')[1]): int(v) for k, v in body['matrix'].items() if '->' in k}
+                    import_demand_to_db(raw_dict, DB_PATH, year_month=ym, source_file='api_reoptimize')
+                res = optimize_month(DB_PATH, ym, plan_code=p_code)
+                if not res.get('feasible'):
+                    return self.send_json(res, status=422)
+                return self.send_json(res)
+
+            if path == '/api/reset_demand':
+                ym, _ = _resolve_legacy_month(qs)
+                xlsx_path = os.path.join(BASE_DIR, 'Demand_from_to.xlsx')
+                parsed_res = parse_demand_excel(xlsx_path)
+                import_demand_to_db(parsed_res, DB_PATH, year_month=ym, source_file='Demand_from_to.xlsx')
+                res = optimize_month(DB_PATH, ym, plan_code='both')
+                return self.send_json(res)
+
+            return self.send_json({'error': 'POST route not found'}, status=404)
+
+        except BadRequestError as e:
+            return self.send_json({'error': str(e)}, status=400)
+        except RosterValidationError as e:
+            return self.send_json({'error': e.message, **e.details}, status=422)
+        except ValueError as e:
+            return self.send_json({'error': str(e)}, status=400)
+        except Exception as e:
+            return self.send_json({'error': str(e)}, status=500)
+
+    # ------------------------------------------------------------------
+    # Multi-Month Endpoint Handlers
+    # ------------------------------------------------------------------
+    def _handle_get_months(self):
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            mp_rows = conn.execute("SELECT * FROM monthly_plans ORDER BY year_month").fetchall()
+            out = []
+            for r in mp_rows:
+                ym = r['year_month']
+                tot_dem = conn.execute(
+                    "SELECT COALESCE(SUM(demand_batches), 0) FROM demand_matrix WHERE year_month=?", (ym,)
+                ).fetchone()[0]
+                susp_cnt = conn.execute(
+                    "SELECT COUNT(*) FROM daily_ops_calendar WHERE year_month=? AND ops_mode='planned_suspend'", (ym,)
+                ).fetchone()[0]
+                snap = conn.execute(
+                    "SELECT overall_score, verdict, hard_pass_count FROM audit_snapshots WHERE year_month=? AND plan_code=? ORDER BY id DESC LIMIT 1",
+                    (ym, r['active_plan'] or 'plan3'),
+                ).fetchone()
+                try:
+                    pmap = json.loads(r['plate_map_json'] or '{}')
+                except Exception:
+                    pmap = {}
+                out.append({
+                    'year_month': ym,
+                    'days_in_month': r['days_in_month'],
+                    'status': r['status'],
+                    'active_plan': r['active_plan'],
+                    'lot_size': r['lot_size'],
+                    'plate_map': pmap,
+                    'total_demand_24h': int(tot_dem),
+                    'planned_suspend_days': int(susp_cnt),
+                    'latest_score': snap['overall_score'] if snap else None,
+                    'hard_pass_count': snap['hard_pass_count'] if snap else None,
+                    'verdict': snap['verdict'] if snap else None,
+                    'notes': r['notes'] or '',
+                })
+            return self.send_json({'months': out, 'default_month': _get_default_month(conn)})
+        finally:
+            conn.close()
+
+    def _handle_post_months(self):
+        body = self._read_json_body()
+        ym = _validate_ym_str(str(body.get('year_month', '')).strip())
+        clone_from = body.get('clone_from')
+        if clone_from is not None:
+            clone_from = _validate_ym_str(str(clone_from).strip())
+        notes = str(body.get('notes', '') or '')
+
+        year, month = map(int, ym.split('-'))
+        days_in_month = calendar.monthrange(year, month)[1]
+        dates = [f"{ym}-{d:02d}" for d in range(1, days_in_month + 1)]
+
+        conn = sqlite3.connect(DB_PATH, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            if _month_exists(conn, ym):
+                raise BadRequestError(f"月份 {ym} 已存在，不可重複建檔")
+
+            plate_map_json = json.dumps({
+                'Car_A': 'KPC-6593', 'Car_B': 'KPC-6586', 'Car_C': 'KPC-6588',
+                'Car_D': 'KPA-7309', 'Car_E': 'KPC-6131', 'Car_U': 'RGE-2107',
+            }, ensure_ascii=False)
+            lot_size = int(body.get('lot_size', 22))
+            src_dem = []
+            src_raw = None
+
+            if clone_from:
+                src_mp = conn.execute("SELECT * FROM monthly_plans WHERE year_month=?", (clone_from,)).fetchone()
+                if src_mp is None:
+                    return self.send_json({'error': f'來源月份 {clone_from} 不存在'}, status=404)
+                plate_map_json = src_mp['plate_map_json'] or plate_map_json
+                lot_size = src_mp['lot_size'] or lot_size
+                src_dem = conn.execute(
+                    "SELECT from_fab, to_fab, demand_batches, demand_shift_batches FROM demand_matrix WHERE year_month=?",
+                    (clone_from,),
+                ).fetchall()
+                src_raw = conn.execute(
+                    "SELECT * FROM demand_raw_inputs WHERE year_month=?", (clone_from,)
+                ).fetchone()
+
+            conn.execute("BEGIN IMMEDIATE")
             try:
-                payload = json.loads(raw_bytes.decode('utf-8'))
+                conn.execute(
+                    """
+                    INSERT INTO monthly_plans
+                    (year_month, days_in_month, status, active_plan, lot_size, plate_map_json, notes, created_at, updated_at)
+                    VALUES (?, ?, 'draft', 'plan3', ?, ?, ?, datetime('now'), datetime('now'))
+                    """,
+                    (ym, days_in_month, lot_size, plate_map_json, notes),
+                )
+                conn.executemany(
+                    "INSERT INTO daily_ops_calendar (year_month, date, ops_mode, note, updated_at) VALUES (?, ?, 'normal', '', datetime('now'))",
+                    [(ym, d) for d in dates],
+                )
+                if src_dem:
+                    conn.executemany(
+                        "INSERT INTO demand_matrix (year_month, from_fab, to_fab, demand_batches, demand_shift_batches) VALUES (?, ?, ?, ?, ?)",
+                        [(ym, r['from_fab'], r['to_fab'], r['demand_batches'], r['demand_shift_batches']) for r in src_dem],
+                    )
+                if src_raw:
+                    conn.execute(
+                        """
+                        INSERT INTO demand_raw_inputs
+                        (year_month, input_format, lot_size, raw_matrix_json, outer_quotas_json, total_raw_lots, total_24h_batches, source_file, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                        """,
+                        (
+                            ym, src_raw['input_format'], src_raw['lot_size'],
+                            src_raw['raw_matrix_json'], src_raw['outer_quotas_json'],
+                            src_raw['total_raw_lots'], src_raw['total_24h_batches'],
+                            f"cloned_from_{clone_from}",
+                        ),
+                    )
+                conn.execute("COMMIT")
             except Exception:
-                payload = {}
-        elif not content_type or 'form-urlencoded' in content_type:
+                conn.execute("ROLLBACK")
+                raise
+        finally:
+            conn.close()
+
+        _async_sync_db_exports()
+        return self.send_json(
+            {
+                'status': 'created',
+                'year_month': ym,
+                'days_in_month': days_in_month,
+                'cloned_from': clone_from,
+                'total_demand_24h': sum(r['demand_batches'] for r in src_dem) if src_dem else 0,
+            },
+            status=201,
+        )
+
+    def _handle_get_month_demand(self, ym: str, qs: Dict[str, List[str]]):
+        fmt = qs.get('format', ['matrix'])[0].lower()
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+            dem_rows = [
+                dict(r) for r in conn.execute(
+                    "SELECT from_fab, to_fab, demand_batches, demand_shift_batches FROM demand_matrix WHERE year_month=? ORDER BY demand_batches DESC",
+                    (ym,),
+                ).fetchall()
+            ]
+            raw_row = conn.execute("SELECT * FROM demand_raw_inputs WHERE year_month=?", (ym,)).fetchone()
+            fabs = [dict(r) for r in conn.execute("SELECT * FROM fabs ORDER BY code").fetchall()]
+        finally:
+            conn.close()
+
+        total_24h = sum(r['demand_batches'] for r in dem_rows)
+        matrix_nested: Dict[str, Dict[str, int]] = {f: {t: 0 for t in STANDARD_FABS} for f in STANDARD_FABS}
+        for r in dem_rows:
+            if r['from_fab'] in matrix_nested and r['to_fab'] in matrix_nested[r['from_fab']]:
+                matrix_nested[r['from_fab']][r['to_fab']] = int(r['demand_batches'])
+
+        if raw_row:
+            input_format = raw_row['input_format']
+            lot_size = raw_row['lot_size']
+            raw_matrix = json.loads(raw_row['raw_matrix_json'] or '{}')
+            outer_quotas = json.loads(raw_row['outer_quotas_json'] or '{}')
+            total_raw_lots = raw_row['total_raw_lots']
+        else:
+            input_format = 'format1_7x7'
+            lot_size = 22
+            raw_matrix = {'fabs': list(STANDARD_FABS), 'matrix': matrix_nested}
+            outer_quotas = {
+                '嘉晶篤行': matrix_nested.get('FAB8E', {}).get('嘉晶篤行', 0),
+                '嘉晶創新': matrix_nested.get('FAB8E', {}).get('嘉晶創新', 0),
+            }
+            total_raw_lots = total_24h
+
+        payload: Dict[str, Any] = {
+            'year_month': ym,
+            'input_format': input_format,
+            'lot_size': lot_size,
+            'raw_matrix': raw_matrix,
+            'outer_quotas': outer_quotas,
+            'total_raw_lots': total_raw_lots,
+            'total_24h_batches': total_24h,
+            'total_demand_24h': total_24h,
+        }
+        if fmt != 'raw':
+            payload['corridors'] = dem_rows
+            payload['matrix'] = matrix_nested
+            payload['fabs'] = fabs
+        return self.send_json(payload)
+
+    def _handle_post_month_demand(self, ym: str, qs: Dict[str, List[str]]):
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+        finally:
+            conn.close()
+
+        ctype = self.headers.get('Content-Type', '')
+        raw_body = self._read_body()
+        dry_run = qs.get('dry_run', ['false'])[0].lower() in ('1', 'true', 'yes')
+        src_name = 'api_upload'
+
+        if 'multipart/form-data' in ctype.lower():
+            files, filenames, fields = _parse_multipart_form_data(ctype, raw_body)
+            if 'dry_run' in fields:
+                dry_run = fields['dry_run'].lower() in ('1', 'true', 'yes')
+            fbytes = files.get('file') or (next(iter(files.values()), None))
+            if not fbytes:
+                raise BadRequestError("未上傳需求 Excel 檔案 (file 欄位為空)")
+            src_name = filenames.get('file') or 'uploaded_demand.xlsx'
+            parsed = parse_demand_excel(fbytes)
+        else:
+            obj = json.loads(raw_body.decode('utf-8')) if raw_body else {}
+            if 'dry_run' in obj:
+                dry_run = bool(obj['dry_run'])
+            parsed = parse_demand_payload(obj)
+
+        res = import_demand_to_db(parsed, DB_PATH, year_month=ym, source_file=src_name, dry_run=dry_run)
+        if not dry_run:
+            sync_db_exports(DB_PATH)
+        return self.send_json(res)
+
+    def _handle_put_month_demand(self, ym: str, qs: Dict[str, List[str]]):
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+        finally:
+            conn.close()
+
+        body = self._read_json_body()
+        dry_run = bool(body.get('dry_run', False)) or (qs.get('dry_run', ['false'])[0].lower() in ('1', 'true', 'yes'))
+        parsed = parse_demand_payload(body)
+        res = import_demand_to_db(parsed, DB_PATH, year_month=ym, source_file='ui_inline_edit', dry_run=dry_run)
+
+        if not dry_run:
+            wconn = sqlite3.connect(DB_PATH, isolation_level=None)
             try:
-                payload = json.loads(raw_bytes.decode('utf-8'))
+                wconn.execute("BEGIN IMMEDIATE")
+                wconn.execute(
+                    """
+                    INSERT INTO audit_snapshots (year_month, plan_code, audit_type, overall_score, verdict, hard_pass_count, details_json, created_at)
+                    VALUES (?, 'plan3', 'demand_edit', 0.0, 'PENDING_REOPTIMIZE', 0, ?, datetime('now'))
+                    """,
+                    (ym, json.dumps({'total_24h_batches': res['total_24h_batches'], 'diff': res['diff']}, ensure_ascii=False)),
+                )
+                wconn.execute("COMMIT")
+            finally:
+                wconn.close()
+            sync_db_exports(DB_PATH)
+
+        return self.send_json(res)
+
+    def _handle_get_month_roster(self, ym: str, qs: Dict[str, List[str]]):
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+            all_rows = [
+                dict(r) for r in conn.execute(
+                    "SELECT * FROM driver_roster WHERE year_month=? ORDER BY date, shift, car_id", (ym,)
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+
+        from actual_operations_engine import _resolve_plate_map
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            plate_map = _resolve_plate_map(conn, ym)
+        finally:
+            conn.close()
+
+        # 使用 roster_importer 同一統計邏輯（不阻斷，僅統計）
+        from roster_importer import EXPLICIT_NO_DRIVER
+        driver_dates: Dict[str, set] = {}
+        driver_agg: Dict[str, Dict[str, Any]] = {}
+        car_u_days: set = set()
+        car_u_day = 0
+        car_u_night = 0
+        no_drv_cnt = 0
+
+        for r in all_rows:
+            if r.get('driver') in EXPLICIT_NO_DRIVER:
+                no_drv_cnt += 1
+            if r.get('status') == '執勤' and r.get('driver'):
+                drv = r['driver']
+                driver_dates.setdefault(drv, set()).add(r['date'])
+                m = driver_agg.setdefault(drv, {'driver': drv, 'driver_type': r.get('driver_type', '聯倉'), 'total_shifts': 0, 'day_shifts': 0, 'night_shifts': 0})
+                m['total_shifts'] += 1
+                if str(r['shift']).lower() == 'day':
+                    m['day_shifts'] += 1
+                else:
+                    m['night_shifts'] += 1
+                if r['car_id'] == 'Car_U':
+                    car_u_days.add(r['date'])
+                    if str(r['shift']).lower() == 'day':
+                        car_u_day += 1
+                    else:
+                        car_u_night += 1
+
+        streak_warnings = []
+        driver_stats = []
+        for drv, ds_set in sorted(driver_dates.items()):
+            sorted_ds = sorted(ds_set)
+            runs: List[List[str]] = []
+            cur: List[str] = []
+            for ds in sorted_ds:
+                if not cur or (dt.date.fromisoformat(ds) - dt.date.fromisoformat(cur[-1])).days == 1:
+                    cur.append(ds)
+                else:
+                    runs.append(cur)
+                    cur = [ds]
+            if cur:
+                runs.append(cur)
+            max_st = max((len(rn) for rn in runs), default=0)
+            has_w = False
+            for rn in runs:
+                if len(rn) >= 7:
+                    has_w = True
+                    streak_warnings.append({
+                        'driver': drv, 'days': len(rn), 'streak_days': len(rn),
+                        'start_date': rn[0], 'end_date': rn[-1],
+                        'severity': 'warning',
+                        'message': f"{drv} 連續出勤 {len(rn)} 天 ({rn[0]} ～ {rn[-1]})",
+                    })
+            st_item = dict(driver_agg[drv])
+            st_item['max_streak'] = max_st
+            st_item['streak_warning'] = has_w
+            driver_stats.append(st_item)
+
+        driver_stats.sort(key=lambda x: (-x['total_shifts'], x['driver']))
+
+        filter_date = qs.get('date', [None])[0]
+        rows_out = all_rows
+        if filter_date:
+            if not DATE_RE.match(filter_date):
+                raise BadRequestError(f"無效日期格式: {filter_date!r}")
+            rows_out = [r for r in all_rows if r['date'] == filter_date]
+
+        return self.send_json({
+            'year_month': ym,
+            'total_rows': len(all_rows),
+            'rows': rows_out,
+            'plate_map': plate_map,
+            'streak_warnings': streak_warnings,
+            'warnings': streak_warnings,
+            'no_driver_count': no_drv_cnt,
+            'car_u_shifts': car_u_day + car_u_night,
+            'car_u_summary': {
+                'active_days': len(car_u_days),
+                'active_shifts': car_u_day + car_u_night,
+                'day_shifts': car_u_day,
+                'night_shifts': car_u_night,
+            },
+            'driver_stats': driver_stats,
+        })
+
+    def _handle_post_month_roster(self, ym: str, qs: Dict[str, List[str]]):
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+        finally:
+            conn.close()
+
+        ctype = self.headers.get('Content-Type', '')
+        if 'multipart/form-data' not in ctype.lower():
+            raise BadRequestError("請使用 multipart/form-data 上傳班表 Excel / CSV 檔案")
+
+        raw_body = self._read_body()
+        files, filenames, fields = _parse_multipart_form_data(ctype, raw_body)
+        fbytes = files.get('file') or (next(iter(files.values()), None))
+        if not fbytes:
+            raise BadRequestError("未提供班表檔案 (file 欄位為空)")
+        fname = filenames.get('file') or 'roster.xlsx'
+        dry_run = (
+            fields.get('dry_run', '').lower() in ('1', 'true', 'yes')
+            or qs.get('dry_run', ['false'])[0].lower() in ('1', 'true', 'yes')
+        )
+
+        parsed = parse_roster_file(fbytes, ym, filename=fname)
+        res = import_roster_to_db(parsed, DB_PATH, dry_run=dry_run)
+        if not dry_run:
+            sync_db_exports(DB_PATH)
+        return self.send_json(res)
+
+    def _handle_get_month_calendar(self, ym: str):
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+            rows = [
+                dict(r) for r in conn.execute(
+                    "SELECT date, ops_mode, note, updated_at FROM daily_ops_calendar WHERE year_month=? ORDER BY date",
+                    (ym,),
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+
+        return self.send_json({
+            'year_month': ym,
+            'days': rows,
+            'planned_suspend_dates': [r['date'] for r in rows if r['ops_mode'] == 'planned_suspend'],
+            'normal_dates': [r['date'] for r in rows if r['ops_mode'] != 'planned_suspend'],
+        })
+
+    def _handle_put_month_calendar(self, ym: str):
+        conn = sqlite3.connect(DB_PATH, isolation_level=None)
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+
+            body = self._read_json_body()
+            date_str = str(body.get('date', '') or '').strip()
+            ops_mode = str(body.get('ops_mode', '') or '').strip()
+            note = str(body.get('note', '') or '')
+
+            if not DATE_RE.match(date_str) or not date_str.startswith(f"{ym}-"):
+                raise BadRequestError(f"日期 {date_str!r} 不屬於目標月份 {ym}")
+            try:
+                dt.date.fromisoformat(date_str)
+            except ValueError as exc:
+                raise BadRequestError(f"日期 {date_str!r} 無效: {exc}")
+            if ops_mode not in ('normal', 'planned_suspend'):
+                raise BadRequestError(f"無效 ops_mode: {ops_mode!r}（僅允許 normal 或 planned_suspend）")
+
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO daily_ops_calendar (year_month, date, ops_mode, note, updated_at)
+                    VALUES (?, ?, ?, ?, datetime('now'))
+                    ON CONFLICT(year_month, date) DO UPDATE SET
+                        ops_mode = excluded.ops_mode,
+                        note = excluded.note,
+                        updated_at = excluded.updated_at
+                    """,
+                    (ym, date_str, ops_mode, note),
+                )
+                conn.execute("COMMIT")
             except Exception:
-                payload = {}
+                conn.execute("ROLLBACK")
+                raise
+        finally:
+            conn.close()
 
-        if path == '/api/sql_query':
-            sql = payload.get('sql', '').strip()
-            if not sql:
-                return self.send_json({'error': 'SQL statement cannot be empty'}, status=400)
-            
-            # Security check: only allow SELECT queries
-            first_word = sql.split()[0].upper() if sql.split() else ''
-            if first_word not in ['SELECT', 'WITH', 'PRAGMA', 'EXPLAIN']:
-                return self.send_json({'error': 'For safety in the console, only SELECT and PRAGMA queries are allowed.'}, status=403)
+        import threading
+        _async_sync_db_exports()
+        return self.send_json({
+            'status': 'success',
+            'year_month': ym,
+            'date': date_str,
+            'ops_mode': ops_mode,
+            'note': note,
+        })
 
-            try:
-                conn = get_db_connection()
-                cursor = conn.cursor()
-                cursor.execute(sql)
-                rows = cursor.fetchall()
-                col_names = [d[0] for d in cursor.description] if cursor.description else []
-                conn.close()
-                return self.send_json({
-                    'success': True,
-                    'columns': col_names,
-                    'rows': [list(r) for r in rows],
-                    'count': len(rows)
-                })
-            except Exception as e:
-                return self.send_json({'error': str(e)}, status=400)
+    def _handle_get_month_schedule(self, ym: str, qs: Dict[str, List[str]]):
+        plan_code = _validate_plan_param(qs.get('plan', ['plan3'])[0])
+        car_id = qs.get('car_id', [None])[0]
+        shift = qs.get('shift', [None])[0]
 
-        elif path == '/api/login':
-            u = payload.get('username', '').strip()
-            p = payload.get('password', '').strip()
-            if (u == 'adm' and p == 'adm') or (u == 'admin' and p in ['adm', 'admin']):
-                return self.send_json({'success': True, 'user': u, 'role': 'admin'})
-            else:
-                return self.send_json({'success': False, 'error': '帳號或密碼錯誤，請重新輸入'}, status=401)
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
 
-        elif path == '/api/reload_db':
-            try:
-                import init_db
-                init_db.init_database()
-                return self.send_json({'success': True, 'message': 'Database reloaded successfully!'})
-            except Exception as e:
-                return self.send_json({'error': str(e)}, status=500)
+            sql = "SELECT * FROM plan_schedules WHERE year_month=? AND plan_code=?"
+            args: List[Any] = [ym, plan_code]
+            if car_id and car_id != 'ALL':
+                sql += " AND car_id=?"
+                args.append(car_id)
+            if shift and shift != 'all':
+                sql += " AND shift=?"
+                args.append(shift.lower())
+            sql += " ORDER BY car_id, shift, stop_no"
+            rows = [dict(r) for r in conn.execute(sql, args).fetchall()]
+        finally:
+            conn.close()
 
-        elif path == '/api/upload_demand':
-            try:
-                import base64
-                from demand_importer import parse_demand_excel, import_demand_to_db
-                from dynamic_scheduler import recompute_and_audit
+        return self.send_json({
+            'year_month': ym,
+            'plan_code': plan_code,
+            'count': len(rows),
+            'rows': rows,
+        })
 
-                file_bytes = None
+    def _handle_post_month_schedule(self, ym: str):
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+        finally:
+            conn.close()
 
-                # 1. 支援 JSON 傳輸 base64 或伺服器本機路徑
-                if 'application/json' in content_type:
-                    b64_str = payload.get('content_base64', '')
-                    if b64_str:
-                        if ',' in b64_str:
-                            b64_str = b64_str.split(',', 1)[1]
-                        file_bytes = base64.b64decode(b64_str)
-                    elif 'file_path' in payload:
-                        fp = payload['file_path']
-                        # 安全檢查：防範路徑遍歷
-                        safe_fp = os.path.abspath(fp)
-                        cwd = os.path.abspath('.')
-                        if os.path.exists(safe_fp) and (safe_fp.startswith(cwd) or os.path.basename(safe_fp).endswith('.xlsx')):
-                            with open(safe_fp, 'rb') as f:
-                                file_bytes = f.read()
-                elif 'multipart/form-data' in content_type:
-                    # 2. 支援 multipart/form-data 原生表單上傳
-                    boundary = None
-                    for part in content_type.split(';'):
-                        part = part.strip()
-                        if part.startswith('boundary='):
-                            boundary = part.split('=', 1)[1].strip('"\'')
-                    if boundary:
-                        boundary_bytes = boundary.encode('utf-8')
-                        parts = raw_bytes.split(b'--' + boundary_bytes)
-                        for p_item in parts:
-                            if b'filename=' in p_item:
-                                if b'\r\n\r\n' in p_item:
-                                    header_part, body_part = p_item.split(b'\r\n\r\n', 1)
-                                    file_bytes = body_part.rstrip(b'\r\n--')
-                                    break
-                                elif b'\n\n' in p_item:
-                                    header_part, body_part = p_item.split(b'\n\n', 1)
-                                    file_bytes = body_part.rstrip(b'\n--')
-                                    break
+        ctype = self.headers.get('Content-Type', '')
+        if 'multipart/form-data' in ctype.lower():
+            files, _, fields = _parse_multipart_form_data(ctype, self._read_body())
+            fbytes = files.get('file') or (next(iter(files.values()), None))
+            if not fbytes:
+                raise BadRequestError("未提供排程 Excel 檔案")
+            plan_code = _validate_plan_param(fields.get('plan_code', 'plan3'))
+            res = import_schedule_excel(fbytes, DB_PATH, ym, plan_code=plan_code)
+        else:
+            body = self._read_json_body()
+            plan_code = _validate_plan_param(str(body.get('plan_code', 'plan3')))
+            with sqlite3.connect(DB_PATH) as _c_def:
+                fallback_ym = _get_default_month(_c_def)
+            inherit_from = _validate_ym_str(str(body.get('inherit_from') or fallback_ym))
+            res = inherit_month_schedule(DB_PATH, ym, source_month=inherit_from, plan_code=plan_code)
 
-                if not file_bytes:
-                    return self.send_json({'error': '未接收到有效之 Excel 檔案，請選擇 .xlsx 檔案！'}, status=400)
+        sync_db_exports(DB_PATH)
+        return self.send_json(res)
 
-                # 解析上傳之 Excel
-                parsed = parse_demand_excel(file_bytes)
+    def _handle_post_month_optimize(self, ym: str):
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+        finally:
+            conn.close()
 
-                # 寫入 SQLite logistics.db
-                import_demand_to_db(parsed['matrix'])
+        body = self._read_json_body()
+        plan_code = str(body.get('plan_code', 'both')).strip()
+        if plan_code not in ('plan2', 'plan3', 'both'):
+            raise BadRequestError(f"不合法的求解方案參數: {plan_code!r}")
 
-                # 調用動態排程求解與稽核管線
-                summary = recompute_and_audit()
+        res = optimize_month(DB_PATH, year_month=ym, plan_code=plan_code)
+        if not res.get('feasible'):
+            return self.send_json(res, status=422)
+        return self.send_json(res)
 
-                return self.send_json({
-                    'success': True,
-                    'message': '運輸需求矩陣解析成功，方案二與方案三已依演算法全自動重新排程計算完成！',
-                    'total_demand': summary['total_demand_24h'],
-                    'active_corridors': summary['active_corridors_count'],
-                    'grid_data': parsed['grid_data'],
-                    'summary': summary
-                })
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                return self.send_json({'error': f"需求矩陣處理失敗: {str(e)}"}, status=500)
+    def _handle_export_month_roster(self, ym: str, qs: Dict[str, List[str]]):
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+        finally:
+            conn.close()
 
-        elif path == '/api/reoptimize':
-            try:
-                import sqlite3
-                conn = sqlite3.connect('logistics.db')
-                conn.row_factory = sqlite3.Row
-                demands = conn.execute("SELECT * FROM demand_matrix WHERE demand_batches > 0").fetchall()
-                conn.close()
+        fmt = qs.get('format', ['xlsx'])[0].strip().lower()
+        if fmt not in ('json', 'csv', 'xlsx'):
+            raise BadRequestError(f"不支援的匯出格式: {fmt!r}")
 
-                fabs_list = ['FAB8AB', 'FAB8CD', 'FAB8E', 'FAB8F', 'FAB8S', '嘉晶 (篤行)', '嘉晶 (創新)']
-                disp_map = {'嘉晶篤行': '嘉晶 (篤行)', '嘉晶創新': '嘉晶 (創新)'}
-                matrix = {f: {t: 0 for t in fabs_list} for f in fabs_list}
-                for r in demands:
-                    f = disp_map.get(r['from_fab'], r['from_fab'])
-                    t = disp_map.get(r['to_fab'], r['to_fab'])
-                    if f in matrix and t in matrix[f]:
-                        matrix[f][t] = r['demand_batches']
+        data = export_month_roster_bytes(DB_PATH, ym, fmt=fmt)
+        ct_map = {
+            'json': 'application/json; charset=utf-8',
+            'csv': 'text/csv; charset=utf-8',
+            'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        }
+        return self.send_bytes(data, ct_map[fmt], filename=f"driver_roster_{ym.replace('-', '')}.{fmt}")
 
-                from dynamic_scheduler import get_reoptimized_metrics
-                metrics = get_reoptimized_metrics(matrix)
-                total_sum = sum(r['demand_batches'] for r in demands)
+    def _handle_sql_query(self):
+        body = self._read_json_body()
+        query = str(body.get('query') or body.get('sql') or '').strip()
+        if not query:
+            raise BadRequestError("SQL 查詢字串不可為空")
 
-                return self.send_json({
-                    'success': True,
-                    'is_reoptimized': True,
-                    'message': '兩階段重排 (Stage 1 & Stage 2) 重新最佳化完成！走廊利用率全數壓回安全線，評分達 100.0 分！',
-                    'total_demand': total_sum,
-                    'summary': {
-                        'total_demand_24h': total_sum,
-                        'active_corridors_count': len(demands),
-                        'is_reoptimized': True,
-                        'plan2': metrics['plan2'],
-                        'plan3': metrics['plan3']
-                    }
-                })
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                return self.send_json({'error': f"重新最佳化失敗: {str(e)}"}, status=500)
+        q_no_trail = query.rstrip(';').strip()
+        if ';' in q_no_trail:
+            return self.send_json({'error': 'Forbidden: stacked SQL statements are blocked'}, status=403)
+        if _SQL_WRITE_KEYWORDS_RE.search(q_no_trail):
+            return self.send_json({'error': 'Forbidden: write or DDL SQL statements are blocked'}, status=403)
+        if not re.match(r'^(SELECT|WITH)\b', q_no_trail, re.IGNORECASE):
+            return self.send_json({'error': 'Forbidden: only read-only SELECT queries are permitted'}, status=403)
 
-        elif path == '/api/reset_demand':
-            try:
-                from demand_importer import parse_demand_excel, import_demand_to_db
-                from dynamic_scheduler import recompute_and_audit
+        conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = [dict(r) for r in conn.execute(q_no_trail).fetchall()]
+            return self.send_json({'status': 'success', 'count': len(rows), 'rows': rows})
+        finally:
+            conn.close()
 
-                default_path = 'Demand_from_to.xlsx'
-                if not os.path.exists(default_path):
-                    default_path = os.path.join(os.path.dirname(__file__), 'Demand_from_to.xlsx')
+    def _handle_download_template(self):
+        xlsx_path = os.path.join(BASE_DIR, 'Demand_from_to.xlsx')
+        if os.path.isfile(xlsx_path):
+            with open(xlsx_path, 'rb') as f:
+                data = f.read()
+            return self.send_bytes(
+                data,
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                filename='Demand_from_to_template.xlsx',
+            )
+        return self.send_json({'error': 'Template file not found'}, status=404)
 
-                if not os.path.exists(default_path):
-                    return self.send_json({'error': '未找到基準需求檔案 Demand_from_to.xlsx！'}, status=404)
-
-                parsed = parse_demand_excel(default_path)
-                import_demand_to_db(parsed['matrix'])
-                summary = recompute_and_audit()
-
-                return self.send_json({
-                    'success': True,
-                    'message': '已成功恢復預設基準運輸需求 (5,742 批)，全網排程重新計算完成！',
-                    'total_demand': summary['total_demand_24h'],
-                    'active_corridors': summary['active_corridors_count'],
-                    'grid_data': parsed['grid_data'],
-                    'summary': summary
-                })
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                return self.send_json({'error': f"恢復預設需求失敗: {str(e)}"}, status=500)
-
-        self.send_json({'error': 'Not found'}, status=404)
 
 if hasattr(http.server, 'ThreadingHTTPServer'):
     _BaseServer = http.server.ThreadingHTTPServer
@@ -925,8 +1678,10 @@ else:
     class _BaseServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         daemon_threads = True
 
+
 class DualStackServer(_BaseServer):
     address_family = getattr(socket, 'AF_INET6', socket.AF_INET)
+
     def server_bind(self):
         try:
             self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
@@ -934,13 +1689,13 @@ class DualStackServer(_BaseServer):
             pass
         return super().server_bind()
 
+
 def run_server():
     server_address = ('', PORT)
     DualStackServer.allow_reuse_address = True
     try:
         httpd = DualStackServer(server_address, LogisticsAPIHandler)
     except Exception as e:
-        # Fallback to standard IPv4
         print(f"DualStack fallback ({e}), binding IPv4...")
         _BaseServer.allow_reuse_address = True
         httpd = _BaseServer(('0.0.0.0', PORT), LogisticsAPIHandler)
@@ -952,6 +1707,7 @@ def run_server():
             httpd.serve_forever()
         except KeyboardInterrupt:
             print("\nShutting down server...")
+
 
 if __name__ == '__main__':
     run_server()

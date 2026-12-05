@@ -1,6 +1,6 @@
 # AGENTS.md — 半導體廠區跨廠物流排程系統開發規範與 AI 導航手冊
 
-本文件適用於所有在本專案協助開發的 AI Coding Agents（Antigravity、蜂巢式多代理團隊等）。
+本文件適用於所有在本專案協助開發的 AI Coding Agent（預設單一代理依職能規範執行；僅在大型跨層重構時按需啟用子代理或 `/teamwork`）。
 
 ## 一、核心強制規範
 
@@ -15,9 +15,9 @@
   - 22 條需求走廊 24H 利用率須 $\le 85.0\%$，且每 12H 班別至少服務 1 趟；物理行車時間（5/10/15 分鐘）與裝卸作業時間（$\ge 15$ 分鐘）嚴禁壓縮。
   - 司機午/晚餐與跨班交接各固定 60 分鐘，休息時車輛移置「專屬停車區／司機休息室旁（不佔碼頭泊位）」；嘉晶外廠嚴禁安排休息。
   - 稽核引擎須明確區分「計畫暫停運送（`planned_suspend`）」與「非計畫缺車」。
-* **蜂巢式多代理分工與獨立否決權**：
-  - 採契約先行（Contract-First）並行分工：**資料架構師**（Schema 與無損遷移）、**後端與求解工程師**（月度匯入器、REST API 與 OR 重算）、**UX/UI 設計師**（`.agents/skills/logistics-ui-ux-designer/SKILL.md`）、**獨立稽核員**（`.agents/skills/logistics-auditor/SKILL.md`，連動 `.agent/rules/code_security_ui_review.md` 之 `CHK-R01`～`CHK-R03`）。
-  - 稽核員對未通過硬性限制式、回歸數值或品質門檻之改版具**獨立否決權**，未達標不得合併上線。
+* **單代理優先與獨立稽核閘門（預設單代理／按需委派）**：
+  - 常駐多代理蜂巢已退場：日常維護、UI 調整、API 修復與待調因子開發，預設由**單一代理**直接實作並執行端到端驗證；僅在跨 3 層以上且契約已鎖定之大型重構時，才按需啟用子代理或 `/teamwork`。
+  - 改動仍須依職能套用對應規範：前端介面依 `.agents/skills/logistics-ui-ux-designer/SKILL.md`；完稿前須依 `.agents/skills/logistics-auditor/SKILL.md` 與 `.agent/rules/code_security_ui_review.md`（`CHK-R01`～`CHK-R03`）執行 `validator.py` 與測試門檻，未通過硬性限制式或回歸數值者**禁止合併上線**。
 * **待辦同步規範（`docs/roadmap_backlog.md`）**：
   1. 凡完成 `docs/roadmap_backlog.md` 中任一項目並通過驗證，`commit` 前須同步勾選 `[x]` 並註記 commit hash。
   2. 對話中完成新方案評估或四關審查定案（暫緩實作）時，須主動補錄至 `docs/roadmap_backlog.md`。

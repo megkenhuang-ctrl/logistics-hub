@@ -1,11 +1,13 @@
-import sys, re
+import os, sys, re
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Read Car B from line176_B_full.md
-with open('g:/我的雲端硬碟/AI/Logistics/line176_B_full.md', 'r', encoding='utf-8') as f:
+with open(os.path.join(BASE_DIR, 'line176_B_full.md'), 'r', encoding='utf-8') as f:
     b_raw = f.read()
 
 # Read Car A, C, D, E from line222_ACDE.md
-with open('g:/我的雲端硬碟/AI/Logistics/line222_ACDE.md', 'r', encoding='utf-8') as f:
+with open(os.path.join(BASE_DIR, 'line222_ACDE.md'), 'r', encoding='utf-8') as f:
     acde_raw = f.read()
 
 def clean_cell(c):
@@ -162,7 +164,8 @@ for c_key in ['Car_A', 'Car_B', 'Car_C', 'Car_D', 'Car_E', 'Car_U']:
     full_text.append(table_hdr + '\n'.join(output_docs[c_key]))
     full_text.append('\n---\n')
 
-master_path = 'C:/Users/cr_hu/.gemini/antigravity/brain/a3f48c0d-fb64-4ddf-8cef-7413e76ac8cb/master_unified_all_cars_schedules.md'
+master_path = os.path.join(BASE_DIR, 'scratch', 'master_unified_all_cars_schedules.md')
+os.makedirs(os.path.dirname(master_path), exist_ok=True)
 with open(master_path, 'w', encoding='utf-8') as out:
     out.write('\n'.join(full_text))
 

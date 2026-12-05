@@ -1,0 +1,66 @@
+/* 跨廠物流深色戰情室設計系統 (Logistics Warroom Design System) */
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.demand-cell-input {
+  width: 4.5rem;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(51, 65, 85, 0.9);
+  color: #e2e8f0;
+  border-radius: 0.45rem;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.78rem;
+  transition: all 0.15s ease;
+}
+
+.demand-cell-input:focus {
+  outline: none;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+
+.demand-cell-dirty {
+  border-color: #f59e0b !important;
+  background: rgba(120, 53, 15, 0.35) !important;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45);
+}
+
+.demand-cell-locked {
+  background: rgba(30, 41, 59, 0.45) !important;
+  color: #64748b !important;
+  border-color: rgba(51, 65, 85, 0.4) !important;
+  cursor: not-allowed;
+}
+
+.suspend-day-col {
+  background: rgba(71, 85, 105, 0.28) !important;
+  border-color: rgba(100, 116, 139, 0.45) !important;
+}
+
+#rosterMatrixTable {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+#rosterMatrixTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #0f172a;
+}
+
+#rosterMatrixTable .sticky-left-col {
+  position: sticky;
+  left: 0;
+  z-index: 15;
+  background: #0f172a;
+}
+
+#rosterMatrixTable thead .sticky-left-col {
+  z-index: 30;
+}
