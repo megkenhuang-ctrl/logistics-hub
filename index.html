@@ -21,7 +21,7 @@
   <!-- KaTeX for Math Formulas -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}, {left: '\(', right: '\)', display: false}, {left: '\[', right: '\]', display: true}], throwOnError: false});"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;600;700&display=swap');
     body {
@@ -284,9 +284,9 @@
       <div id="topActualOpsBar" class="bg-slate-900/70 border-b border-slate-800 px-4 lg:px-6 py-1.5 text-xs transition-all">
         <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-purple-300 font-semibold font-mono" id="topActualBarDateBadge">--</span>
+            <span class="hidden" id="topActualBarDateBadge">--</span>
             <input type="date" id="topOpsDateInput" onchange="changeGlobalOpsDate(this.value)" class="hidden" aria-hidden="true">
-            <span id="topOpsTodayBadge" onclick="changeGlobalOpsDate(TODAY_ACTUAL_DATE)" class="font-mono text-amber-300 bg-slate-800 px-2 py-0.5 rounded text-[11px] border border-slate-700 cursor-pointer hover:bg-slate-700 transition-all" title="點擊快速切換為當月基準日期">基準日</span>
+            <span id="topOpsTodayBadge" onclick="changeGlobalOpsDate(TODAY_ACTUAL_DATE)" class="font-mono text-amber-300 bg-slate-800 px-2 py-0.5 rounded text-[11px] border border-slate-700 cursor-pointer hover:bg-slate-700 transition-all hidden" title="點擊快速切換為今日真實日期">跳回今日</span>
 
             <div class="inline-flex items-center bg-slate-950 p-0.5 rounded-md border border-slate-800 text-[11px]">
               <button id="btnActualBaseAsIs" onclick="setActualOpsBaseTable('schedules')" class="px-2 py-0.5 rounded font-bold transition-all bg-rose-600 text-white" title="以原基準班表反映現場現況 (As-Is)">現況基底 (As-Is)</button>
@@ -716,24 +716,24 @@
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="font-bold text-lg text-white flex items-center gap-2">
                 <i class="fa-solid fa-table-list text-emerald-400"></i>
-                <span>全廠區物聯綜合營運指標統計總綱 (Fab Master Summary & 3-Plan Audit)</span>
+                <span>全廠區綜合營運指標統計總綱</span>
               </h2>
               <span id="activePlanBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono">
-                目前檢視：方案三 (100.0分 🟢 PASSED)
+                目前檢視：兩階段最佳化方案
               </span>
             </div>
             <p class="text-xs text-slate-300 mt-1">
-              依據 <code class="text-amber-300 font-mono">問題敘述_限制條件.txt</code> 與 <code class="text-cyan-300 font-mono">Demand_from_to.xlsx</code>（24H 總需求 <b>5,742 批</b> / 單班 <b>2,871 批</b>，Car U 不納入規劃），即時對照 <b>原方案 / 方案二 / 方案三</b> 所有廠區與 22 條 OD 走廊計算指標。
+              依據當月需求矩陣與限制條件，即時對照 <b class="text-rose-300">原基準班表 (As-Is)</b> 與 <b class="text-emerald-300">兩階段最佳化方案 (To-Be)</b> 之廠區與 22 條路線指標。
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <a href="audit_report_plan3.html" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3.5 py-2 rounded-lg font-extrabold transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30">
               <i class="fa-solid fa-clipboard-check"></i>
-              <span>開啟方案三驗收報告 (100% PASS)</span>
+              <span>開啟獨立稽核報告</span>
             </a>
             <a href="plans.html" target="_blank" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3.5 py-2 rounded-lg font-bold transition flex items-center gap-1.5 shadow">
               <i class="fa-solid fa-code-compare"></i>
-              <span>三大方案全景報告</span>
+              <span>方案全景對比報告</span>
             </a>
             <button onclick="exportSummaryToCSV()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs px-3.5 py-2 rounded-lg font-semibold border border-slate-600 transition flex items-center gap-1.5">
               <i class="fa-solid fa-file-excel text-emerald-400"></i>
@@ -1352,13 +1352,13 @@
           <div>
             <h3 class="text-base font-bold text-white flex items-center gap-2">
               <i class="fa-solid fa-ranking-star text-amber-400"></i>
-              全月 17 位司機出勤統計與工時排行榜 (Driver Attendance Leaderboard)
+              當月司機出勤統計與工時排行榜
             </h3>
             <p id="rosterDriverStatsSub" class="text-xs text-slate-400 mt-1">統計當月各司機總執勤班次、日夜班輪值分佈、主責車輛與累計工時估算。</p>
           </div>
           <div class="flex items-center gap-3 text-xs">
-            <span class="flex items-center gap-1.5 text-blue-400"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>聯倉車隊 (13位)</span>
-            <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>UM車隊支援 (4位)</span>
+            <span class="flex items-center gap-1.5 text-blue-400"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>聯倉車隊</span>
+            <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>UM車隊支援</span>
           </div>
         </div>
 
@@ -2306,13 +2306,14 @@
     }
 
     const TODAY_ACTUAL_DATE = (() => {
-      const ym = _getActiveYmFallback();
       const d = new Date();
-      const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      return s.startsWith(ym + '-') ? s : `${ym}-01`;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     })();
 
-    let currentOpsDate = TODAY_ACTUAL_DATE;
+    let currentOpsDate = (() => {
+      const ym = _getActiveYmFallback();
+      return TODAY_ACTUAL_DATE.startsWith(ym + '-') ? TODAY_ACTUAL_DATE : `${ym}-01`;
+    })();
 
     function changeGlobalOpsDate(newDate) {
       if (!newDate) return;
@@ -2398,6 +2399,11 @@
 
       const bBadge = document.getElementById('topActualBarDateBadge');
       if (bBadge) bBadge.innerText = `${dateVal}${suffix}`;
+      const todayBtn = document.getElementById('topOpsTodayBadge');
+      if (todayBtn) {
+        const activeYm = (window.LogisticsMonthCtx && LogisticsMonthCtx.state.activeMonth) || dateVal.slice(0, 7);
+        todayBtn.classList.toggle('hidden', !TODAY_ACTUAL_DATE.startsWith(activeYm + '-'));
+      }
       
       const t4Display = document.getElementById('tab4ActiveDateDisplay');
       if (t4Display) t4Display.innerText = `${dateVal} (${wStr})${isToday ? ' [今日]' : ''}`;
@@ -2817,7 +2823,8 @@
     // --- Initialization & Multi-Month Context Bridge ---
     window.onLogisticsMonthChanged = async function (ym, dateStr, bundle) {
       if (!ym) return;
-      currentOpsDate = dateStr || `${ym}-01`;
+      if (typeof removeCustomDemandBanner === 'function') removeCustomDemandBanner();
+      currentOpsDate = dateStr || (TODAY_ACTUAL_DATE.startsWith(ym + '-') ? TODAY_ACTUAL_DATE : `${ym}-01`);
       if (typeof currentRosterDate !== 'undefined') currentRosterDate = currentOpsDate;
       if (typeof currentActualDate !== 'undefined') currentActualDate = currentOpsDate;
 
@@ -6493,7 +6500,7 @@
     }
 
     function initDemandStateFromStorage() {
-      if (isLiveServer || (window.LogisticsMonthCtx && LogisticsMonthCtx.state.activeMonth)) {
+      if (isLiveServer || window.LogisticsMonthCtx) {
         return;
       }
       try {

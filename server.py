@@ -109,18 +109,30 @@ def _month_exists(conn: sqlite3.Connection, ym: str) -> bool:
     return row is not None
 
 
-def _get_default_month(conn: sqlite3.Connection) -> str:
+def _get_baseline_month(conn: sqlite3.Connection) -> str:
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monthly_plans'").fetchone():
         first = conn.execute("SELECT year_month FROM monthly_plans ORDER BY year_month ASC LIMIT 1").fetchone()
         if first:
             return first[0]
+    return dt.date.today().strftime('%Y-%m')
+
+
+def _get_default_month(conn: sqlite3.Connection) -> str:
+    cur_ym = dt.date.today().strftime('%Y-%m')
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monthly_plans'").fetchone():
+        cur_row = conn.execute("SELECT year_month FROM monthly_plans WHERE year_month=?", (cur_ym,)).fetchone()
+        if cur_row:
+            return cur_row[0]
+        latest = conn.execute("SELECT year_month FROM monthly_plans ORDER BY year_month DESC LIMIT 1").fetchone()
+        if latest:
+            return latest[0]
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='demand_matrix'").fetchone():
         cols = [r[1] for r in conn.execute("PRAGMA table_info(demand_matrix)").fetchall()]
         if 'year_month' in cols:
-            row = conn.execute("SELECT MIN(year_month) FROM demand_matrix").fetchone()
+            row = conn.execute("SELECT MAX(year_month) FROM demand_matrix").fetchone()
             if row and row[0]:
                 return row[0]
-    return dt.date.today().strftime('%Y-%m')
+    return cur_ym
 
 
 def _resolve_legacy_month(qs: Dict[str, List[str]]) -> Tuple[str, str]:
@@ -357,7 +369,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                 _validate_table_param(table)
                 ym, _ = _resolve_legacy_month(qs)
                 with sqlite3.connect(DB_PATH) as _c_def:
-                    base_ym = _get_default_month(_c_def)
+                    base_ym = _get_baseline_month(_c_def)
                 strict = (ym != base_ym)
                 val = ScheduleValidator(DB_PATH, table_name=table, year_month=ym, strict_loop=strict)
                 try:

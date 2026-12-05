@@ -1024,8 +1024,9 @@ def sync_db_exports(db_path: str = DB_PATH) -> None:
                 'audit_snapshots': audits_by_key,
             }
 
-        # 向前相容之頂層基準（優先取 2026-11，若無則取首月）
-        default_ym = '2026-11' if '2026-11' in months_bundle else (available_months[0] if available_months else '2026-11')
+        # 優先取系統當月，若無則取最新月份
+        cur_ym = dt.date.today().strftime('%Y-%m')
+        default_ym = cur_ym if cur_ym in months_bundle else (available_months[-1] if available_months else cur_ym)
         def_bundle = months_bundle.get(default_ym, {})
 
         schedules = [dict(r) for r in conn.execute("SELECT * FROM schedules ORDER BY car_id, shift, stop_no").fetchall()]

@@ -96,8 +96,10 @@
     if (!state.activeMonth || !list.includes(state.activeMonth)) {
       state.activeMonth = emb.default_month || list[0] || '';
     }
+    const _dNow = new Date();
+    const _todayStr = `${_dNow.getFullYear()}-${String(_dNow.getMonth() + 1).padStart(2, '0')}-${String(_dNow.getDate()).padStart(2, '0')}`;
     if (!state.activeDate || !state.activeDate.startsWith(state.activeMonth + '-')) {
-      state.activeDate = state.activeMonth ? `${state.activeMonth}-01` : '';
+      state.activeDate = state.activeMonth ? (_todayStr.startsWith(state.activeMonth + '-') ? _todayStr : `${state.activeMonth}-01`) : '';
     }
     return true;
   }
@@ -122,8 +124,10 @@
     } catch (_err) {
       _hydrateFromEmbedded();
     }
+    const _dNow = new Date();
+    const _todayStr = `${_dNow.getFullYear()}-${String(_dNow.getMonth() + 1).padStart(2, '0')}-${String(_dNow.getDate()).padStart(2, '0')}`;
     if (!state.activeDate || !state.activeDate.startsWith(state.activeMonth + '-')) {
-      state.activeDate = state.activeMonth ? `${state.activeMonth}-01` : '';
+      state.activeDate = state.activeMonth ? (_todayStr.startsWith(state.activeMonth + '-') ? _todayStr : `${state.activeMonth}-01`) : '';
     }
     renderTopContextBar();
     return state.activeMonth;

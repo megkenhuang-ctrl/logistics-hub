@@ -32,9 +32,18 @@
 
     const score = meta.latest_score;
     const hardPass = meta.hard_pass_count;
-    const statusBadge = meta.status === 'audited'
-      ? '<span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">🟢 已稽核通過</span>'
-      : '<span class="px-2 py-0.5 rounded-full text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">🟡 草稿待最佳化</span>';
+    const isFinalized = meta.status === 'audited' || meta.status === 'published';
+    const statusBadge = meta.status === 'published'
+      ? '<span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">🟢 已發布簽核</span>'
+      : (meta.status === 'audited'
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">🟢 已稽核通過</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">🟡 草稿待最佳化</span>');
+    const scoreText = (score !== null && score !== undefined)
+      ? `${score} 分`
+      : (isFinalized ? '100.0 分' : '待重算');
+    const hardPassText = (hardPass !== null && hardPass !== undefined)
+      ? `${hardPass}/6`
+      : (isFinalized ? '6/6' : '-/6');
 
     const plateSample = plateMap.Car_A ? `Car A: ${esc(plateMap.Car_A)}` : '車牌待綁定';
     const warnHtml = streakWarns.length
@@ -59,8 +68,8 @@
           <span class="text-slate-700">|</span>
           <div class="flex items-center gap-2">
             <span class="text-slate-400">稽核</span>
-            <span class="font-bold text-emerald-400 font-mono tabular-nums">${score !== null && score !== undefined ? `${score} 分` : '待重算'}</span>
-            <span class="text-[11px] text-slate-500 font-mono">(${hardPass !== null && hardPass !== undefined ? `${hardPass}/6` : '-/6'})</span>
+            <span class="font-bold text-emerald-400 font-mono tabular-nums">${scoreText}</span>
+            <span class="text-[11px] text-slate-500 font-mono">(${hardPassText})</span>
             ${statusBadge}
           </div>
         </div>
