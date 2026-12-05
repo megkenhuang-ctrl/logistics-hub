@@ -73,3 +73,13 @@
 - [x] P4：E2E Harness 改雙程序；更新 `Dockerfile`／`docker-compose.yml`（api＋nginx web）／`啟動網站.bat`
 - [x] P5：稽核閘門（`2026-11` 5,952 批／100.0 分／5,883.2 批、`2026-12` 6,454 批、Tier 1～4、跨源瀏覽器實測）
 - [ ] 待調因子：遷出 Google Drive 後導入 Vite／TypeScript；以真實認證取代 `mock-token`；後端套件化與 Router 拆分
+
+---
+
+## 四、營運現場 UI/UX 盲測與改版紀錄（`fix/ux-state-consistency`，2026-12-05～12-06）
+
+- 依據：[盲測報告](ux_blind_test_report_2026-12.md)、[四關審查](four_gate_review_ux_overhaul.md)
+- [x] **第一批（A1～A5、B5）**：統一稽核狀態（`待重新求解` 防矛盾）、日期預設與超載標籤來源標示、暫停日按鈕改唯讀切換＋確認防呆＋司機欄位隱藏、儲存自動求解與 Toast 回饋、第 2/5 頁同步與 `/api/fab_analysis` 陣列正規化、稽核報告連結動態帶入 `?month=YYYY-MM`（commits `feafc24`, `47fb740`, `c49202f`）
+- [x] **第二批（B1～B4）**：左側導覽分「日常查詢／排程維護」並預設落地「今日與每日車班」、新增 `quick_search.js`（依司機／車牌／廠區時段查詢）、頂端未儲存／過期提示條與寫入確認防呆、匯入精靈中文化與 `.csv` 範本下載（commit `6f1567f`）
+- [x] **第三批（異常指引與 P2 視覺修正）**：新增 `anomaly_hub.js`（首頁白話營運摘要＋稽核中心集中異常清單與點擊跳轉）、修復第 5 頁 KaTeX 公式渲染、移除 `**` Markdown 符號、1440px 表格寬度與膠囊標籤防折行
+- [ ] **待決策／後續調優**：是否新增「維護模式」開關；真實登入權限驗證（目前 `/api/login` 仍為 `mock-token`）；異常清單超過 30 筆時的分類篩選或優先排序

@@ -14,6 +14,7 @@
   <script src="src/js/demand_editor.js"></script>
   <script src="src/js/roster_and_trend.js"></script>
   <script src="src/js/quick_search.js"></script>
+  <script src="src/js/anomaly_hub.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
@@ -806,6 +807,9 @@
         </div>
       </div>
 
+      <!-- Anomaly Center (Batch 3: 集中異常清單與建議處置) -->
+      <div id="anomalyCenterPanel"></div>
+
       <!-- The Core Summary Table (Requirement #3) -->
       <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-xl">
         <div class="px-6 py-4 border-b border-slate-700 bg-slate-800/80 flex items-center justify-between">
@@ -1023,21 +1027,21 @@
               <span class="text-[11px] text-slate-400 font-mono">涵蓋 22 段核心需求走廊 + 4 段環廠中繼跳板航段</span>
             </div>
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs text-slate-300 font-mono">
-                <thead class="bg-slate-950 text-slate-400 text-[11px] border-b border-slate-700">
+              <table class="w-full text-left text-[11px] text-slate-300 font-mono">
+                <thead class="bg-slate-950 text-slate-400 text-[10px] border-b border-slate-700">
                   <tr>
-                    <th class="py-2.5 px-3 text-center">#</th>
-                    <th class="py-2.5 px-3">OD 航段 (起點 ➔ 迄點)</th>
-                    <th class="py-2.5 px-3 text-center">需求量 (D)</th>
-                    <th class="py-2.5 px-3 text-center">排程班次 (N)</th>
-                    <th class="py-2.5 px-3 text-center">載運量 (C)</th>
-                    <th class="py-2.5 px-3 text-center">使用率 (ρ=D/C)</th>
-                    <th class="py-2.5 px-3 text-center">滿足率 (C/D)</th>
-                    <th class="py-2.5 px-3 text-center">平均班距 (H̄)</th>
-                    <th class="py-2.5 px-3 text-center">均勻等候 (H̄/2)</th>
-                    <th class="py-2.5 px-3 text-center">真實排程等候 E[W]</th>
-                    <th class="py-2.5 px-3 text-center">最短/最長班距</th>
-                    <th class="py-2.5 px-3">發車時刻與車隊運能明細</th>
+                    <th class="py-2 px-2 text-center">#</th>
+                    <th class="py-2 px-2">路線 (起 ➔ 迄)</th>
+                    <th class="py-2 px-2 text-center">需求 (D)</th>
+                    <th class="py-2 px-2 text-center">班次 (N)</th>
+                    <th class="py-2 px-2 text-center">載運 (C)</th>
+                    <th class="py-2 px-2 text-center">使用率 (D/C)</th>
+                    <th class="py-2 px-2 text-center">滿足率</th>
+                    <th class="py-2 px-2 text-center">平均班距</th>
+                    <th class="py-2 px-2 text-center">均勻等候</th>
+                    <th class="py-2 px-2 text-center">真實等候</th>
+                    <th class="py-2 px-2 text-center">短/長班距</th>
+                    <th class="py-2 px-2">發車明細</th>
                   </tr>
                 </thead>
                 <tbody id="odSegmentDetailTableBody" class="divide-y divide-slate-800">
@@ -1351,6 +1355,9 @@
           <a id="btnRosterExportJson" href="#" download class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition">JSON</a>
         </div>
       </div>
+
+      <!-- Home Plain Summary (Batch 3: 首頁白話營運摘要) -->
+      <div id="homePlainSummaryStrip"></div>
 
       <!-- Quick Search Bar (B2: 司機 / 車牌 / 廠區時段) -->
       <div id="quickSearchPanel"></div>
@@ -2664,6 +2671,9 @@
       renderFabAnalysis();
       renderSummaryReport();
       renderODMatrix();
+      if (window.LogisticsAnomalyHub && typeof window.LogisticsAnomalyHub.renderAnomalyCenter === 'function') {
+        window.LogisticsAnomalyHub.renderAnomalyCenter();
+      }
     }
 
     let chartVisitsWaitInstance = null;
@@ -2978,6 +2988,10 @@
       }
     }
 
+    window.getLogisticsActiveTables = function () {
+      return { plan: currentPlanTable, base: actualOpsBaseTable };
+    };
+
     window.syncGlobalDirtyStaleBanner = function () {
       const banner = document.getElementById('globalDirtyStaleBanner');
       if (!banner || !window.LogisticsMonthCtx) return;
@@ -3034,12 +3048,28 @@
         setTimeout(() => {
           renderSummaryReport();
           renderODMatrix();
+          if (window.LogisticsAnomalyHub && typeof window.LogisticsAnomalyHub.renderAnomalyCenter === 'function') {
+            window.LogisticsAnomalyHub.renderAnomalyCenter();
+          }
+          if (typeof renderMathInElement === 'function') {
+            renderMathInElement(document.getElementById('tab-summary'), {
+              delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '\\[', right: '\\]', display: true},
+                {left: '\\(', right: '\\)', display: false},
+                {left: '$', right: '$', display: false}
+              ]
+            });
+          }
         }, 50);
       }
       if (tabId === 'tab-roster') {
         renderDriverRosterView();
         if (window.LogisticsQuickSearch && typeof window.LogisticsQuickSearch.render === 'function') {
           window.LogisticsQuickSearch.render();
+        }
+        if (window.LogisticsAnomalyHub && typeof window.LogisticsAnomalyHub.renderHomeSummary === 'function') {
+          window.LogisticsAnomalyHub.renderHomeSummary();
         }
       }
       if (tabId === 'tab-demand') {
@@ -3084,6 +3114,9 @@
       renderFabAnalysis();
       renderSummaryReport();
       renderODMatrix();
+      if (window.LogisticsAnomalyHub && typeof window.LogisticsAnomalyHub.renderAnomalyCenter === 'function') {
+        window.LogisticsAnomalyHub.renderAnomalyCenter();
+      }
     }
 
     // ==========================================
@@ -3688,7 +3721,8 @@
 
     function formatCmdHtml(cmd) {
       if (!cmd) return '—';
-      return cmd
+      return String(cmd)
+        .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white">$1</strong>')
         .replace(/【(.*?)】/g, '<strong class="text-amber-300">【$1】</strong>')
         .replace(/➔/g, '<span class="text-cyan-400">➔</span>');
     }
@@ -4352,8 +4386,8 @@
               <span>發車時間：<strong class="text-amber-400 font-mono">${m.dep_time}</strong></span>
               <span class="ml-2">車程：<strong class="text-cyan-400 font-mono">${m.transit_mins} 分鐘</strong></span>
             </div>
-            <div class="mt-2 text-[11px] text-slate-400 border-t border-slate-800 pt-1.5 truncate" title="${m.cargo_cmd}">
-              ${m.cargo_cmd}
+            <div class="mt-2 text-[11px] text-slate-400 border-t border-slate-800 pt-1.5 truncate" title="${String(m.cargo_cmd || '').replace(/\*\*/g, '')}">
+              ${formatCmdHtml(m.cargo_cmd)}
             </div>
           </div>
         `;
@@ -5051,15 +5085,15 @@
 
           let utilBadge = '';
           if (isBridge) {
-            utilBadge = `<span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">環廠中繼跳板</span>`;
+            utilBadge = `<span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 whitespace-nowrap inline-block">環廠中繼跳板</span>`;
           } else if (seg.cap === 0) {
-            utilBadge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">∞ (0趟違規)</span>`;
+            utilBadge = `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold whitespace-nowrap inline-block">∞ (0趟違規)</span>`;
           } else if (utilVal > 85.0) {
-            utilBadge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold">${utilVal.toFixed(1)}% (>85% 違規)</span>`;
+            utilBadge = `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold whitespace-nowrap inline-block">${utilVal.toFixed(1)}% (>85% 違規)</span>`;
           } else if (utilVal >= 75.0) {
-            utilBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">${utilVal.toFixed(1)}% (≤85% 達標)</span>`;
+            utilBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold whitespace-nowrap inline-block">${utilVal.toFixed(1)}% (≤85% 達標)</span>`;
           } else {
-            utilBadge = `<span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold">${utilVal.toFixed(1)}% (≤85% 充裕)</span>`;
+            utilBadge = `<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold whitespace-nowrap inline-block">${utilVal.toFixed(1)}% (≤85% 充裕)</span>`;
           }
 
           const fulfillHtml = isBridge
@@ -7303,6 +7337,9 @@
     renderActualFleetStrip(data);
     renderActualKpiStrip(data);
     renderActualCorridorTable(data);
+    if (window.LogisticsAnomalyHub && typeof window.LogisticsAnomalyHub.renderHomeSummary === 'function') {
+      window.LogisticsAnomalyHub.renderHomeSummary(data);
+    }
   }
 
   function renderActualFleetStrip(data) {
@@ -7403,13 +7440,13 @@
 
       if (c.status === 'OVERLOADED') {
         rowBg = 'bg-rose-950/30 hover:bg-rose-900/40 border-l-4 border-l-rose-500';
-        statusBadge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold border border-rose-500/40">🔴 超載 Overloaded (-${c.shortfall}批)</span>`;
+        statusBadge = `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold border border-rose-500/40 whitespace-nowrap inline-block">🔴 超載 (-${c.shortfall}批)</span>`;
       } else if (c.status === 'TIGHT') {
         rowBg = 'bg-amber-950/20 hover:bg-amber-900/30 border-l-4 border-l-amber-500';
-        statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40">🟡 緊繃 (${c.utilization}%)</span>`;
+        statusBadge = `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 whitespace-nowrap inline-block">🟡 緊繃 (${c.utilization}%)</span>`;
       } else {
         rowBg = 'hover:bg-slate-800/40';
-        statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">🟢 充裕 (${c.utilization}%)</span>`;
+        statusBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30 whitespace-nowrap inline-block">🟢 充裕 (${c.utilization}%)</span>`;
       }
 
       let uContribHtml = c.u_contrib > 0
