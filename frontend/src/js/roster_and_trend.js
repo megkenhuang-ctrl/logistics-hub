@@ -73,15 +73,15 @@
       const calButtonsHtml = dates.map(dStr => {
         const isSusp = calMap[dStr] && calMap[dStr].ops_mode === 'planned_suspend';
         const dayNum = dStr.slice(8, 10);
-        return `<button data-cal-date="${esc(dStr)}" onclick="LogisticsRosterTrend.toggleDaySuspend('${esc(dStr)}')"
-          class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border transition ${isSusp ? 'bg-slate-600 text-white border-slate-400' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'}"
-          title="切換 ${esc(dStr)} 正常 / 計畫暫停運送">${esc(dayNum)}${isSusp ? '⏸️' : ''}</button>`;
+        return `<button data-cal-date="${esc(dStr)}" onclick="LogisticsRosterTrend.viewDate('${esc(dStr)}')"
+          class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border transition ${dStr === activeD ? 'ring-2 ring-cyan-400 ' : ''}${isSusp ? 'bg-slate-600 text-white border-slate-400' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'}"
+          title="僅切換檢視到 ${esc(dStr)}，不會修改資料${isSusp ? '（此日為計畫暫停運送）' : ''}">${esc(dayNum)}${isSusp ? '⏸️' : ''}</button>`;
       }).join('');
 
       warnBanner.innerHTML = `
         <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-700 text-xs space-y-3">
           <div class="flex flex-wrap items-center gap-1 pb-2 border-b border-slate-800">
-            <span class="text-[11px] text-slate-400 mr-1">📅 單日計畫暫停切換：</span>
+            <span class="text-[11px] text-slate-400 mr-1">📅 選擇日期（只切換檢視，不會改資料）：</span>
             ${calButtonsHtml}
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -94,7 +94,7 @@
               <button id="toggleDaySuspendBtn"
                 onclick="LogisticsRosterTrend.toggleDaySuspend('${esc(activeD)}')"
                 class="px-3 py-1.5 rounded-lg font-bold transition border ${isActiveSusp ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-400' : 'bg-slate-700 hover:bg-slate-600 text-slate-100 border-slate-500'}">
-                ${isActiveSusp ? '▶️ 恢復正常營運' : '⏸️ 標記計畫暫停運送'}
+                ${isActiveSusp ? `▶️ 將 ${esc(activeD.slice(5))} 恢復正常營運（會修改資料）` : `⏸️ 將 ${esc(activeD.slice(5))} 設為計畫暫停運送（會修改資料）`}
               </button>
             </div>
           </div>
@@ -103,6 +103,10 @@
     }
 
     // 渲染動態 28~31 欄 #rosterMatrixTable
+    const ganttTitle = document.getElementById('ganttMatrixTitle');
+    if (ganttTitle) {
+      ganttTitle.textContent = `全月車輛排班總覽甘特矩陣 (${yearMonth} · ${dates.length} 天)`;
+    }
     const matrixTable = document.getElementById('rosterMatrixTable');
     if (matrixTable) {
       const lookup = {};
@@ -140,9 +144,9 @@
             const rec = lookup[`${cid}|${sLower}|${dStr}`];
             const isSusp = calMap[dStr] && calMap[dStr].ops_mode === 'planned_suspend';
             const wk = ctx.isWeekend(dStr);
-            const drv = rec ? (rec.driver || '無班次') : '無班次';
+            const drv = isSusp ? '計畫暫停' : (rec ? (rec.driver || '無班次') : '無班次');
             const st = rec ? rec.status : '無班次';
-            const isWarnDrv = streakWarnings.some(w => w.driver === drv && dStr >= w.start_date && dStr <= w.end_date);
+            const isWarnDrv = !isSusp && streakWarnings.some(w => w.driver === drv && dStr >= w.start_date && dStr <= w.end_date);
 
             let cellCls = 'text-slate-500';
             if (isSusp) cellCls = 'suspend-day-col text-slate-400';
@@ -310,6 +314,11 @@
     const calRows = bundle.daily_ops_calendar || [];
     const curRow = calRows.find(c => c.date === dateStr);
     const nextMode = curRow && curRow.ops_mode === 'planned_suspend' ? 'normal' : 'planned_suspend';
+    const mmdd = dateStr.slice(5).replace('-', '/');
+    const msg = nextMode === 'planned_suspend'
+      ? `確定要把 ${mmdd} 設為「計畫暫停運送」嗎？\n該日將不排車，需求計為 0，儲存後須重新求解排程。`
+      : `確定要把 ${mmdd} 恢復為「正常營運」嗎？\n該日將重新納入排程與需求，儲存後須重新求解排程。`;
+    if (!global.confirm(msg)) return;
 
     try {
       const resp = await apiFetch(`/api/months/${ym}/calendar`, {
@@ -340,7 +349,13 @@
     }
   });
 
+  function viewDate(dateStr) {
+    const ctx = global.LogisticsMonthCtx;
+    if (ctx && typeof ctx.setDate === 'function') ctx.setDate(dateStr);
+  }
+
   global.LogisticsRosterTrend = {
+    viewDate,
     renderRosterAndCalendar,
     renderMonthlyTrendChart,
     toggleDaySuspend,

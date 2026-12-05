@@ -1035,13 +1035,16 @@ class ScheduleValidator:
             except Exception:
                 pass
 
+        link_qs = f"?month={self.year_month}" if (output_path is None and self.year_month) else ""
+        root_prefix = "/" if output_path is None else ""
+
         tab_btns_html = ""
         for tbl, pcode, fname, label, r_sm in comp_rows:
             is_active = (pcode == curr_plan) if self.source_mode == 'plan_schedules' else (tbl == curr_tbl)
             badge_dot = "🔴" if r_sm['verdict'] == 'FAILED' else ("🟡" if r_sm['verdict'] == 'WARNING' else "🟢")
             active_cls = "bg-indigo-600 text-white border-indigo-400 shadow-lg shadow-indigo-600/30 font-extrabold" if is_active else "bg-slate-800/90 hover:bg-slate-700 text-slate-300 border-slate-700"
             tab_btns_html += f"""
-            <a href="{fname}" class="px-3.5 py-2 rounded-xl text-xs border transition flex items-center gap-2 {active_cls}">
+            <a href="{fname}{link_qs}" class="px-3.5 py-2 rounded-xl text-xs border transition flex items-center gap-2 {active_cls}">
               <span>{badge_dot} {label}</span>
               <span class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-[11px]">{r_sm['overall_score']}分</span>
             </a>"""
@@ -1057,7 +1060,7 @@ class ScheduleValidator:
             comp_tbody_html += f"""
             <tr class="border-b border-slate-800/80 transition {row_cls}">
               <td class="py-3 px-4 font-bold text-white">
-                <a href="{fname}" class="hover:text-indigo-300 underline decoration-dotted">{label}</a>
+                <a href="{fname}{link_qs}" class="hover:text-indigo-300 underline decoration-dotted">{label}</a>
                 {"<span class='ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-indigo-500/30 text-indigo-200'>目前檢視</span>" if is_curr else ""}
               </td>
               <td class="py-3 px-3 text-center">{v_badge}</td>
@@ -1117,15 +1120,15 @@ class ScheduleValidator:
     <!-- Top Navigation Bar -->
     <div class="flex flex-wrap items-center justify-between gap-4 pb-1">
       <div class="flex flex-wrap items-center gap-2">
-        <a href="index.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/40 text-xs text-blue-300 border border-blue-500/30 transition font-bold">
+        <a href="{root_prefix}index.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/40 text-xs text-blue-300 border border-blue-500/30 transition font-bold">
           <i class="fa-solid fa-gauge-high"></i>
           <span>戰情總網 (index.html)</span>
         </a>
-        <a href="plans.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition font-bold">
+        <a href="{root_prefix}plans.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition font-bold">
           <i class="fa-solid fa-code-compare"></i>
           <span>三方案優化對比報告 (plans.html)</span>
         </a>
-        <a href="spec.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 transition">
+        <a href="{root_prefix}spec.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 transition">
           <i class="fa-solid fa-book"></i>
           <span>限制條件規格書 (spec.html)</span>
         </a>
@@ -1373,9 +1376,11 @@ class ScheduleValidator:
 </body>
 </html>
 """
-        with open(output_path, 'w', encoding='utf-8') as f:
-            f.write(html)
-        print(f"HTML Audit Report generated: {output_path}")
+        if output_path:
+            with open(output_path, 'w', encoding='utf-8') as f:
+                f.write(html)
+            print(f"HTML Audit Report generated: {output_path}")
+        return html
 
 
 def main():

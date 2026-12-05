@@ -359,6 +359,25 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                 rep_name = urllib.parse.unquote(m_rep.group(1)).removesuffix('.html')
                 if rep_name not in _ALLOWED_REPORT_NAMES:
                     return self.send_json({'error': 'Forbidden: report name not in whitelist'}, status=403)
+                raw_ym = (qs.get('month') or qs.get('ym') or [None])[0]
+                if raw_ym:
+                    ym = _validate_ym_str(raw_ym)
+                    rep_map = {
+                        'audit_report': ('schedules', 'original'),
+                        'audit_report_plan2': ('schedules_plan2', 'plan2'),
+                        'audit_report_plan3': ('schedules_plan3', 'plan3'),
+                    }
+                    tbl, pcode = rep_map[rep_name]
+                    with sqlite3.connect(DB_PATH) as _c_def:
+                        base_ym = _get_baseline_month(_c_def)
+                    strict = (ym != base_ym)
+                    val = ScheduleValidator(DB_PATH, table_name=tbl, year_month=ym, plan_code=pcode, strict_loop=strict)
+                    try:
+                        rep = val.audit()
+                        html = val.generate_html_report(rep, output_path=None)
+                    finally:
+                        val.close()
+                    return self.send_bytes(html.encode('utf-8'), 'text/html; charset=utf-8')
                 for base_dir in (EXPORT_DIR, BASE_DIR):
                     rep_path = os.path.join(base_dir, f'{rep_name}.html')
                     if os.path.isfile(rep_path):

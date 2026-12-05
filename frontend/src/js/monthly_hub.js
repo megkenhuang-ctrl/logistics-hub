@@ -83,17 +83,56 @@
             ${statusBadge}
           </div>
         </div>
-        <button onclick="LogisticsMonthlyHub.runOptimize('${esc(ym)}')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shrink-0">
+        <button id="monthlyHubOptimizeBtn" onclick="LogisticsMonthlyHub.runOptimize('${esc(ym)}')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
           <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>執行排程求解
         </button>
       </div>
     `;
   }
 
+  let isSolving = false;
+
+  function showToast(msg, type = 'success') {
+    let box = document.getElementById('logisticsToastBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'logisticsToastBox';
+      box.className = 'fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-md pointer-events-none';
+      document.body.appendChild(box);
+    }
+    const clsMap = {
+      success: 'bg-emerald-950/95 border-emerald-500 text-emerald-100',
+      error: 'bg-rose-950/95 border-rose-500 text-rose-100',
+      info: 'bg-slate-900/95 border-cyan-500 text-cyan-100',
+    };
+    const item = document.createElement('div');
+    item.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-bold flex items-center justify-between gap-3 transition-opacity duration-300 ${clsMap[type] || clsMap.info}`;
+    const span = document.createElement('span');
+    span.textContent = msg;
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'text-slate-400 hover:text-white ml-2';
+    closeBtn.textContent = '✕';
+    closeBtn.onclick = () => item.remove();
+    item.appendChild(span);
+    item.appendChild(closeBtn);
+    box.appendChild(item);
+    setTimeout(() => {
+      item.style.opacity = '0';
+      setTimeout(() => item.remove(), 300);
+    }, 4500);
+  }
+
   async function runOptimize(ym) {
     const ctx = global.LogisticsMonthCtx;
-    if (!ctx || ctx.state.offlineMode) return;
+    if (!ctx || ctx.state.offlineMode || isSolving) return;
     const targetYm = ym || ctx.state.activeMonth;
+    isSolving = true;
+    const btn = document.getElementById('monthlyHubOptimizeBtn');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>求解中...';
+    }
     try {
       const resp = await apiFetch(`/api/months/${targetYm}/optimize`, {
         method: 'POST',
@@ -101,17 +140,32 @@
         body: JSON.stringify({ plan_code: 'both' }),
       });
       const res = await resp.json();
-      if (!resp.ok) {
-        alert(`最佳化未通過：${res.message || res.error || 'INFEASIBLE_NEED_CAR_U'}`);
-        return;
+      if (!resp.ok || res.feasible === false) {
+        const reason = res.message || res.error || '無可行解 (INFEASIBLE)';
+        showToast(`最佳化未通過（${targetYm}）：${reason}`, 'error');
+        await ctx.refreshMonthsList(targetYm);
+        await ctx.setMonth(targetYm);
+        return false;
       }
       await ctx.refreshMonthsList(targetYm);
       await ctx.setMonth(targetYm);
-      if (typeof global.refreshAllViewsForMonth === 'function') {
-        await global.refreshAllViewsForMonth(targetYm);
+      if (typeof global.setActualOpsBaseTable === 'function') {
+        global.setActualOpsBaseTable('schedules_plan3');
       }
+      const sc = res.score !== undefined ? `${res.score} 分` : '完成';
+      const hp = res.hard_pass_count !== undefined ? `（${res.hard_pass_count}/6 硬約束通過）` : '';
+      showToast(`✅ 排程求解完成（${targetYm}）：稽核 ${sc}${hp}`, 'success');
+      return true;
     } catch (err) {
-      alert(`求解失敗：${err.message}`);
+      showToast(`求解失敗：${err.message}`, 'error');
+      return false;
+    } finally {
+      isSolving = false;
+      const curBtn = document.getElementById('monthlyHubOptimizeBtn');
+      if (curBtn) {
+        curBtn.disabled = false;
+        if (origHtml) curBtn.innerHTML = origHtml;
+      }
     }
   }
 
@@ -122,5 +176,6 @@
   global.LogisticsMonthlyHub = {
     renderMonthlyHub,
     runOptimize,
+    showToast,
   };
 })(window);

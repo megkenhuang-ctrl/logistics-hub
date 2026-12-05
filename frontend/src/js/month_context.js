@@ -264,6 +264,13 @@
         badgeEl.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-600';
       }
     }
+
+    if (state.activeMonth) {
+      document.querySelectorAll('a[href^="/api/reports/audit_report"]').forEach(a => {
+        const baseHref = (a.getAttribute('href') || '').split('?')[0];
+        a.setAttribute('href', `${baseHref}?month=${encodeURIComponent(state.activeMonth)}`);
+      });
+    }
   }
 
   /**

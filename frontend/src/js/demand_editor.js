@@ -265,6 +265,12 @@
         };
 
     const statusEl = document.getElementById('demandEditorStatusMsg');
+    const saveBtn = document.getElementById('demandSaveBtn') || document.getElementById('demandSaveSyncBtn');
+    const origSaveText = saveBtn ? saveBtn.textContent : '';
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = '儲存並求解中...';
+    }
     try {
       const resp = await apiFetch(`/api/months/${edState.yearMonth}/demand`, {
         method: 'PUT',
@@ -276,15 +282,27 @@
         throw new Error(res.error || `儲存失敗 (${resp.status})`);
       }
       if (statusEl) {
-        statusEl.textContent = `✅ 已儲存至 ${edState.yearMonth}（24H 總量 ${ctx.formatNum(res.total_24h_batches)} 批）`;
-        statusEl.className = 'text-xs text-emerald-300 font-bold';
+        statusEl.textContent = `✅ 已儲存至 ${edState.yearMonth}（24H 總量 ${ctx.formatNum(res.total_24h_batches)} 批），正在重新求解排程...`;
+        statusEl.className = 'text-xs text-cyan-300 font-bold';
       }
-      await ctx.refreshMonthsList(edState.yearMonth);
-      await ctx.setMonth(edState.yearMonth);
+      if (global.LogisticsMonthlyHub && typeof global.LogisticsMonthlyHub.runOptimize === 'function') {
+        await global.LogisticsMonthlyHub.runOptimize(edState.yearMonth);
+      } else {
+        await ctx.refreshMonthsList(edState.yearMonth);
+        await ctx.setMonth(edState.yearMonth);
+      }
     } catch (err) {
       if (statusEl) {
         statusEl.textContent = `❌ ${err.message}`;
         statusEl.className = 'text-xs text-rose-400 font-bold';
+      }
+      if (global.LogisticsMonthlyHub && typeof global.LogisticsMonthlyHub.showToast === 'function') {
+        global.LogisticsMonthlyHub.showToast(`儲存失敗：${err.message}`, 'error');
+      }
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = origSaveText;
       }
     }
   }
@@ -309,12 +327,12 @@
            <div class="flex items-center gap-2">
              <button onclick="LogisticsDemandEditor.discardChanges()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-bold">放棄修改</button>
              <button onclick="LogisticsDemandEditor.discardChanges()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold">還原基準</button>
-             <button onclick="LogisticsDemandEditor.saveChanges()" class="px-3.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow">儲存至 ${esc(edState.yearMonth)}</button>
+             <button id="demandSaveBtn" onclick="LogisticsDemandEditor.saveChanges()" class="px-3.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow disabled:opacity-50 disabled:cursor-not-allowed">儲存至 ${esc(edState.yearMonth)} 並重新求解</button>
            </div>
          </div>`
       : `<div class="flex items-center justify-between text-xs text-slate-400 px-1">
            <span id="demandEditorStatusMsg">🟢 資料與 ${esc(edState.yearMonth)} 資料庫同步（24H 總量 ${fmt(total24h)} 批）</span>
-           <button onclick="LogisticsDemandEditor.saveChanges()" class="px-3 py-1 rounded-lg bg-cyan-600/30 hover:bg-cyan-600 text-cyan-200 hover:text-white border border-cyan-500/40 font-bold transition">儲存目前矩陣</button>
+           <button id="demandSaveSyncBtn" onclick="LogisticsDemandEditor.saveChanges()" class="px-3 py-1 rounded-lg bg-cyan-600/30 hover:bg-cyan-600 text-cyan-200 hover:text-white border border-cyan-500/40 font-bold transition disabled:opacity-50 disabled:cursor-not-allowed">儲存並重新求解</button>
          </div>`;
 
     // 主表格 HTML
@@ -431,7 +449,7 @@
             <div class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
               <i class="fa-solid fa-triangle-exclamation"></i> What-If 85% 紅線試算
             </div>
-            <p class="text-[11px] text-slate-400">若新增批數導致既有班表超過 85%，建議儲存後點擊「重算方案」。</p>
+            <p class="text-[11px] text-slate-400">若新增批數導致既有班表超過 85%，儲存時將自動執行排程求解並更新稽核結果。</p>
             <div class="pt-1 space-y-1">${whatIfHtml}</div>
           </div>
         </div>

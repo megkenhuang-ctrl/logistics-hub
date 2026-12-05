@@ -943,7 +943,7 @@
               <i class="fa-solid fa-arrows-split-up-and-left text-cyan-400"></i>
               <span>廠區互聯流向矩陣與需求滿足率對比 (OD From-To Supply vs. Demand_from_to.xlsx)</span>
             </h3>
-            <p class="text-xs text-slate-400 mt-0.5">縱列為起點 (From)，橫欄為迄點 (To)，完整對照 <code class="text-amber-300 font-mono">Demand_from_to.xlsx</code> 全日 24H 基準需求（跨廠 22 條走廊合計 5,742 批 / 單班 2,871 批）與排程供給滿足率。</p>
+            <p class="text-xs text-slate-400 mt-0.5">縱列為起點 (From)，橫欄為迄點 (To)，完整對照 <code class="text-amber-300 font-mono">Demand_from_to.xlsx</code> 全日 24H 基準需求<span id="odMatrixSubtitleTotal">（跨廠 22 條走廊合計 — 批）</span>與排程供給滿足率。</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex rounded-lg bg-slate-900 p-1 border border-slate-700 text-xs">
@@ -1391,7 +1391,7 @@
           <div>
             <h3 class="text-base font-bold text-white flex items-center gap-2">
               <i class="fa-solid fa-calendar-days text-blue-400"></i>
-              全月車輛排班總覽甘特矩陣 (Full Month 30-Day Fleet Schedule Matrix)
+              <span id="ganttMatrixTitle">全月車輛排班總覽甘特矩陣</span>
             </h3>
             <p id="rosterMatrixSub" class="text-xs text-slate-400 mt-1">展示當月全月每日、日夜雙班 6 輛車之執勤司機全景排程。</p>
           </div>
@@ -2866,6 +2866,11 @@
       if (typeof window.syncRawDemandDataFromBundle === 'function') {
         window.syncRawDemandDataFromBundle(ym, bundle);
       }
+      const _odSub = document.getElementById('odMatrixSubtitleTotal');
+      if (_odSub && bundle && bundle.meta && bundle.meta.total_demand_24h) {
+        const _tot = Number(bundle.meta.total_demand_24h);
+        _odSub.textContent = `（${ym} 跨廠 22 條走廊合計 ${_tot.toLocaleString()} 批 / 單班 ${Math.round(_tot / 2).toLocaleString()} 批）`;
+      }
 
       syncAllActualDateLabels();
       if (typeof renderDemandView === 'function') renderDemandView();
@@ -3646,6 +3651,107 @@
       renderFabAnalysis();
     }
 
+    function _buildFabAnalysisSummary(rawVisits, fabCode, shift) {
+      const visits = Array.isArray(rawVisits) ? rawVisits.slice() : [];
+      const getFabTimelineMin = (r) => {
+        if (shift === 'night') return (r.arr_min - 1175 + 1440) % 1440;
+        if (r.shift === 'day') return r.arr_min;
+        return r.arr_min >= 455 ? r.arr_min : r.arr_min + 1440;
+      };
+      visits.sort((a,b) => getFabTimelineMin(a) - getFabTimelineMin(b));
+
+      let headways = [];
+      for (let i = 1; i < visits.length; i++) {
+        let diff = getFabTimelineMin(visits[i]) - getFabTimelineMin(visits[i-1]);
+        if (diff >= 0) {
+          headways.push({
+            from_car: visits[i-1].car_name,
+            to_car: visits[i].car_name,
+            headway_min: diff,
+            time: visits[i].arr_time
+          });
+          visits[i].headway_from_prev = diff;
+        }
+      }
+      if (visits.length > 0) visits[0].headway_from_prev = 0;
+
+      let avg = headways.length > 0 ? (headways.reduce((a,b)=>a+b.headway_min,0) / headways.length) : 0;
+      let minH = headways.length > 0 ? Math.min(...headways.map(h=>h.headway_min)) : 0;
+      let maxH = headways.length > 0 ? Math.max(...headways.map(h=>h.headway_min)) : 0;
+      let totalCap = visits.reduce((a,b)=>a+(b.capacity_batches||0), 0);
+
+      let modeCount = {};
+      visits.forEach(v => {
+        const mRaw = String(v.mode || '');
+        let m = mRaw.includes('專車') ? '專車' : (mRaw.includes('環廠') || mRaw.includes('小環') ? '環廠' : '其他');
+        modeCount[m] = (modeCount[m] || 0) + 1;
+      });
+
+      let carsCount = {};
+      visits.forEach(v => {
+        carsCount[v.car_name] = (carsCount[v.car_name] || 0) + 1;
+      });
+
+      const targetDate = (typeof currentOpsDate !== 'undefined' && currentOpsDate)
+        ? currentOpsDate
+        : ((typeof currentActualDate !== 'undefined' && currentActualDate) ? currentActualDate : TODAY_ACTUAL_DATE);
+      
+      let rosterRows = (fallbackData && fallbackData.driver_roster)
+        ? fallbackData.driver_roster.filter(r => r.date === targetDate)
+        : [];
+      
+      const activeShiftCars = new Set();
+      rosterRows.forEach(r => {
+        if (r.status === '執勤') {
+          activeShiftCars.add(`${r.car_id}_${(r.shift || '').toLowerCase()}`);
+        }
+      });
+
+      const fleet_status = {};
+      ['Car_A', 'Car_B', 'Car_C', 'Car_D', 'Car_E', 'Car_U'].forEach(cid => {
+        const cname = cid.replace('_', ' ');
+        let is_act = false;
+        let dayAct = false;
+        let nightAct = false;
+        if (currentPlanTable === 'actual') {
+          dayAct = activeShiftCars.has(`${cid}_day`);
+          nightAct = activeShiftCars.has(`${cid}_night`);
+          if (shift === 'all') {
+            is_act = dayAct || nightAct;
+          } else {
+            is_act = (shift === 'day') ? dayAct : nightAct;
+          }
+        } else {
+          is_act = (cid !== 'Car_U');
+          dayAct = is_act;
+          nightAct = is_act;
+        }
+        fleet_status[cname] = {
+          is_active: is_act,
+          day_active: dayAct,
+          night_active: nightAct,
+          visits_here: carsCount[cname] || 0
+        };
+      });
+
+      return {
+        fab_code: fabCode,
+        shift: shift,
+        total_visits: visits.length,
+        visits: visits,
+        headways: headways,
+        avg_headway_min: Math.round(avg * 10) / 10,
+        expected_wait_min: Math.round((avg / 2) * 10) / 10,
+        min_headway_min: minH,
+        max_headway_min: maxH,
+        total_capacity: totalCap,
+        mode_count: modeCount,
+        cars_count: carsCount,
+        destinations: [...new Set(visits.map(v=>formatTableDestFab(v.dest_fab)).filter(Boolean))],
+        fleet_status: fleet_status
+      };
+    }
+
     async function fetchFabAnalysis(fabCode, shift) {
       if (isLiveServer) {
         const ym = _getActiveYmFallback();
@@ -3654,7 +3760,8 @@
           url += `&date=${encodeURIComponent(currentActualDate || `${ym}-01`)}&base_table=${actualOpsBaseTable || 'schedules'}`;
         }
         const res = await apiFetch(url);
-        return await res.json();
+        const raw = await res.json();
+        return Array.isArray(raw) ? _buildFabAnalysisSummary(raw, fabCode, shift) : raw;
       }
 
       // Fallback
@@ -3662,103 +3769,7 @@
       if (activeRows.length > 0) {
         let visits = activeRows.filter(r => (fabCode === 'ALL' || r.fab_code === fabCode) && r.is_break === 0);
         if (shift !== 'all') visits = visits.filter(r => r.shift === shift);
-        
-        const getFabTimelineMin = (r) => {
-          if (shift === 'night') return (r.arr_min - 1175 + 1440) % 1440;
-          if (r.shift === 'day') return r.arr_min;
-          return r.arr_min >= 455 ? r.arr_min : r.arr_min + 1440;
-        };
-        visits.sort((a,b) => getFabTimelineMin(a) - getFabTimelineMin(b));
-
-        let headways = [];
-        for (let i = 1; i < visits.length; i++) {
-          let diff = getFabTimelineMin(visits[i]) - getFabTimelineMin(visits[i-1]);
-          if (diff >= 0) {
-            headways.push({
-              from_car: visits[i-1].car_name,
-              to_car: visits[i].car_name,
-              headway_min: diff,
-              time: visits[i].arr_time
-            });
-            visits[i].headway_from_prev = diff;
-          }
-        }
-        if (visits.length > 0) visits[0].headway_from_prev = 0;
-
-        let avg = headways.length > 0 ? (headways.reduce((a,b)=>a+b.headway_min,0) / headways.length) : 0;
-        let minH = headways.length > 0 ? Math.min(...headways.map(h=>h.headway_min)) : 0;
-        let maxH = headways.length > 0 ? Math.max(...headways.map(h=>h.headway_min)) : 0;
-        let totalCap = visits.reduce((a,b)=>a+(b.capacity_batches||0), 0);
-
-        let modeCount = {};
-        visits.forEach(v => {
-          let m = v.mode.includes('專車') ? '專車' : (v.mode.includes('環廠') || v.mode.includes('小環') ? '環廠' : '其他');
-          modeCount[m] = (modeCount[m] || 0) + 1;
-        });
-
-        let carsCount = {};
-        visits.forEach(v => {
-          carsCount[v.car_name] = (carsCount[v.car_name] || 0) + 1;
-        });
-
-        const targetDate = (typeof currentOpsDate !== 'undefined' && currentOpsDate)
-          ? currentOpsDate
-          : ((typeof currentActualDate !== 'undefined' && currentActualDate) ? currentActualDate : TODAY_ACTUAL_DATE);
-        
-        let rosterRows = (fallbackData && fallbackData.driver_roster)
-          ? fallbackData.driver_roster.filter(r => r.date === targetDate)
-          : [];
-        
-        const activeShiftCars = new Set();
-        rosterRows.forEach(r => {
-          if (r.status === '執勤') {
-            activeShiftCars.add(`${r.car_id}_${(r.shift || '').toLowerCase()}`);
-          }
-        });
-
-        const fleet_status = {};
-        ['Car_A', 'Car_B', 'Car_C', 'Car_D', 'Car_E', 'Car_U'].forEach(cid => {
-          const cname = cid.replace('_', ' ');
-          let is_act = false;
-          let dayAct = false;
-          let nightAct = false;
-          if (currentPlanTable === 'actual') {
-            dayAct = activeShiftCars.has(`${cid}_day`);
-            nightAct = activeShiftCars.has(`${cid}_night`);
-            if (shift === 'all') {
-              is_act = dayAct || nightAct;
-            } else {
-              is_act = (shift === 'day') ? dayAct : nightAct;
-            }
-          } else {
-            is_act = (cid !== 'Car_U');
-            dayAct = is_act;
-            nightAct = is_act;
-          }
-          fleet_status[cname] = {
-            is_active: is_act,
-            day_active: dayAct,
-            night_active: nightAct,
-            visits_here: carsCount[cname] || 0
-          };
-        });
-
-        return {
-          fab_code: fabCode,
-          shift: shift,
-          total_visits: visits.length,
-          visits: visits,
-          headways: headways,
-          avg_headway_min: Math.round(avg * 10) / 10,
-          expected_wait_min: Math.round((avg / 2) * 10) / 10,
-          min_headway_min: minH,
-          max_headway_min: maxH,
-          total_capacity: totalCap,
-          mode_count: modeCount,
-          cars_count: carsCount,
-          destinations: [...new Set(visits.map(v=>formatTableDestFab(v.dest_fab)).filter(Boolean))],
-          fleet_status: fleet_status
-        };
+        return _buildFabAnalysisSummary(visits, fabCode, shift);
       }
       return null;
     }
@@ -3782,10 +3793,10 @@
       lastFabAnalysisData = data;
 
       // 1. Update KPIs
-      document.getElementById('kpiAvgHeadway').innerText = data.avg_headway_min.toFixed(1);
+      document.getElementById('kpiAvgHeadway').innerText = (Number(data.avg_headway_min) || 0).toFixed(1);
       document.getElementById('kpiMinHeadway').innerText = data.min_headway_min;
       document.getElementById('kpiMaxHeadway').innerText = data.max_headway_min;
-      document.getElementById('kpiExpectedWait').innerText = data.expected_wait_min.toFixed(1);
+      document.getElementById('kpiExpectedWait').innerText = (Number(data.expected_wait_min) || 0).toFixed(1);
       document.getElementById('kpiTotalVisits').innerText = data.total_visits;
       document.getElementById('kpiTotalCap').innerText = data.total_capacity;
 
@@ -4751,7 +4762,8 @@
       const table = document.getElementById('odMatrixTable');
       const kpiStrip = document.getElementById('odDemandKpiStrip');
       const detailBody = document.getElementById('odSegmentDetailTableBody');
-      const fabs = data.fabs;
+      // API 回傳 fabs 為 {code: meta} 物件（離線計算為陣列），統一轉成陣列以免 fabs.forEach 例外中斷渲染
+      const fabs = Array.isArray(data.fabs) ? data.fabs : Object.keys(data.fabs);
       const useShiftHalf = (odDemandScaleMode === 'auto' && currentShift !== 'all');
       const scaleFactor = useShiftHalf ? 0.5 : 1.0;
       const scaleLabel = useShiftHalf ? '單班 12H 基準 (÷2)' : '全日 24H 基準 (Excel原始值)';
@@ -5373,19 +5385,27 @@
         let cardsHtml = '';
         let activeCount = 0;
 
+        const _ctx = window.LogisticsMonthCtx;
+        const _ym = dateVal ? dateVal.slice(0, 7) : (_ctx && _ctx.state.activeMonth);
+        const _cal = (_ctx && _ym && _ctx.state.monthDetails[_ym] && _ctx.state.monthDetails[_ym].daily_ops_calendar) || [];
+        const isSuspDay = _cal.some(c => c.date === dateVal && c.ops_mode === 'planned_suspend');
+
         carOrder.forEach(carKey => {
           const carShifts = items.filter(r => r.car_id === carKey);
           if (carShifts.length === 0) return;
 
           carShifts.forEach(item => {
             const meta = CARS_INFO[carKey] || {};
-            const isDuty = item.status === '執勤';
-            const isStandby = item.status === '預備車';
+            const isDuty = !isSuspDay && item.status === '執勤';
+            const isStandby = !isSuspDay && item.status === '預備車';
             if (isDuty) activeCount++;
 
             let cardBg = 'bg-slate-800/90 border-slate-700';
             let statusBadge = '';
-            if (isDuty) {
+            if (isSuspDay) {
+              cardBg = 'bg-slate-800/50 border-slate-700 opacity-75';
+              statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-200 border border-slate-500">⏸️ 計畫暫停</span>';
+            } else if (isDuty) {
               if (item.driver_type === 'UM') {
                 cardBg = 'bg-gradient-to-br from-slate-800 to-emerald-950/30 border-emerald-500/40 shadow-emerald-950/20';
                 statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">UM 車隊</span>';
@@ -5421,7 +5441,7 @@
                     </div>
                     <div>
                       <span class="text-[10px] text-slate-400 block uppercase">執勤司機 (Driver)</span>
-                      <h4 class="text-lg font-bold text-white mt-0.5">${item.driver || (isStandby ? '預備車 (待命)' : '無班次')}</h4>
+                      <h4 class="text-lg font-bold text-white mt-0.5">${isSuspDay ? '計畫暫停運送' : (item.driver || (isStandby ? '預備車 (待命)' : '無班次'))}</h4>
                     </div>
                   </div>
 
