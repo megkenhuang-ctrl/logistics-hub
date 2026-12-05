@@ -37,9 +37,13 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import openpyxl
 
-REPO_ROOT = os.path.abspath(
+BACKEND_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..")
 )
+REPO_ROOT = os.path.abspath(os.path.join(BACKEND_DIR, ".."))
+FRONTEND_DIR = os.path.join(REPO_ROOT, "frontend")
+
+_NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 ALLOWED_TABLES = ("schedules", "schedules_plan2", "schedules_plan3")
 
@@ -577,16 +581,20 @@ def build_vertical_roster_csv(
 class IsolatedLogisticsWorkspace:
     """Ephemeral staging workspace + free-port server.py process manager."""
 
-    ALLOWED_ROOT_EXTS = {".py", ".html", ".js", ".css", ".json", ".xlsx", ".csv", ".db"}
+    ALLOWED_BACKEND_EXTS = {".py", ".md", ".json"}
 
     def __init__(self, start_server: bool = True) -> None:
         self._start_server_flag = start_server
         self._tmpdir: Optional[tempfile.TemporaryDirectory] = None
         self.staging_dir: str = ""
+        self.frontend_dir: str = ""
         self.db_path: str = ""
         self.port: Optional[int] = None
+        self.api_port: Optional[int] = None
         self.base_url: str = ""
+        self.api_url: str = ""
         self._proc: Optional[subprocess.Popen] = None
+        self._web_proc: Optional[subprocess.Popen] = None
 
     def stage(self) -> "IsolatedLogisticsWorkspace":
         if self._tmpdir is not None:
@@ -594,17 +602,24 @@ class IsolatedLogisticsWorkspace:
         self._tmpdir = tempfile.TemporaryDirectory(prefix="logistics_e2e_")
         self.staging_dir = self._tmpdir.name
 
-        for entry in os.scandir(REPO_ROOT):
+        for entry in os.scandir(BACKEND_DIR):
             if entry.is_file():
                 _, ext = os.path.splitext(entry.name)
-                if ext.lower() in self.ALLOWED_ROOT_EXTS:
+                if ext.lower() in self.ALLOWED_BACKEND_EXTS:
                     shutil.copy2(entry.path, os.path.join(self.staging_dir, entry.name))
 
-        static_src = os.path.join(REPO_ROOT, "static")
-        if os.path.isdir(static_src):
+        data_src = os.path.join(BACKEND_DIR, "data")
+        data_dst = os.path.join(self.staging_dir, "data")
+        if os.path.isdir(data_src):
+            shutil.copytree(data_src, data_dst)
+        else:
+            os.makedirs(data_dst, exist_ok=True)
+
+        self.frontend_dir = os.path.join(self.staging_dir, "frontend")
+        if os.path.isdir(FRONTEND_DIR):
             shutil.copytree(
-                static_src,
-                os.path.join(self.staging_dir, "static"),
+                FRONTEND_DIR,
+                self.frontend_dir,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
             )
 
@@ -614,7 +629,7 @@ class IsolatedLogisticsWorkspace:
             os.makedirs(scratch_dst, exist_ok=True)
             shutil.copy2(solved_src, os.path.join(scratch_dst, "solved_states.json"))
 
-        self.db_path = os.path.join(self.staging_dir, "logistics.db")
+        self.db_path = os.path.join(data_dst, "logistics.db")
         return self
 
     def start_server(self, timeout_s: float = 15.0) -> str:
@@ -623,16 +638,66 @@ class IsolatedLogisticsWorkspace:
         if self._proc is not None and self._proc.poll() is None:
             return self.base_url
 
+        self.api_port = find_free_ipv4_port()
         self.port = find_free_ipv4_port()
+        while self.port == self.api_port:
+            self.port = find_free_ipv4_port()
+        self.api_url = f"http://127.0.0.1:{self.api_port}"
         self.base_url = f"http://127.0.0.1:{self.port}"
-        env = os.environ.copy()
-        env["PORT"] = str(self.port)
-        env["PYTHONIOENCODING"] = "utf-8"
+
+        env_api = os.environ.copy()
+        env_api["PORT"] = str(self.api_port)
+        env_api["PYTHONIOENCODING"] = "utf-8"
+        env_api["LOGISTICS_DB_PATH"] = self.db_path
+        env_api["LOGISTICS_DATA_DIR"] = os.path.join(self.staging_dir, "data")
+        env_api["LOGISTICS_EXPORT_DIR"] = os.path.join(self.staging_dir, "exports")
+        env_api["ALLOWED_ORIGINS"] = f"http://127.0.0.1:{self.port},http://localhost:{self.port}"
+        env_api.pop("SERVE_FRONTEND_DIR", None)
 
         self._proc = subprocess.Popen(
             [sys.executable, os.path.join(self.staging_dir, "server.py")],
             cwd=self.staging_dir,
-            env=env,
+            env=env_api,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+        # Dual-process Web server: serves frontend/ and proxies /api/* to api_port (mirrors nginx.conf)
+        web_script = (
+            "import http.server, http.client, os, socketserver, sys\n"
+            f"WEB_DIR = {self.frontend_dir!r}\n"
+            f"API_PORT = {self.api_port}\n"
+            f"WEB_PORT = {self.port}\n"
+            "class ProxyHandler(http.server.SimpleHTTPRequestHandler):\n"
+            "    def __init__(self, *a, **kw): super().__init__(*a, directory=WEB_DIR, **kw)\n"
+            "    def log_message(self, *a): return\n"
+            "    def _proxy(self):\n"
+            "        ln = int(self.headers.get('Content-Length') or 0)\n"
+            "        body = self.rfile.read(ln) if ln > 0 else None\n"
+            "        hdrs = {k: v for k, v in self.headers.items() if k.lower() not in ('host', 'connection')}\n"
+            "        conn = http.client.HTTPConnection('127.0.0.1', API_PORT, timeout=300)\n"
+            "        conn.request(self.command, self.path, body=body, headers=hdrs)\n"
+            "        resp = conn.getresponse()\n"
+            "        raw = resp.read()\n"
+            "        self.send_response(resp.status)\n"
+            "        for k, v in resp.getheaders():\n"
+            "            if k.lower() not in ('transfer-encoding', 'connection'):\n"
+            "                self.send_header(k, v)\n"
+            "        self.end_headers()\n"
+            "        self.wfile.write(raw)\n"
+            "        conn.close()\n"
+            "    def do_GET(self):\n"
+            "        if self.path.startswith('/api/'): return self._proxy()\n"
+            "        return super().do_GET()\n"
+            "    def do_POST(self): return self._proxy()\n"
+            "    def do_PUT(self): return self._proxy()\n"
+            "    def do_OPTIONS(self): return self._proxy()\n"
+            "srv = http.server.ThreadingHTTPServer(('127.0.0.1', WEB_PORT), ProxyHandler)\n"
+            "srv.serve_forever()\n"
+        )
+        self._web_proc = subprocess.Popen(
+            [sys.executable, "-c", web_script],
+            cwd=self.frontend_dir,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
@@ -640,42 +705,46 @@ class IsolatedLogisticsWorkspace:
         deadline = time.monotonic() + timeout_s
         last_err: Optional[Exception] = None
         while time.monotonic() < deadline:
-            rc = self._proc.poll()
-            if rc is not None:
-                out, err = self._proc.communicate(timeout=2)
-                raise RuntimeError(
-                    f"Staged server.py exited prematurely (rc={rc}):\n"
-                    f"STDOUT:\n{out.decode('utf-8', 'replace')}\n"
-                    f"STDERR:\n{err.decode('utf-8', 'replace')}"
-                )
+            for proc_name, proc in (("server.py", self._proc), ("web_proxy", self._web_proc)):
+                rc = proc.poll()
+                if rc is not None:
+                    out, err = proc.communicate(timeout=2)
+                    raise RuntimeError(
+                        f"Staged {proc_name} exited prematurely (rc={rc}):\n"
+                        f"STDOUT:\n{out.decode('utf-8', 'replace')}\n"
+                        f"STDERR:\n{err.decode('utf-8', 'replace')}"
+                    )
             try:
-                status, _, _ = self.request_raw("GET", "/api/cars", timeout=1.5)
-                if status == 200:
+                st_api, _, _ = self.request_raw("GET", f"{self.api_url}/api/cars", timeout=1.5)
+                st_web, _, _ = self.request_raw("GET", "/index.html", timeout=1.5)
+                if st_api == 200 and st_web == 200:
                     return self.base_url
             except Exception as exc:
                 last_err = exc
             time.sleep(0.15)
 
         self.stop_server()
-        raise TimeoutError(f"server.py on port {self.port} did not become ready within {timeout_s}s: {last_err}")
+        raise TimeoutError(f"Dual-process servers did not become ready within {timeout_s}s: {last_err}")
 
     def stop_server(self) -> None:
-        if self._proc is None:
-            return
-        if self._proc.poll() is None:
-            self._proc.terminate()
-            try:
-                self._proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self._proc.kill()
-                self._proc.wait(timeout=3)
-        for pipe in (self._proc.stdout, self._proc.stderr):
-            if pipe is not None:
+        for attr in ("_web_proc", "_proc"):
+            proc = getattr(self, attr, None)
+            if proc is None:
+                continue
+            if proc.poll() is None:
+                proc.terminate()
                 try:
-                    pipe.close()
-                except Exception:
-                    pass
-        self._proc = None
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=3)
+            for pipe in (proc.stdout, proc.stderr):
+                if pipe is not None:
+                    try:
+                        pipe.close()
+                    except Exception:
+                        pass
+            setattr(self, attr, None)
 
     def cleanup(self) -> None:
         self.stop_server()
@@ -718,7 +787,7 @@ class IsolatedLogisticsWorkspace:
         for k, v in (headers or {}).items():
             req.add_header(k, v)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with _NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
                 return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read()
         except urllib.error.HTTPError as err:
             try:

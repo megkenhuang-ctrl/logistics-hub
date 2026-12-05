@@ -1,11 +1,26 @@
 services:
-  logistics-web:
-    build: .
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fab-logistics-api
+    restart: always
+    expose:
+      - "5000"
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/exports:/app/exports
+    environment:
+      - PORT=5000
+      - ALLOWED_ORIGINS=http://localhost,http://localhost:80,http://127.0.0.1,http://127.0.0.1:80
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     container_name: fab-logistics-web
     restart: always
     ports:
-      - "5000:5000"
-    volumes:
-      - ./logistics.db:/app/logistics.db
-    environment:
-      - PORT=5000
+      - "80:80"
+    depends_on:
+      - api
