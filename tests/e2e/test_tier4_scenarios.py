@@ -179,7 +179,7 @@ class TestTier4E2EScenarios(unittest.TestCase):
                 commit_btn.click()
                 page.wait_for_timeout(800)
 
-                opt_btn = page.locator("#wizardOptimizeBtn, button:has-text('重算'), button:has-text('最佳化')").first
+                opt_btn = page.locator("#wizardOptimizeBtn, #importWizardModal button:has-text('重算'), #importWizardModal button:has-text('最佳化')").first
                 if opt_btn.count() > 0 and opt_btn.is_visible():
                     opt_btn.click()
                     page.wait_for_timeout(4000)
