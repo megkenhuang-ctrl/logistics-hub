@@ -1,6 +1,8 @@
-import json, sys
+import json, os, sys
 
-with open('g:/我的雲端硬碟/AI/Logistics/all_cars_24h_chronological.json', 'r', encoding='utf-8') as f:
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+with open(os.path.join(BASE_DIR, 'all_cars_24h_chronological.json'), 'r', encoding='utf-8') as f:
     deps = json.load(f)
 
 lines = []
@@ -27,7 +29,8 @@ for d in deps:
     cmd = d['cmd'].replace('|', '/')
     lines.append(f'| {dt} | **{c}** | {s} | {st} | {orig} | {tr} | {dw} | {tt} | **{dest}** | {mode} | {cmd} |')
 
-out_path = 'C:/Users/cr_hu/.gemini/antigravity/brain/a3f48c0d-fb64-4ddf-8cef-7413e76ac8cb/master_fleet_24h_chronological_schedule.md'
+out_path = os.path.join(BASE_DIR, 'scratch', 'master_fleet_24h_chronological_schedule.md')
+os.makedirs(os.path.dirname(out_path), exist_ok=True)
 with open(out_path, 'w', encoding='utf-8') as out:
     out.write('\n'.join(lines))
 
