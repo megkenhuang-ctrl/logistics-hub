@@ -163,18 +163,23 @@
   <!-- App Shell: 左側固定導覽欄 ＋ 右側單行極簡頂列與主工作區 -->
   <div class="min-h-screen flex flex-col lg:flex-row">
 
-    <!-- Left Navigation Sidebar -->
-    <aside class="lg:w-60 lg:shrink-0 bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen z-40">
-      <div class="p-4 space-y-5 overflow-y-auto">
+    <!-- Left Navigation Sidebar (Antigravity-like 可收合側欄) -->
+    <aside id="appSidebar" class="w-full lg:w-60 lg:shrink-0 bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen z-40 transition-all duration-200 overflow-hidden">
+      <div class="p-4 space-y-5 overflow-y-auto min-w-[240px]">
         <!-- Brand -->
-        <div class="flex items-center gap-2.5 px-1">
-          <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-sm shrink-0">
-            <i class="fa-solid fa-truck-fast text-white text-sm"></i>
+        <div class="flex items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-sm shrink-0">
+              <i class="fa-solid fa-truck-fast text-white text-sm"></i>
+            </div>
+            <div class="min-w-0">
+              <h1 class="font-bold text-sm text-white truncate">跨廠物流戰情室</h1>
+              <p class="text-[11px] text-slate-500 font-mono truncate">Fab Fleet · SQLite</p>
+            </div>
           </div>
-          <div class="min-w-0">
-            <h1 class="font-bold text-sm text-white truncate">跨廠物流戰情室</h1>
-            <p class="text-[11px] text-slate-500 font-mono truncate">Fab Fleet · SQLite</p>
-          </div>
+          <button onclick="toggleAppSidebar()" class="hidden lg:inline-flex p-1 rounded-md text-slate-500 hover:text-white hover:bg-slate-800 transition" title="收合側欄 (Ctrl+B)" aria-label="收合側欄">
+            <i class="fa-solid fa-angles-left text-xs"></i>
+          </button>
         </div>
 
         <!-- Primary Navigation: 依任務分區（日常查詢預設展開 / 排程維護預設收合） -->
@@ -261,8 +266,11 @@
 
       <!-- Single-Row Minimalist Top Bar (<= 56px) -->
       <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 sticky top-0 z-30 px-4 lg:px-6 py-2 min-h-[56px] flex flex-wrap items-center justify-between gap-2">
-        <!-- Left: Unified Month / Date / Audit -->
+        <!-- Left: Sidebar Toggle + Unified Month / Date / Audit -->
         <div class="flex items-center gap-2 text-xs flex-wrap">
+          <button id="sidebarToggleBtn" onclick="toggleAppSidebar()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition flex items-center justify-center" title="收合／展開左側導覽欄 (Ctrl+B)" aria-label="切換左側導覽欄">
+            <i class="fa-solid fa-table-columns text-xs"></i>
+          </button>
           <select id="globalMonthSelect" onchange="LogisticsMonthCtx.setMonth(this.value)" aria-label="月份" class="bg-slate-800 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-cyan-400 cursor-pointer"></select>
           <button id="addMonthBtn" onclick="LogisticsMonthCtx.openAddMonthModal()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold text-xs transition" title="建立新月份蜂巢">+ 新增</button>
           <select id="globalDateSelect" onchange="LogisticsMonthCtx.setDate(this.value)" aria-label="營運日期" class="hidden bg-slate-800 text-amber-300 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-amber-400 cursor-pointer"></select>
@@ -322,7 +330,7 @@
       </div>
 
       <!-- Main Content Container -->
-      <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 space-y-5">
+      <main id="mainContentContainer" class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 space-y-5 transition-all duration-200">
         <!-- Global Dirty / Stale Warning Banner (B3) -->
         <div id="globalDirtyStaleBanner" class="hidden px-4 py-2 rounded-xl bg-amber-950/70 border border-amber-500/60 text-xs flex flex-wrap items-center justify-between gap-2"></div>
 
@@ -2933,7 +2941,50 @@
       setGlobalShift('all');
       setGlobalPlan('actual');
       switchTab('tab-roster');
+      initAppSidebar();
     });
+
+    function applyAppSidebarState(collapsed) {
+      const aside = document.getElementById('appSidebar');
+      const main = document.getElementById('mainContentContainer');
+      const btn = document.getElementById('sidebarToggleBtn');
+      if (!aside) return;
+      if (collapsed) {
+        aside.classList.add('hidden', 'lg:block', 'lg:w-0', 'lg:border-r-0', 'lg:opacity-0', 'lg:pointer-events-none');
+        aside.classList.remove('lg:w-60', 'lg:border-r');
+        if (main) {
+          main.classList.remove('max-w-7xl');
+          main.classList.add('max-w-[1600px]');
+        }
+        if (btn) btn.classList.add('text-cyan-300', 'border-cyan-500/50');
+      } else {
+        aside.classList.remove('hidden', 'lg:w-0', 'lg:border-r-0', 'lg:opacity-0', 'lg:pointer-events-none');
+        aside.classList.add('lg:w-60', 'lg:border-r');
+        if (main) {
+          main.classList.remove('max-w-[1600px]');
+          main.classList.add('max-w-7xl');
+        }
+        if (btn) btn.classList.remove('text-cyan-300', 'border-cyan-500/50');
+      }
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
+    }
+
+    function toggleAppSidebar() {
+      const next = localStorage.getItem('logistics_sidebar_collapsed') !== '1';
+      localStorage.setItem('logistics_sidebar_collapsed', next ? '1' : '0');
+      applyAppSidebarState(next);
+    }
+
+    function initAppSidebar() {
+      const collapsed = localStorage.getItem('logistics_sidebar_collapsed') === '1';
+      applyAppSidebarState(collapsed);
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+          e.preventDefault();
+          toggleAppSidebar();
+        }
+      });
+    }
 
     function startLiveClock() {
       const el = document.getElementById('liveClock');
