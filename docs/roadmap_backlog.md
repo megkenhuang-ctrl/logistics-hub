@@ -96,7 +96,7 @@
 - [x] **P1｜`plans.html` 退場整併**：移除 `index.html`、`demand.html` 舊連結，統一導向主戰情室「統計對比報表／稽核報告」並移除 `frontend/plans.html`
 - [x] **P1｜操作動線與視覺修正**：異常中心 `🔴 超載` 置頂與跳轉焦點、甘特圖凍結欄 `z-index` 修正（`20` vs `<header>` `40`）、匯入精靈補欄位說明與 `.csv`/`.xlsx` 標籤對齊
 - [x] **P2｜術語清洗與資訊精簡**：替換 `driver_roster`、`Slack`、`Stage 1/2`、`Overloading`、`會診/互聯次數` 等非營運詞彙
-- [x] **驗收門檻**：已完成 `validator.py`（`2026-11`／`2026-12`）、14/14 單元回歸、`/api/plan_comparison` 實測與 `1440px` 瀏覽器目視確認結案
+- [x] **驗收門檻**：已完成 `validator.py`（`2026-11`／`2026-12`）、14/14 單元回歸、`/api/plan_comparison` 實測與 `1440px` 瀏覽器目視確認結案（commit `0dcaa8e`）
 
 ---
 
@@ -104,9 +104,9 @@
 
 > 評估結論：**兩者存在強互斥權衡（Trade-off）**——在 `2026-12`（6,454 批）與 5 部正班車（6,000 分鐘/24H）限制下，若將 `8AB～8S` 平均作業時間調升至 `25±2 分`，`U_max = 85%` 將超出工時天花板（`107.3%`，無可行解），必須同步放寬 `U_max` 至 `95%～100%` 或納入 `Car U` 支援。
 
-- [x] **已實作**：於 `tab-demand`（運輸需求與求解）建立「⚙️ 求解參數設定」可收合設定卡（[solver_params.js](file:///g:/我的雲端硬碟/AI/Logistics/frontend/src/js/solver_params.js)），支援 `max_util_pct` (`65%～100%`)、`demand_scale_pct` (`60%～100%`)、`include_car_u`、`max_ops_stops_per_shift` (`18～25` 站，預設 `23`) 與 **7 大廠區獨立裝卸時間 (`dwell_by_fab`)**；`2026-12` 實測 `8S=45m / 8AB~8F=25m / 需求校正 90% / 紅線 100% / 僅 A～E / 站限 23` 通過 6/6 硬約束（`99.2 分`、8S 均停 `47.4m`、8AB~8F 均停 `26.3m`），`2026-11` 維持 `100.0 分` 無損回歸
-- [x] **已實作**：`[午休預載]` 與班末 `15m` 併入 `60m` 交接（`preload_break_mode`，每車每班釋出 `+30m`，硬上限 `570m ➔ 600m`、Stage 1B `575m`）；`2026-12` 實測 `100.0 分`（`6/6` 硬約束、24H 運能提升至 `7,104 批`、最高利用率降至 `92.5%`、平均等候降至 `92.1 分`）
-- [x] **已實作**：於「統計對比報表」新增可折疊之「🔎 最佳化求解逐階段明細（Stage 0 ➔ 1A ➔ 1B ➔ 2 ➔ 3）與關鍵指標追蹤」區塊（[stage_trace.js](file:///g:/我的雲端硬碟/AI/Logistics/frontend/src/js/stage_trace.js)、`GET /api/months/<ym>/stage_trace`）
-- [x] **已實作**：Stage 1B 跨車長短程均衡對調機制（Cross-Car Trip Swap）——於 [dynamic_scheduler.py](file:///g:/我的雲端硬碟/AI/Logistics/backend/dynamic_scheduler.py) Stage 1.5 後加入共端點移轉與三車環狀長短程對調 (`A->B->C->A`) 並補跑 `ΔZ₂` 填滿餘裕；`2026-11` 維持 `100.0 分`（`6/6` 硬約束、`9,792 批`），`2026-12` 維持 `100.0 分`（`6/6` 硬約束、`7,104 批`、`14/14` 整合測試通過）
-- [x] **已實作**：內廠 3 站三角小環車閉迴路（3-Stop Triangular Subtour `('tri', u, v, 48, 48, 48)`）——依四關審查定案實作於 [dynamic_scheduler.py](file:///g:/我的雲端硬碟/AI/Logistics/backend/dynamic_scheduler.py)，於 Stage 1A 跨區外派、Stage 1.5A（條件 B：`ΔZ₂` 填滿前常態等價合併）與 Stage 1.5B 優先將成對往返升級為 0 空駛三角小環車（僅限內廠 5 廠，嘉晶外廠維持直達、確保每站全卸滿足 2-Hop 紅線）；`2026-11`（`strict_loop=True`）重排產生日班 **4 趟** 3 站小環車並維持 `100.0 分`（`6/6`、`9,792 批`），`2026-12` 維持 `100.0 分`（`6/6`、`7,104 批`，`scale=60%` 低負載產生 **2 趟** 3 站小環車且平均等候降至 `88.9 分`）及 `14/14` 整合測試通過
+- [x] **已實作**：於 `tab-demand`（運輸需求與求解）建立「⚙️ 求解參數設定」可收合設定卡（[solver_params.js](file:///g:/我的雲端硬碟/AI/Logistics/frontend/src/js/solver_params.js)），支援 `max_util_pct` (`65%～100%`)、`demand_scale_pct` (`60%～100%`)、`include_car_u`、`max_ops_stops_per_shift` (`18～25` 站，預設 `23`) 與 **7 大廠區獨立裝卸時間 (`dwell_by_fab`)**；`2026-12` 實測 `8S=45m / 8AB~8F=25m / 需求校正 90% / 紅線 100% / 僅 A～E / 站限 23` 通過 6/6 硬約束（`99.2 分`、8S 均停 `47.4m`、8AB~8F 均停 `26.3m`），`2026-11` 維持 `100.0 分` 無損回歸（commit `0dcaa8e`）
+- [x] **已實作**：`[午休預載]` 與班末 `15m` 併入 `60m` 交接（`preload_break_mode`，每車每班釋出 `+30m`，硬上限 `570m ➔ 600m`、Stage 1B `575m`）；`2026-12` 實測 `100.0 分`（`6/6` 硬約束、24H 運能提升至 `7,104 批`、最高利用率降至 `92.5%`、平均等候降至 `92.1 分`）（commit `0dcaa8e`）
+- [x] **已實作**：於「統計對比報表」新增可折疊之「🔎 最佳化求解逐階段明細（Stage 0 ➔ 1A ➔ 1B ➔ 2 ➔ 3）與關鍵指標追蹤」區塊（[stage_trace.js](file:///g:/我的雲端硬碟/AI/Logistics/frontend/src/js/stage_trace.js)、`GET /api/months/<ym>/stage_trace`）（commit `0dcaa8e`）
+- [x] **已實作**：Stage 1B 跨車長短程均衡對調機制（Cross-Car Trip Swap）——於 [dynamic_scheduler.py](file:///g:/我的雲端硬碟/AI/Logistics/backend/dynamic_scheduler.py) Stage 1.5 後加入共端點移轉與三車環狀長短程對調 (`A->B->C->A`) 並補跑 `ΔZ₂` 填滿餘裕；`2026-11` 維持 `100.0 分`（`6/6` 硬約束、`9,792 批`），`2026-12` 維持 `100.0 分`（`6/6` 硬約束、`7,104 批`、`14/14` 整合測試通過）（commit `0dcaa8e`）
+- [x] **已實作**：內廠 3 站三角小環車閉迴路（3-Stop Triangular Subtour `('tri', u, v, 48, 48, 48)`）——依四關審查定案實作於 [dynamic_scheduler.py](file:///g:/我的雲端硬碟/AI/Logistics/backend/dynamic_scheduler.py)，於 Stage 1A 跨區外派、Stage 1.5A（條件 B：`ΔZ₂` 填滿前常態等價合併）與 Stage 1.5B 優先將成對往返升級為 0 空駛三角小環車（僅限內廠 5 廠，嘉晶外廠維持直達、確保每站全卸滿足 2-Hop 紅線）；`2026-11`（`strict_loop=True`）重排產生日班 **4 趟** 3 站小環車並維持 `100.0 分`（`6/6`、`9,792 批`），`2026-12` 維持 `100.0 分`（`6/6`、`7,104 批`，`scale=60%` 低負載產生 **2 趟** 3 站小環車且平均等候降至 `88.9 分`）及 `14/14` 整合測試通過（commit `0dcaa8e`）
 - [ ] **已通過四關審查／待實作（2026-12-08）**：**低負載（Loading Drop）多目標小環車擴充（A＋B＋C）**——（A）從 `TRANSIT_TIMES` 物理路網＋即時 Loading 動態自動篩選入圍小環車之目標廠（包含 `{8E, 8S, 嘉晶創新}` 等三邊距離齊備之內外廠組合，不寫死廠名，並確保外廠 0 休息）；（B）`ΔZ₂` 加入 `n_e == 2` 低頻小量走廊之 Cycle Time 加密權重，優先透過小環車縮短 `8E` 等多目標廠最大等候班距；（C）支援 `24 批` 跨站滾動併載（`od_flow` `<br>` 雙段格式、2-Hop 留存 $\le 24$ 批、總供給不破 `U_max`）；前置條件若未來擴及 `嘉晶（篤行）` 串他廠須先補齊路網行車時間主檔
