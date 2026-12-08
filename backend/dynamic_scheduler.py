@@ -85,6 +85,9 @@ BASE_DWELL_MINS = 15
 COMFORT_INNER_DWELL_MINS = 24
 BREAK_MINS = 60
 SHIFT_TOTAL_MINS = 720
+# 目標規劃最長班距安全軟上限（超過部分於 Stage 1.5 以偏差變數 d_od^+ 計罰，保護低頻斷料走廊而不擠壓主幹）
+GAP_SOFT_CEILING_MINS = 480.0
+W_GAP_EXCESS = 0.025
 # 固定工時開銷：午/晚餐前卸貨 15m + 用餐 60m + 終點回廠 15m + 跨班交接 60m = 150m
 # 保留 25m 餘裕供跨車碼頭錯峰微調 -> 可排班往返預算 545m (上限 570m)
 MAX_CYCLE_BUDGET_HARD = 570
@@ -656,45 +659,70 @@ def _optimize_shift_headways(
             break
 
         resolved_any = False
-        for arr_b, car_b, arr_a, car_a, fab, need in confs:
-            for target_cid, target_arr, min_bump in (
-                (car_b, arr_b, need),
-                (car_a, arr_a, (arr_b - arr_a) + 10),
-            ):
-                term_cost = (BASE_DWELL_MINS if preload_break_mode else 2 * BASE_DWELL_MINS) if car_stagger[target_cid] else 0
-                spare = slacks_by_car[target_cid] - term_cost - sum(extras_by_car[target_cid])
-                if spare < min_bump:
-                    continue
-                prec_count = sum(
-                    1 for s in built[target_cid]
-                    if s['is_break'] == 0 and s['mode'] != '終點站' and s['arr_min'] < target_arr
-                )
-                if prec_count <= 0:
-                    continue
-                pos = min(prec_count - 1, len(extras_by_car[target_cid]) - 1)
-                other_arrs = sorted(
-                    s['arr_min'] for c2, lst in built.items() if c2 != target_cid
-                    for s in lst if s['is_break'] == 0 and s['fab_code'] == fab
-                )
-                chosen_bump = None
-                for cand_b in range(min_bump, min(spare, min_bump + 30) + 1):
-                    new_arr = target_arr + cand_b
-                    if all(abs(new_arr - oa) >= 10 for oa in other_arrs):
-                        chosen_bump = cand_b
+        for allow_borrow in (False, True):
+            for arr_b, car_b, arr_a, car_a, fab, need in confs:
+                for target_cid, target_arr, min_bump in (
+                    (car_b, arr_b, need),
+                    (car_a, arr_a, (arr_b - arr_a) + 10),
+                ):
+                    term_cost = (BASE_DWELL_MINS if preload_break_mode else 2 * BASE_DWELL_MINS) if car_stagger[target_cid] else 0
+                    spare = max(0, slacks_by_car[target_cid] - term_cost - sum(extras_by_car[target_cid]))
+                    prec_count = sum(
+                        1 for s in built[target_cid]
+                        if s['is_break'] == 0 and s['mode'] != '終點站' and s['arr_min'] < target_arr
+                    )
+                    if prec_count <= 0:
+                        continue
+                    pos = min(prec_count - 1, len(extras_by_car[target_cid]) - 1)
+                    budget_pool = (spare + sum(extras_by_car[target_cid][pos + 1:])) if allow_borrow else spare
+                    if budget_pool < min_bump:
+                        continue
+                    other_arrs = sorted(
+                        s['arr_min'] for c2, lst in built.items() if c2 != target_cid
+                        for s in lst if s['is_break'] == 0 and s['fab_code'] == fab
+                    )
+                    chosen_bump = None
+                    max_try = min_bump + (45 if allow_borrow else 30)
+                    for cand_b in range(min_bump, min(budget_pool, max_try) + 1):
+                        new_arr = target_arr + cand_b
+                        if all(abs(new_arr - oa) >= 10 for oa in other_arrs):
+                            chosen_bump = cand_b
+                            break
+                    is_chain_nudge = False
+                    if chosen_bump is None and allow_borrow and target_cid == car_b and min_bump <= budget_pool:
+                        # 若後車進站受連續車隊夾擊（如 1196/1202/1212/1228），採最小遞推移位讓下一迭代連鎖推動前車騰位
+                        chosen_bump = min_bump
+                        is_chain_nudge = True
+                    if chosen_bump is None or chosen_bump > budget_pool:
+                        continue
+                    cand_extras = list(extras_by_car[target_cid])
+                    cand_extras[pos] += chosen_bump
+                    deficit = chosen_bump - spare
+                    if deficit > 0:
+                        for k_back in range(len(cand_extras) - 1, pos, -1):
+                            if deficit <= 0:
+                                break
+                            take = min(cand_extras[k_back], deficit)
+                            if take > 0:
+                                cand_extras[k_back] -= take
+                                deficit -= take
+                    c_meta = ALL_FLEET_BY_ID[target_cid]
+                    cand_st, end_t = _build_car_shift_timeline(
+                        c_meta, shift, car_trips[target_cid], dem24_map, cand_extras,
+                        inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
+                        preload_break_mode=preload_break_mode, late_break2_tail=car_stagger[target_cid],
+                    )
+                    if end_t <= shift_limit:
+                        if is_chain_nudge:
+                            cand_built = dict(built)
+                            cand_built[target_cid] = cand_st
+                            new_confs = _find_dock_conflicts(cand_built)
+                            if len(new_confs) > len(confs) or (new_confs and (new_confs[0][0], new_confs[0][2]) <= (confs[0][0], confs[0][2])):
+                                continue
+                        extras_by_car[target_cid] = cand_extras
+                        resolved_any = True
                         break
-                if chosen_bump is None or chosen_bump > spare:
-                    continue
-                cand_extras = list(extras_by_car[target_cid])
-                cand_extras[pos] += chosen_bump
-                c_meta = ALL_FLEET_BY_ID[target_cid]
-                _, end_t = _build_car_shift_timeline(
-                    c_meta, shift, car_trips[target_cid], dem24_map, cand_extras,
-                    inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
-                    preload_break_mode=preload_break_mode, late_break2_tail=car_stagger[target_cid],
-                )
-                if end_t <= shift_limit:
-                    extras_by_car[target_cid] = cand_extras
-                    resolved_any = True
+                if resolved_any:
                     break
             if resolved_any:
                 break
@@ -779,9 +807,25 @@ def solve_month_schedules(
         base_term = 0 if preload_break_mode else 1
         return base_term + sum(_trip_stops(t) for t in trips_list)
 
-    # 跨日夜共用 24H 已服務趟次計數器，並記錄日夜各班次平衡狀況與日班最終有向 OD 運能
-    corridor_24h_count = {k: req_shift_counts['day'][k] + req_shift_counts['night'][k] for k in corridors}
-    shift_corridor_counts = {sh: dict(req_shift_counts[sh]) for sh in ('day', 'night')}
+    # 跨日夜有向 OD 24H 與分班服務趟次計數器（依有向需求精確追蹤）與日班最終有向運能
+    dem_od_map: Dict[Tuple[str, str], int] = {}
+    for (o_raw, d_raw), val in dem24_map.items():
+        if val <= 0:
+            continue
+        o, d = norm_fab(o_raw), norm_fab(d_raw)
+        if o and d and o != d:
+            dem_od_map[(o, d)] = dem_od_map.get((o, d), 0) + int(val)
+
+    dir_24h_count: Dict[Tuple[str, str], int] = {}
+    shift_dir_counts: Dict[str, Dict[Tuple[str, str], int]] = {'day': {}, 'night': {}}
+    shift_ring_od_counts: Dict[str, Dict[Tuple[str, str], int]] = {'day': {}, 'night': {}}
+    for (o, d), _dval in dem_od_map.items():
+        k_corr = tuple(sorted((o, d)))
+        c_d = req_shift_counts['day'].get(k_corr, 1)
+        c_n = req_shift_counts['night'].get(k_corr, 1)
+        dir_24h_count[(o, d)] = c_d + c_n
+        shift_dir_counts['day'][(o, d)] = c_d
+        shift_dir_counts['night'][(o, d)] = c_n
     day_final_dir_caps: Dict[Tuple[str, str], int] = {}
 
     for shift in ('day', 'night'):
@@ -940,15 +984,35 @@ def solve_month_schedules(
                             tot_c += t[6]
             return tot_c
 
-        def _corr_marginal_benefit(key_ab: Tuple[str, str], n_e: int, d_bidir: int) -> float:
-            # 嚴格對應 Stage 2 目標函數：1.0 * 720*D/(n(n+1)) + 0.5 * 1440*D/(n(n+1)) + worst_gap 保護
-            base = (720.0 + 0.5 * 1440.0) * float(d_bidir) / (n_e * (n_e + 1))
-            is_asym = (shift == 'night' and shift_corridor_counts['night'][key_ab] < shift_corridor_counts['day'][key_ab])
-            if n_e <= 3 or is_asym:
-                base += 0.15 * 1440.0 * total_dem_all / (n_e * (n_e + 1))
-                if is_asym:
-                    base *= 2.0
+        def _od_marginal_benefit(o_fab: str, d_fab: str, n_dir: int, d_dir: int) -> float:
+            """嚴格對齊 Stage 2 目標規劃導數：需求加權 (720+720)*D/(n(n+1)) + 超標偏差變數 d_od^+ 減少量。"""
+            if d_dir <= 0:
+                return 0.0
+            n_eff = max(1, n_dir)
+            base = 1440.0 * float(d_dir) / (n_eff * (n_eff + 1))
+            gap_before = 1440.0 / n_eff
+            gap_after = 1440.0 / (n_eff + 1)
+            delta_d_plus = max(0.0, gap_before - GAP_SOFT_CEILING_MINS) - max(0.0, gap_after - GAP_SOFT_CEILING_MINS)
+            if delta_d_plus > 0.0:
+                base += W_GAP_EXCESS * delta_d_plus * total_dem_all
+            if shift == 'night' and shift_dir_counts['night'].get((o_fab, d_fab), 0) < shift_dir_counts['day'].get((o_fab, d_fab), 0):
+                base *= 1.5
             return base
+
+        def _dir_gap_and_wait_gain(o_fab: str, d_fab: str) -> float:
+            d_dir = dem_od_map.get((o_fab, d_fab), 0)
+            if d_dir <= 0:
+                return 0.0
+            return _od_marginal_benefit(o_fab, d_fab, dir_24h_count.get((o_fab, d_fab), 2), d_dir)
+
+        def _dir_soft2_friction(legs: List[Tuple[str, str]]) -> float:
+            """依各出發有向路段在本班已累積的非專車（環廠/小環）重複數估算 soft_2 連發撞向風險（對應 Stage 2 4.0*soft2 懲罰）。"""
+            tot_risk = 0.0
+            for _oa, _da in legs:
+                ex_ring = shift_ring_od_counts[shift].get((_oa, _da), 0)
+                if ex_ring > 0:
+                    tot_risk += min(0.5, 0.15 * ex_ring) * 4.0 * total_dem_all
+            return tot_risk
 
         def _fill_delta_z2() -> int:
             added = 0
@@ -965,16 +1029,15 @@ def solve_month_schedules(
                     if max_ops > 0 and cur_stops + 2 > max_ops:
                         continue
 
-                    # 選項 1：加開 48 批直達專車 ('rt')
-                    for (u, v), max_dem in corridors.items():
+                    # 選項 1：加開 48 批直達專車 ('rt')，雙邊有向加總
+                    for (u, v), _max_dem in corridors.items():
                         if h not in (u, v):
                             continue
                         cost = _corridor_rt_cost(u, v, inner_dwell_mode, dwell_by_fab)
                         if cost > spare:
                             continue
-                        n_e = corridor_24h_count[(u, v)]
-                        d_bidir = dem24_map.get((u, v), 0) + dem24_map.get((v, u), 0)
-                        gain_rt = _corr_marginal_benefit((u, v), n_e, d_bidir) / cost
+                        b_rt = _dir_gap_and_wait_gain(u, v) + _dir_gap_and_wait_gain(v, u)
+                        gain_rt = b_rt / cost
                         if gain_rt > best_gain:
                             best_gain = gain_rt
                             best_action = ('rt', cid, (u, v), v if h == u else u, cost)
@@ -991,14 +1054,12 @@ def solve_month_schedules(
                                 u, v = targets[i_u], targets[i_v]
                                 if not _tri_graph_allowed(h, u, v):
                                     continue
-                                dem_u = max(dem24_map.get((h, u), 0), dem24_map.get((u, h), 0))
-                                dem_v = max(dem24_map.get((h, v), 0), dem24_map.get((v, h), 0))
                                 ku = tuple(sorted((h, u)))
                                 kv = tuple(sorted((h, v)))
-                                dem_hu = dem24_map.get((h, u), 0)
-                                dem_uh = dem24_map.get((u, h), 0)
-                                dem_hv = dem24_map.get((h, v), 0)
-                                dem_vh = dem24_map.get((v, h), 0)
+                                dem_hu = dem_od_map.get((h, u), 0)
+                                dem_uh = dem_od_map.get((u, h), 0)
+                                dem_hv = dem_od_map.get((h, v), 0)
+                                dem_vh = dem_od_map.get((v, h), 0)
                                 # 逐有向 OD 扣除既有趟次運能（含他車與本車其餘趟次），嚴守 U <= 85%
                                 other_hu = _dir_shift_cap(h, u) - 48
                                 other_uh = _dir_shift_cap(u, h) - 48
@@ -1028,78 +1089,82 @@ def solve_month_schedules(
                                 delta_cost = 2 * c_tri - c_hu - c_hv
                                 if delta_cost > spare:
                                     continue
-                                n_u = corridor_24h_count[ku]
-                                n_v = corridor_24h_count[kv]
-                                d_bidir_u = dem24_map.get((h, u), 0) + dem24_map.get((u, h), 0)
-                                d_bidir_v = dem24_map.get((h, v), 0) + dem24_map.get((v, h), 0)
-                                gain_u = _corr_marginal_benefit(ku, n_u, d_bidir_u)
-                                gain_v = _corr_marginal_benefit(kv, n_v, d_bidir_v)
-                                detour_uv = max(0, _transit_mins(h, u) + _fab_base_dwell(u, inner_dwell_mode, dwell_by_fab) + _transit_mins(u, v) - _transit_mins(h, v))
-                                detour_vu = max(0, _transit_mins(u, v) + _fab_base_dwell(v, inner_dwell_mode, dwell_by_fab) + _transit_mins(v, h) - _transit_mins(u, h))
-                                ride_penalty = (
-                                    0.5 * d_bidir_u * detour_vu / (n_u + 1)
-                                    + 0.5 * d_bidir_v * detour_uv / (n_v + 1)
-                                    + 0.5 * total_dem_all
+                                gain_tri24 = (
+                                    _dir_gap_and_wait_gain(h, u)
+                                    + _dir_gap_and_wait_gain(u, h)
+                                    + _dir_gap_and_wait_gain(h, v)
+                                    + _dir_gap_and_wait_gain(v, h)
                                 )
-                                net_gain = (gain_u + gain_v - ride_penalty) / max(15, delta_cost)
+                                # 真實物理繞路在車延遲（四方向各載 1 趟繞行）
+                                d_uv = _fab_base_dwell(u, inner_dwell_mode, dwell_by_fab)
+                                d_vv = _fab_base_dwell(v, inner_dwell_mode, dwell_by_fab)
+                                det_hvu = max(0, _transit_mins(h, v) + d_vv + _transit_mins(v, u) - _transit_mins(h, u))
+                                det_uvh = max(0, _transit_mins(u, v) + d_vv + _transit_mins(v, h) - _transit_mins(u, h))
+                                det_huv = max(0, _transit_mins(h, u) + d_uv + _transit_mins(u, v) - _transit_mins(h, v))
+                                det_vuh = max(0, _transit_mins(v, u) + d_uv + _transit_mins(u, h) - _transit_mins(v, h))
+                                ride_penalty = (
+                                    dem_hu * det_hvu / (dir_24h_count.get((h, u), 2) + 1)
+                                    + dem_uh * det_uvh / (dir_24h_count.get((u, h), 2) + 1)
+                                    + dem_hv * det_huv / (dir_24h_count.get((h, v), 2) + 1)
+                                    + dem_vh * det_vuh / (dir_24h_count.get((v, h), 2) + 1)
+                                ) + _dir_soft2_friction([(h, u), (u, v), (v, h), (h, v), (v, u), (u, h)])
+                                net_gain = (gain_tri24 - ride_penalty) / max(15, delta_cost)
                                 if net_gain > best_gain:
                                     best_gain = net_gain
                                     best_action = ('tri24', cid, rt_indices[u][0], rt_indices[v][0], u, v, c_u, c_v, delta_cost)
 
-                        # 選項 3：跨走廊多站環廠 ('tri_od'：H->u->v->H 同時服務非母港 OD u->v 與母港兩端)
-                        tri_od_cnt = sum(1 for tr_existing in car_trips[cid] if tr_existing[0] == 'tri_od')
-                        if tri_od_cnt < 2 and (max_ops <= 0 or cur_stops + 3 <= max_ops):
+                        # 選項 3：跨走廊多站環廠 ('tri_od'：H->u->v->H，依有向 OD 統計與真實空駛／繞路成本決策)
+                        if max_ops <= 0 or cur_stops + 3 <= max_ops:
                             for (u_raw, v_raw), _dem_uv in corridors.items():
                                 if h in (u_raw, v_raw):
                                     continue
                                 for u, v in ((u_raw, v_raw), (v_raw, u_raw)):
-                                    if dem24_map.get((u, v), 0) <= 0:
+                                    if dem_od_map.get((u, v), 0) <= 0:
                                         continue
                                     if not _tri_graph_allowed(h, u, v):
-                                        continue
-                                    k_hu = tuple(sorted((h, u)))
-                                    k_hv = tuple(sorted((h, v)))
-                                    k_uv = tuple(sorted((u, v)))
-                                    # 聚焦低頻或尚須加密之跨走廊（避免高頻線重複堆疊過多環廠碎站誘發 soft_2）
-                                    if corridor_24h_count.get(k_uv, 99) > 8 and min(
-                                        corridor_24h_count.get(k_hu, 99),
-                                        corridor_24h_count.get(k_hv, 99),
-                                    ) > 4:
                                         continue
                                     c_tri = _tri_cost(h, u, v, inner_dwell_mode, dwell_by_fab)
                                     if c_tri > spare:
                                         continue
-                                    b_total = 0.0
-                                    if dem24_map.get((h, u), 0) > 0 and k_hu in corridor_24h_count:
-                                        b_total += _corr_marginal_benefit(k_hu, corridor_24h_count[k_hu], dem24_map[(h, u)])
-                                    if dem24_map.get((u, v), 0) > 0 and k_uv in corridor_24h_count:
-                                        b_total += _corr_marginal_benefit(k_uv, corridor_24h_count[k_uv], dem24_map[(u, v)])
-                                    if dem24_map.get((v, h), 0) > 0 and k_hv in corridor_24h_count:
-                                        b_total += _corr_marginal_benefit(k_hv, corridor_24h_count[k_hv], dem24_map[(v, h)])
+                                    c_hu_l = 24 if dem_od_map.get((h, u), 0) > 0 else 0
+                                    c_hv_l = 24 if dem_od_map.get((h, v), 0) > 0 else 0
+                                    c_vh_l = 24 if dem_od_map.get((v, h), 0) > 0 else 0
+                                    b_total = _dir_gap_and_wait_gain(u, v)
+                                    if c_hu_l > 0:
+                                        b_total += _dir_gap_and_wait_gain(h, u)
+                                    if c_vh_l > 0:
+                                        b_total += _dir_gap_and_wait_gain(v, h)
+                                    if c_hv_l > 0:
+                                        b_total += 0.5 * _dir_gap_and_wait_gain(h, v)
+                                    # 真實繞路在車懲罰 + 無需求空駛段（dem == 0）物理時間／停靠浪費懲罰
                                     detour_hv = max(0, _transit_mins(h, u) + _fab_base_dwell(u, inner_dwell_mode, dwell_by_fab) + _transit_mins(u, v) - _transit_mins(h, v))
-                                    d_hv = dem24_map.get((h, v), 0)
-                                    n_hv = corridor_24h_count.get(k_hv, 2)
-                                    r_pen = (
-                                        (d_hv * detour_hv / (n_hv + 1))
-                                        if (k_hv in corridor_24h_count and d_hv > 0)
-                                        else 0.0
-                                    ) + 0.35 * total_dem_all
-                                    net_tri_od = (b_total - r_pen) / c_tri
+                                    d_hv = dem_od_map.get((h, v), 0)
+                                    n_hv = dir_24h_count.get((h, v), 2)
+                                    r_pen = (d_hv * detour_hv / (n_hv + 1)) if (c_hv_l > 0 and d_hv > 0) else 0.0
+                                    empty_mins = 0
+                                    if c_hu_l == 0 and c_hv_l == 0:
+                                        empty_mins += _fab_base_dwell(h, inner_dwell_mode, dwell_by_fab) + _transit_mins(h, u)
+                                    if c_vh_l == 0:
+                                        empty_mins += _fab_base_dwell(v, inner_dwell_mode, dwell_by_fab) + _transit_mins(v, h)
+                                    # 有效時間效率 = (效益 - 繞行成本 - soft2撞向風險) / (總耗時 + 空駛加權罰時)
+                                    s2_pen = _dir_soft2_friction([(h, u), (u, v), (v, h)])
+                                    eff_cost = c_tri + 0.5 * empty_mins
+                                    net_tri_od = (b_total - r_pen - s2_pen) / max(15.0, eff_cost)
                                     if net_tri_od > best_gain:
                                         best_gain = net_tri_od
-                                        c_hu_l = 24 if dem24_map.get((h, u), 0) > 0 else 0
-                                        c_hv_l = 24 if dem24_map.get((h, v), 0) > 0 else 0
-                                        c_vh_l = 24 if dem24_map.get((v, h), 0) > 0 else 0
                                         best_action = ('tri_od', cid, u, v, c_hu_l, c_hv_l, 24, c_vh_l, c_tri)
 
                 if best_action is None:
                     break
                 if best_action[0] == 'rt':
                     _, cid, key, other, cost = best_action
+                    hub_f = ALL_FLEET_BY_ID[cid]['hub']
                     car_trips[cid].append(('rt', other, 48, 48))
                     car_used[cid] += cost
-                    corridor_24h_count[key] += 1
-                    shift_corridor_counts[shift][key] += 1
+                    for ka, kb in ((hub_f, other), (other, hub_f)):
+                        if (ka, kb) in dir_24h_count:
+                            dir_24h_count[(ka, kb)] += 1
+                            shift_dir_counts[shift][(ka, kb)] += 1
                 elif best_action[0] == 'tri24':
                     _, cid, iu, iv, u, v, c_u, c_v, delta_cost = best_action
                     hub_f = ALL_FLEET_BY_ID[cid]['hub']
@@ -1108,21 +1173,28 @@ def solve_month_schedules(
                     car_trips[cid].append(('tri24', u, v, c_u, c_v, c_u, c_v))
                     car_trips[cid].append(('tri24', v, u, c_v, c_u, c_v, c_u))
                     car_used[cid] += delta_cost
-                    ku, kv = tuple(sorted((hub_f, u))), tuple(sorted((hub_f, v)))
-                    corridor_24h_count[ku] += 1
-                    corridor_24h_count[kv] += 1
-                    shift_corridor_counts[shift][ku] += 1
-                    shift_corridor_counts[shift][kv] += 1
+                    for ka, kb in ((hub_f, u), (u, hub_f), (hub_f, v), (v, hub_f)):
+                        if (ka, kb) in dir_24h_count:
+                            dir_24h_count[(ka, kb)] += 1
+                            shift_dir_counts[shift][(ka, kb)] += 1
+                    for _oa, _da in ((hub_f, u), (u, v), (v, hub_f), (hub_f, v), (v, u), (u, hub_f)):
+                        shift_ring_od_counts[shift][(_oa, _da)] = shift_ring_od_counts[shift].get((_oa, _da), 0) + 1
                 else:
                     _, cid, u, v, c_hu_l, c_hv_l, c_uv_l, c_vh_l, cost_od = best_action
                     hub_f = ALL_FLEET_BY_ID[cid]['hub']
                     car_trips[cid].append(('tri_od', u, v, c_hu_l, c_hv_l, c_uv_l, c_vh_l))
                     car_used[cid] += cost_od
-                    for ka, kb, w_inc in ((hub_f, u, c_hu_l), (hub_f, v, max(c_hv_l, c_vh_l)), (u, v, c_uv_l)):
-                        k_sorted = tuple(sorted((ka, kb)))
-                        if w_inc > 0 and k_sorted in corridor_24h_count:
-                            corridor_24h_count[k_sorted] += 1
-                            shift_corridor_counts[shift][k_sorted] += 1
+                    for ka, kb, w_inc in (
+                        (hub_f, u, c_hu_l),
+                        (hub_f, v, c_hv_l),
+                        (u, v, c_uv_l),
+                        (v, hub_f, c_vh_l),
+                    ):
+                        if w_inc > 0 and (ka, kb) in dir_24h_count:
+                            dir_24h_count[(ka, kb)] += 1
+                            shift_dir_counts[shift][(ka, kb)] += 1
+                    for _oa, _da in ((hub_f, u), (u, v), (v, hub_f)):
+                        shift_ring_od_counts[shift][(_oa, _da)] = shift_ring_od_counts[shift].get((_oa, _da), 0) + 1
                 added += 1
             return added
 
@@ -1362,7 +1434,7 @@ def solve_month_schedules(
         tot_gap_weighted = 0.0
         tot_lead_weighted = 0.0
         sum_dem = 0.0
-        worst_od_gap = 0.0
+        excess_gap_sum = 0.0
         for (o, d), dem_val in dem24_map.items():
             if dem_val <= 0:
                 continue
@@ -1374,8 +1446,8 @@ def solve_month_schedules(
                 gs = [phs[k + 1] - phs[k] for k in range(len(phs) - 1)] + [1440 - phs[-1] + phs[0]]
                 gmax = float(max(gs))
                 rwait = sum(g * g for g in gs) / 2880.0
-            if gmax > worst_od_gap:
-                worst_od_gap = gmax
+            if gmax > GAP_SOFT_CEILING_MINS:
+                excess_gap_sum += (gmax - GAP_SOFT_CEILING_MINS)
             rcnt = od_ride_cnt.get((o, d), 0)
             rride = (od_ride_sum.get((o, d), 0.0) / rcnt) if rcnt > 0 else 0.0
             tot_gap_weighted += dem_val * gmax
@@ -1385,8 +1457,8 @@ def solve_month_schedules(
         avg_lead = tot_lead_weighted / sum_dem
         all_s = sorted(all_phases)
         blackout = max([all_s[k + 1] - all_s[k] for k in range(len(all_s) - 1)] + [1440 - all_s[-1] + all_s[0]]) if all_s else 1440
-        # 標準量綱目標函數（單位：分鐘）：總待運(1.0) + 加權最長班距(0.5) + 單一極端最長班距防護(0.15) + 全隊空窗(0.5) + soft2(4.0)
-        obj = 1.0 * avg_lead + 0.5 * avg_gap + 0.15 * worst_od_gap + 0.5 * blackout + 4.0 * soft2_confs
+        # 標準量綱目標函數（單位：分鐘）：總待運(1.0) + 加權最長班距(0.5) + 全隊空窗(0.5) + soft2(4.0)
+        obj = 1.0 * avg_lead + 0.5 * avg_gap + 0.5 * blackout + 4.0 * soft2_confs
         return (dock_confs, obj, soft2_confs)
 
     built_shifts = {
