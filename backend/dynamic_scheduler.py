@@ -471,8 +471,10 @@ def _build_car_shift_timeline(
     cur_t = b1_dep
 
     if part2:
-        if late_break2_tail and preload_break_mode and len(part2) >= 2:
+        if late_break2_tail and len(part2) >= 2:
             _emit_segment(part2[:-1])
+            if not preload_break_mode:
+                _append_leg_stop(hub, '', 0, 0, is_terminal=True)
             stop_no += 1
             h_arr = cur_t
             h_dep = h_arr + BREAK_MINS
@@ -607,12 +609,13 @@ def _optimize_shift_headways(
         req_stagger = (
             stagger_flags[cid]
             if (stagger_flags is not None and cid in stagger_flags)
-            else (preload_break_mode and (idx_c % 2 == 1) and len(trips) >= 4)
+            else ((idx_c % 2 == 1) and len(trips) >= 4)
         )
-        use_stagger = bool(req_stagger and preload_break_mode and len(trips) >= 4 and slack >= BASE_DWELL_MINS + 25)
+        stagger_term_cost = BASE_DWELL_MINS if preload_break_mode else (2 * BASE_DWELL_MINS)
+        use_stagger = bool(req_stagger and len(trips) >= 4 and slack >= stagger_term_cost + 25)
         car_stagger[cid] = use_stagger
 
-        eff_slack = max(0, slack - (BASE_DWELL_MINS if use_stagger else 0))
+        eff_slack = max(0, slack - (stagger_term_cost if use_stagger else 0))
         reserve = min(eff_slack, 28)
         spread_pool = max(0, eff_slack - reserve)
         if spread_pool > 0 and len(trips) >= 2:
@@ -650,7 +653,7 @@ def _optimize_shift_headways(
                 (car_b, arr_b, need),
                 (car_a, arr_a, (arr_b - arr_a) + 10),
             ):
-                term_cost = BASE_DWELL_MINS if car_stagger[target_cid] else 0
+                term_cost = (BASE_DWELL_MINS if preload_break_mode else 2 * BASE_DWELL_MINS) if car_stagger[target_cid] else 0
                 spare = slacks_by_car[target_cid] - term_cost - sum(extras_by_car[target_cid])
                 if spare < min_bump:
                     continue
@@ -877,20 +880,23 @@ def solve_month_schedules(
                     ),
                 }
 
-        # Stage 1.5：以邊際等候縮減係數 ΔZ₂ 填滿剩餘車班安全餘裕
+        # Stage 1.5：統一競標階段（ΔZ₂ 直達加開 vs. tri24 動態比例滾動併載小環車，含繞路在車懲罰）
         def _fill_delta_z2() -> int:
             added = 0
             while True:
                 best_gain = -1.0
-                best_choice = None
+                best_action = None  # ('rt', cid, key, other, cost) | ('tri24', cid, iu, iv, u, v, c_u, c_v, delta_cost)
                 for c in active_fleet:
                     cid = c['car_id']
                     h = c['hub']
                     spare = shift_budget - car_used[cid]
-                    if spare < 35:
+                    if spare < 25:
                         continue
-                    if max_ops > 0 and _ops_stops_count(car_trips[cid]) + 2 > max_ops:
+                    cur_stops = _ops_stops_count(car_trips[cid])
+                    if max_ops > 0 and cur_stops + 2 > max_ops:
                         continue
+
+                    # 選項 1：加開 48 批直達專車 ('rt')
                     for (u, v), max_dem in corridors.items():
                         if h not in (u, v):
                             continue
@@ -900,22 +906,87 @@ def solve_month_schedules(
                         n_e = corridor_24h_count[(u, v)]
                         d_bidir = dem24_map.get((u, v), 0) + dem24_map.get((v, u), 0)
                         low_freq_boost = 2.5 if (scale_ratio < 1.0 and n_e <= 2) else 1.0
-                        pair_balance_boost = 3.5 if (
+                        pair_balance_boost = 10.0 if (
                             shift == 'night'
                             and shift_corridor_counts['night'][(u, v)] < shift_corridor_counts['day'][(u, v)]
                         ) else 1.0
-                        delta_z2 = low_freq_boost * pair_balance_boost * float(d_bidir) / (n_e * (n_e + 1) * cost)
+                        delta_z2 = (low_freq_boost * pair_balance_boost * 360.0 * float(d_bidir)) / (n_e * (n_e + 1) * cost)
                         if delta_z2 > best_gain:
                             best_gain = delta_z2
-                            best_choice = (cid, (u, v), v if h == u else u, cost)
+                            best_action = ('rt', cid, (u, v), v if h == u else u, cost)
 
-                if best_choice is None:
+                    # 選項 2：同場競標升級成對 24 批動態比例滾動併載小環車 ('tri24')，計入繞路在車懲罰
+                    if h in INNER_FABS:
+                        rt_indices: Dict[str, List[int]] = {}
+                        for idx_t, t in enumerate(car_trips[cid]):
+                            if t[0] == 'rt' and t[1] != h:
+                                rt_indices.setdefault(t[1], []).append(idx_t)
+                        targets = list(rt_indices.keys())
+                        for i_u in range(len(targets)):
+                            for i_v in range(i_u + 1, len(targets)):
+                                u, v = targets[i_u], targets[i_v]
+                                if not _tri_graph_allowed(h, u, v):
+                                    continue
+                                dem_u = max(dem24_map.get((h, u), 0), dem24_map.get((u, h), 0))
+                                dem_v = max(dem24_map.get((h, v), 0), dem24_map.get((v, h), 0))
+                                # 動態配載計算：確保取代 1 趟 rt 後總運能仍嚴格滿足 U <= U_max
+                                other_rt_u = (len(rt_indices[u]) - 1) * 48
+                                other_rt_v = (len(rt_indices[v]) - 1) * 48
+                                need_u = max(0.0, (dem_u / (2.0 * util_ratio)) - other_rt_u)
+                                need_v = max(0.0, (dem_v / (2.0 * util_ratio)) - other_rt_v)
+                                if need_u > 48.0 or need_v > 48.0:
+                                    continue
+                                c_u = max(12, min(24, int(math.ceil(need_u / 2.0))))
+                                c_v = max(12, min(24, int(math.ceil(need_v / 2.0))))
+                                c_hu = _corridor_rt_cost(h, u, inner_dwell_mode, dwell_by_fab)
+                                c_hv = _corridor_rt_cost(h, v, inner_dwell_mode, dwell_by_fab)
+                                c_tri = _tri_cost(h, u, v, inner_dwell_mode, dwell_by_fab)
+                                delta_cost = 2 * c_tri - c_hu - c_hv
+                                if delta_cost > spare:
+                                    continue
+                                ku = tuple(sorted((h, u)))
+                                kv = tuple(sorted((h, v)))
+                                n_u = corridor_24h_count[ku]
+                                n_v = corridor_24h_count[kv]
+                                d_bidir_u = dem24_map.get((h, u), 0) + dem24_map.get((u, h), 0)
+                                d_bidir_v = dem24_map.get((h, v), 0) + dem24_map.get((v, h), 0)
+                                boost_u = (2.5 if (scale_ratio < 1.0 and n_u <= 2) else 1.0) * (
+                                    10.0 if (shift == 'night' and shift_corridor_counts['night'][ku] < shift_corridor_counts['day'][ku]) else 1.0
+                                )
+                                boost_v = (2.5 if (scale_ratio < 1.0 and n_v <= 2) else 1.0) * (
+                                    10.0 if (shift == 'night' and shift_corridor_counts['night'][kv] < shift_corridor_counts['day'][kv]) else 1.0
+                                )
+                                wait_gain_u = (boost_u * 360.0 * d_bidir_u) / (n_u * (n_u + 1))
+                                wait_gain_v = (boost_v * 360.0 * d_bidir_v) / (n_v * (n_v + 1))
+                                detour_uv = max(0, _transit_mins(h, u) + _fab_base_dwell(u, inner_dwell_mode, dwell_by_fab) + _transit_mins(u, v) - _transit_mins(h, v))
+                                detour_vu = max(0, _transit_mins(h, v) + _fab_base_dwell(v, inner_dwell_mode, dwell_by_fab) + _transit_mins(v, h) - _transit_mins(h, u))
+                                ride_penalty = 0.15 * (d_bidir_u * detour_vu + d_bidir_v * detour_uv)
+                                net_gain = (wait_gain_u + wait_gain_v - ride_penalty) / max(15, delta_cost)
+                                if net_gain > best_gain:
+                                    best_gain = net_gain
+                                    best_action = ('tri24', cid, rt_indices[u][0], rt_indices[v][0], u, v, c_u, c_v, delta_cost)
+
+                if best_action is None:
                     break
-                cid, key, other, cost = best_choice
-                car_trips[cid].append(('rt', other, 48, 48))
-                car_used[cid] += cost
-                corridor_24h_count[key] += 1
-                shift_corridor_counts[shift][key] += 1
+                if best_action[0] == 'rt':
+                    _, cid, key, other, cost = best_action
+                    car_trips[cid].append(('rt', other, 48, 48))
+                    car_used[cid] += cost
+                    corridor_24h_count[key] += 1
+                    shift_corridor_counts[shift][key] += 1
+                else:
+                    _, cid, iu, iv, u, v, c_u, c_v, delta_cost = best_action
+                    hub_f = ALL_FLEET_BY_ID[cid]['hub']
+                    for pop_i in sorted((iu, iv), reverse=True):
+                        car_trips[cid].pop(pop_i)
+                    car_trips[cid].append(('tri24', u, v, c_u, c_v, c_u, c_v))
+                    car_trips[cid].append(('tri24', v, u, c_v, c_u, c_v, c_u))
+                    car_used[cid] += delta_cost
+                    ku, kv = tuple(sorted((hub_f, u))), tuple(sorted((hub_f, v)))
+                    corridor_24h_count[ku] += 1
+                    corridor_24h_count[kv] += 1
+                    shift_corridor_counts[shift][ku] += 1
+                    shift_corridor_counts[shift][kv] += 1
                 added += 1
             return added
 
@@ -1067,63 +1138,8 @@ def solve_month_schedules(
             if not improved:
                 break
 
-        # 對調後若有釋出工時餘裕，再執行一次 ΔZ₂ 補滿
+        # 對調後若有釋出工時餘裕，再執行一次統一競標補滿
         _fill_delta_z2()
-
-        # Phase B (A+C)：動態選廠 × 24 批跨站滾動併載小環車（不寫死廠名；僅挑選路網三邊齊備且需求屬小量之雙走廊升級為成對 24 批小環車，班次翻倍、運能不減）
-        def _try_tri24_split_upgrade() -> bool:
-            best_up = None
-            best_score = -1.0
-            for c in active_fleet:
-                cid = c['car_id']
-                H = c['hub']
-                if H not in INNER_FABS:
-                    continue
-                if max_ops > 0 and _ops_stops_count(car_trips[cid]) + 2 > max_ops:
-                    continue
-                rt_indices: Dict[str, List[int]] = {}
-                for idx_t, t in enumerate(car_trips[cid]):
-                    if t[0] == 'rt' and t[1] != H:
-                        rt_indices.setdefault(t[1], []).append(idx_t)
-                targets = list(rt_indices.keys())
-                for i_u in range(len(targets)):
-                    for i_v in range(i_u + 1, len(targets)):
-                        u, v = targets[i_u], targets[i_v]
-                        if not _tri_graph_allowed(H, u, v):
-                            continue
-                        dem_u = max(dem24_map.get((H, u), 0), dem24_map.get((u, H), 0))
-                        dem_v = max(dem24_map.get((H, v), 0), dem24_map.get((v, H), 0))
-                        # 動態 Loading 篩選：僅挑選小量／低頻走廊（或降載期間雙邊需求 <= 192 批/24H）
-                        if dem_u > 192 or dem_v > 192:
-                            continue
-                        c_hu = _corridor_rt_cost(H, u, inner_dwell_mode, dwell_by_fab)
-                        c_hv = _corridor_rt_cost(H, v, inner_dwell_mode, dwell_by_fab)
-                        c_tri = _tri_cost(H, u, v, inner_dwell_mode, dwell_by_fab)
-                        delta_cost = 2 * c_tri - c_hu - c_hv
-                        if car_used[cid] + delta_cost > shift_budget:
-                            continue
-                        n_u = corridor_24h_count.get(tuple(sorted((H, u))), 2)
-                        n_v = corridor_24h_count.get(tuple(sorted((H, v))), 2)
-                        # 只針對目前班次稀少、最能壓低 Max Gap 的小量廠別優先升頻
-                        gain = (dem_u + 1.0) / (n_u * n_u) + (dem_v + 1.0) / (n_v * n_v)
-                        if gain > best_score:
-                            best_score = gain
-                            best_up = (cid, rt_indices[u][0], rt_indices[v][0], u, v, delta_cost)
-            if best_up is None:
-                return False
-            cid, iu, iv, u, v, delta_cost = best_up
-            for pop_i in sorted((iu, iv), reverse=True):
-                car_trips[cid].pop(pop_i)
-            car_trips[cid].append(('tri24', u, v, 24, 24, 24, 24))
-            car_trips[cid].append(('tri24', v, u, 24, 24, 24, 24))
-            car_used[cid] += delta_cost
-            corridor_24h_count[tuple(sorted((active_fleet[[x['car_id'] for x in active_fleet].index(cid)]['hub'], u)))] += 1
-            corridor_24h_count[tuple(sorted((active_fleet[[x['car_id'] for x in active_fleet].index(cid)]['hub'], v)))] += 1
-            return True
-
-        for _ in range(8):
-            if not _try_tri24_split_upgrade():
-                break
 
         # 依日/夜相位錯開順序排列（夜間採反向相位以打散單班低頻走廊對稱撞時）
         for cid in car_trips:
@@ -1131,18 +1147,18 @@ def solve_month_schedules(
 
         assigned_by_shift[shift] = car_trips
 
-    # Stage 2：建立日夜時間軸，並以 24H 目標規劃 (泊位衝突 > 最長班距 > 總待運 > 全隊空窗) 旋轉搜尋最佳相位
+    # Stage 2：建立日夜時間軸，嚴格依「泊位衝突 > (最長班距 + 總待運 + 全隊空窗) > 連續同目的地」搜尋最佳相位
     def _can_stagger(sh_key: str, car_id: str) -> bool:
-        if not preload_break_mode:
-            return False
         tr_list = assigned_by_shift[sh_key][car_id]
         if len(tr_list) < 4:
             return False
         c_hub = ALL_FLEET_BY_ID[car_id]['hub']
         c_used = sum(_trip_cost(c_hub, tr, inner_dwell_mode, dwell_by_fab) for tr in tr_list)
-        if hard_budget - c_used < BASE_DWELL_MINS + 25:
+        term_cost = BASE_DWELL_MINS if preload_break_mode else (2 * BASE_DWELL_MINS)
+        extra_ops = 1 if preload_break_mode else 2
+        if hard_budget - c_used < term_cost + 25:
             return False
-        if max_ops > 0 and _ops_stops_count(tr_list) + 1 > max_ops:
+        if max_ops > 0 and _ops_stops_count(tr_list) + extra_ops > max_ops:
             return False
         return True
 
@@ -1157,7 +1173,7 @@ def solve_month_schedules(
         if dval > 0:
             outbound_degrees.setdefault(norm_fab(fo), set()).add(norm_fab(fd))
 
-    def _eval_24h_goal_cost(rows_day: List[Dict[str, Any]], rows_night: List[Dict[str, Any]]) -> Tuple[int, int, float]:
+    def _eval_24h_goal_cost(rows_day: List[Dict[str, Any]], rows_night: List[Dict[str, Any]]) -> Tuple[int, float]:
         combined = rows_day + rows_night
         od_phases: Dict[Tuple[str, str], List[int]] = {}
         all_phases: List[int] = []
@@ -1204,9 +1220,11 @@ def solve_month_schedules(
                     active_cargo = kept
         tot_gap_weighted = 0.0
         tot_lead_weighted = 0.0
+        sum_dem = 0.0
         for (o, d), dem_val in dem24_map.items():
             if dem_val <= 0:
                 continue
+            sum_dem += dem_val
             phs = sorted(od_phases.get((o, d), []))
             if not phs:
                 gmax, rwait = 1440.0, 720.0
@@ -1218,10 +1236,14 @@ def solve_month_schedules(
             rride = (od_ride_sum.get((o, d), 0.0) / rcnt) if rcnt > 0 else 0.0
             tot_gap_weighted += dem_val * gmax
             tot_lead_weighted += dem_val * (rwait + rride)
+        sum_dem = max(1.0, sum_dem)
+        avg_gap = tot_gap_weighted / sum_dem
+        avg_lead = tot_lead_weighted / sum_dem
         all_s = sorted(all_phases)
         blackout = max([all_s[k + 1] - all_s[k] for k in range(len(all_s) - 1)] + [1440 - all_s[-1] + all_s[0]]) if all_s else 1440
-        obj = 100.0 * tot_gap_weighted + tot_lead_weighted + 5000.0 * blackout
-        return (dock_confs, soft2_confs, obj)
+        # 標準量綱目標函數（單位：分鐘）：總待運(1.0) + 最長班距(0.5) + 全隊空窗(0.5) + 連續同目的地懲罰(4.0)
+        obj = 1.0 * avg_lead + 0.5 * avg_gap + 0.5 * blackout + 4.0 * soft2_confs
+        return (dock_confs, obj)
 
     built_shifts = {
         sh: _optimize_shift_headways(
@@ -1248,8 +1270,8 @@ def solve_month_schedules(
                 best_local_rows = built_shifts[sh]
                 stag_opts = (False, True) if _can_stagger(sh, cid) else (False,)
                 cand_sequences = [(orig_seq[rot:] + orig_seq[:rot]) for rot in range(n_tr)]
-                # 若仍有泊位或目的地重複衝突，追加單車兩兩互換候選序列打破撞期
-                if best_eval[0] > 0 or best_eval[1] > 0:
+                # 若仍有泊位衝突或可改善連班撞向，追加單車兩兩互換候選序列
+                if best_eval[0] > 0 or n_tr <= 8:
                     for ii in range(n_tr):
                         for jj in range(ii + 1, n_tr):
                             if orig_seq[ii] != orig_seq[jj]:
