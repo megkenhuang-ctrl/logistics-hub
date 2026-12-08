@@ -1106,7 +1106,7 @@ class ScheduleValidator:
             if non_break_stops:
                 first_fab = norm_fab(non_break_stops[0]['fab_code'])
                 last_op_fab = (
-                    norm_fab(stops[-1]['fab_code'])
+                    norm_fab(non_break_stops[-1].get('dest_fab'))
                     if (
                         getattr(self, 'solver_params', {}).get('preload_break_mode', False)
                         and non_break_stops[-1].get('mode') != '終點站'
