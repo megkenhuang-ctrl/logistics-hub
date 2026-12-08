@@ -83,9 +83,6 @@
             ${statusBadge}
           </div>
         </div>
-        <button id="monthlyHubOptimizeBtn" onclick="LogisticsMonthlyHub.runOptimize('${esc(ym)}')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
-          <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>執行排程求解
-        </button>
       </div>
     `;
   }
@@ -134,10 +131,14 @@
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>求解中...';
     }
     try {
+      const payload = { plan_code: 'both' };
+      if (global.LogisticsSolverParams && typeof global.LogisticsSolverParams.getCurrentParams === 'function') {
+        payload.solver_params = global.LogisticsSolverParams.getCurrentParams();
+      }
       const resp = await apiFetch(`/api/months/${targetYm}/optimize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan_code: 'both' }),
+        body: JSON.stringify(payload),
       });
       const res = await resp.json();
       if (!resp.ok || res.feasible === false) {

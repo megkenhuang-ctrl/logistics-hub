@@ -62,5 +62,5 @@
 }
 
 #rosterMatrixTable thead .sticky-left-col {
-  z-index: 30;
+  z-index: 20;
 }

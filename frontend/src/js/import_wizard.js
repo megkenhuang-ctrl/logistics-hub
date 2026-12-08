@@ -57,6 +57,13 @@
 
     if (errBox) errBox.classList.add('hidden');
 
+    const helpBox = document.getElementById('wizardFormatHelpBox');
+    if (helpBox) {
+      helpBox.innerHTML = wizState.kind === 'demand'
+        ? '<div><b class="text-cyan-300">需求矩陣格式說明：</b>支援「7×7 全廠往返矩陣」或「6×6 單向委工表（系統自動換算對稱往返）」；欄位需包含起訖廠區（8AB / 8CD / 8E / 8F / 8S / 嘉晶篤行 / 嘉晶創新）與正整數批數，支援 <code>.xlsx</code> 或 <code>.csv</code>。</div>'
+        : '<div><b class="text-amber-300">司機班表格式說明：</b>支援橫向月曆矩陣或縱向明細表；日期格式須為 <code>YYYY-MM-DD</code>，班別為 <code>day / night</code>（或 <code>日班 / 夜班</code>），車輛代號為 <code>Car_A～Car_E / Car_U</code>，支援 <code>.xlsx</code> 或 <code>.csv</code>。</div>';
+    }
+
     if (!wizState.previewData) {
       if (prevBox) prevBox.classList.add('hidden');
       if (commitBtn) commitBtn.classList.add('hidden');

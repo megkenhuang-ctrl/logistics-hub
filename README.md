@@ -1,93 +1,83 @@
-# 廠區物流時刻表資料庫戰情網 (Fab Fleet Timetable DB & Logistics Hub)
+# 半導體廠區跨廠物流排程戰情系統（Fab Fleet Scheduling & Logistics War Room）
 
-本系統已將廠區全車隊（Car A、Car B、Car C、Car D、Car E）所有時刻表轉換為正規化關係型資料庫（SQLite `logistics.db`），並建置了功能完整的戰情網站與 REST API，提供車班查詢、各 Fab 到站等候時間分析、指標統計總結表與即時 SQL 查詢終端。
-
----
-
-## 🚀 快速啟動方式
-
-### 方法 1：雙擊批次檔（最簡單）
-在 Windows 檔案總管中，直接雙擊：
-👉 **`啟動網站.bat`**
-- 自動完成資料庫檢驗與更新。
-- 自動在瀏覽器開啟 `http://localhost:5000`。
-
-### 方法 2：命令列啟動
-```bash
-python server.py
-```
-開啟瀏覽器前往：`http://localhost:5000`。
-
-### 方法 3：離線/免伺服器直接開啟
-即便不安裝 Python 或未啟動後端，直接在瀏覽器雙擊開啟 **`index.html`**，系統會自動載入 `db_export.json` 完整資料，所有查詢、指標統計與圖表皆能正常運作！
+本系統採用 **多月份蜂巢式架構（`YYYY-MM` Monthly Cell Contract）** 與 **前後端分離設計**（`backend/` ＋ `frontend/`），整合 SQLite 月度資料庫、雙格式需求匯入、兩階段動態最佳化求解引擎（`Stage 1A / 1B / 2 / 3`）、數位規則稽核引擎與互動式深色戰情室介面。
 
 ---
 
-## 🛠️ 核心功能一覽
+## 一、快速啟動方式
 
-### 1. 🚌 班車車班查詢 (Fleet Timetable Query)
-- **車輛選擇器**：支援 Car A、Car B、Car C、Car D、Car E 以及「全部車隊」一鍵切換。
-- **車班母站資訊卡**：即時顯示各車母站位置、隨車專線簡碼、單班目標運能（批次）與核心任務。
-- **班別切換**：☀️ 日班 (07:35~19:35)、🌙 夜班 (19:35~07:35) 與 🕒 24 小時連續時間軸。
-- **篩選與防呆**：支援模式篩選（專車、環廠、小環、外廠）、關鍵字全文搜尋、SOP 防呆指引，並可**一鍵匯出 CSV 表格**。
+### 1. Windows 一鍵啟動（單埠代管模式）
+雙擊根目錄 **`啟動網站.bat`**，系統會自動啟動後端 API（代管 `frontend/` 靜態戰情室）並開啟 `http://localhost:5000`。
 
-### 2. 🏭 Fab 廠區到站與等候時間查詢 (Fab Arrival & Wait Time)
-- **廠區選單**：支援 FAB8AB、FAB8CD、FAB8E、FAB8F、FAB8S、嘉晶篤行、嘉晶創新。
-- **核心指標看板**：
-  - **平均等候時間 (班距 Headway)**：精確計算各班車到站時間間隔。
-  - **預期等待時間 (Expected Wait)**：現場物料隨機抵達時的平均等車時間（約為班距之半數）。
-  - **最短 / 最長班距區間**。
-  - **總抵達班次與總運能供給**。
-- **24小時到站時間軸視覺條**：以時間刻度標記車輛進站點，懸停可查看抵達時刻與目的地。
-- **跨廠即時路徑規劃 (OD Route Finder)**：輸入起訖廠區，即刻顯示下一班可用車次、出發時間與預計抵達時間。
+### 2. 命令列啟動（開發／分離模式）
+* **單埠整合啟動（推薦）**：
+  ```powershell
+  $env:SERVE_FRONTEND_DIR="..\frontend"
+  python backend/server.py
+  ```
+* **純 REST API 模式**：
+  ```powershell
+  python backend/server.py
+  ```
+* **容器化部署（API ＋ Nginx）**：
+  ```bash
+  docker-compose up --build
+  ```
 
-### 3. 📊 統計總結報表 (Master Summary Table & Charts)
-- **全廠綜合指標表**：
-  - 各廠 **被訪問次數** (車輛停靠抵達次數)
-  - 各廠 **出發/發車次數** (載運出發趟數)
-  - 各廠 **會診/互聯次數** (跨廠 OD 專線與物料交接班次)
-  - 各廠 **平均等候時間 (分)**
-  - 各廠 **總承載運能 (批次 Batches)**
-  - 服務車輛清單 (Serving Fleet)
-- **視覺化分析圖表**：
-  - 被訪問次數 vs. 平均班距等候時間（柱狀/折線雙軸圖）
-  - 各廠區運能佔比分析（甜甜圈圓餅圖）
-- **OD 跨廠互訪流向矩陣 (From-To OD Heatmap)**：
-  - 顯示所有廠區間對開的班次與總批次運能，並與最新需求矩陣 (`Demand_from_to.xlsx`：22 條走廊、全日 OD 需求合計 2,720 批、廠區 Sum 總計 5,294 批) 進行滿足率對比。
-
-### 4. 💾 時刻表資料庫管理與 SQL 查詢終端 (DB Management & SQL Console)
-- **正規化 SQLite 資料表**：
-  - `cars`：車隊主表 (代碼、車牌號碼、母站、電話、運能、任務)
-  - `fabs`：廠區主表 (代碼、名稱、位置、代表色、全日 OD 需求與 Excel Sum 總計)
-  - `schedules`：時刻表明細 (236 筆，包含日夜班所有欄位、行車作業時間、防呆指令、SOP)
-  - `demand_matrix`：需求矩陣 (22 筆，源自 `Demand_from_to.xlsx` 全日 24H 與單班 12H 基準需求)
-  - `driver_roster`：2026年11月司機與車輛排班總表 (360 筆)
-- **即時 SQL 查詢終端**：在網頁直接輸入標準 SQLite SELECT 語句並即時呈現結果，提供多組常用快捷按鈕。
-- **1-Click 重構資料庫 (ETL Reset)**：點擊即可自動重新讀取來源時刻表並重建 SQLite 資料庫。
-
-### 5. 🪪 2026年11月 司機與車輛排班看板 (Driver & Fleet Roster Hub)
-- **全月 360 格位完整數位化**：涵蓋 2026/11/01～11/30 全月每日、日班/夜班雙時段、Car A～Car U 共 6 輛車之執勤排程。
-- **當日執勤司機動態卡片**：隨日期與班別切換，即時呈現各車當班司機、編制（正班/IJM外包）、車牌與隨車電話。
-- **16 位司機出勤排行榜**：各司機出勤班次、日夜班比例進度條、主責車輛與累計工時估算。
-- **全月 30 天甘特排程矩陣**：可點選任意日期格位即時對焦定位。
-- **一鍵匯出**：提供 `driver_roster_202611.xlsx`、`driver_roster_202611.csv`、`driver_roster_202611.json` 多格式下載。
+### 3. 離線唯讀快照模式
+未啟動後端伺服器時，直接開啟 `frontend/index.html` 即可載入 `frontend/public/snapshot/`（`db_data.js` / `db_export.json`）離線檢視快照資料；資料更新後可執行 `python scripts/sync_snapshot.py` 同步。
 
 ---
 
-## 📁 檔案結構說明
+## 二、專案目錄與核心架構
 
-| 檔案名稱 | 說明 |
+| 路徑 | 說明 |
 | :--- | :--- |
-| **`logistics.db`** | **正規化 SQLite 3 資料庫檔案**，存儲所有車輛、廠區、時刻表與 11 月司機排班資料 |
-| **`driver_roster_202611.xlsx`** | **2026年11月司機與車輛排班總表 (含排班明細、司機出勤統計、全月矩陣等 3 工作表)** |
-| **`driver_roster_202611.csv`** | 2026年11月司機與車輛排班 UTF-8 CSV 檔 |
-| **`driver_roster_202611.json`** | 2026年11月司機與車輛排班結構化 JSON 檔 |
-| **`202611_Driver_Car.xlsx`** | 2026年11月司機與車輛原始排班影像來源檔 |
-| **`init_db.py`** | 資料庫初始化與 ETL 腳本，自動讀取時刻表與排班表生成 `logistics.db` |
-| **`server.py`** | 輕量化後端 REST API 伺服器 (提供 `/api/roster`、`/api/driver_stats` 等端點) |
-| **`index.html`** | 戰情網站前端單頁應用程式 (含第 6 分頁排班看板與時刻表即時司機卡片) |
-| **`db_export.json`** | 離線版/快取版完整資料庫匯出檔 (含車輛、廠區、時刻表與司機排班) |
-| **`啟動網站.bat`** | Windows 雙擊一鍵啟動腳本 (自動開瀏覽器) |
-| **`Demand_from_to.xlsx`** | **7 廠區間對稱 OD 需求矩陣原始檔 (全日跨廠 OD 合計 2,720 批 / 廠區 Sum 總計 5,294 批)** |
-| **`line222_ACDE.md`** | Car A、C、D、E 原始時刻表來源檔 |
-| **`line176_B_full.md`**| Car B 原始時刻表來源檔 |
+| **`backend/server.py`** | REST API 伺服器（月度 `/api/months/*`、求解參數、逐階段追蹤 `stage_trace`、跨方案對比 `/api/plan_comparison` 等） |
+| **`backend/dynamic_scheduler.py`** | 動態排程最佳化引擎：Stage 1A 對稱下界配額、Stage 1.5A/B 跨車長短程對調與內廠 3 站三角小環車、ΔZ₂ 特快填充、Stage 2 碼頭班距退火 |
+| **`backend/validator.py`** | 數位規則稽核引擎：6 項硬性限制式（48 批容量、2-Hop 保底 24 批、12H 覆蓋、走廊利用率紅線、休息停車區與嘉晶 0 休息、物理時序）＋ 2 項軟性指標 |
+| **`backend/actual_operations_engine.py`** | 實際營運推算引擎：支援 28～31 天動態月曆、月度車牌輪調與雙口徑趨勢（區分 `planned_suspend` 計畫暫停運送日） |
+| **`backend/demand_importer.py` / `roster_importer.py` / `schedule_importer.py`** | 需求雙格式（7×7 對稱與 6×6 單向委工 `8C+8D ➔ 8CD`）、司機排班（含連七一例一休檢查）與時刻表匯入器 |
+| **`backend/data/logistics.db`** | 正規化 SQLite 資料庫（核心表以 `year_month` 隔離：`monthly_plans`、`demand_matrix`、`demand_raw_inputs`、`driver_roster`、`plan_schedules`、`daily_ops_calendar`、`audit_snapshots`） |
+| **`frontend/index.html`、`frontend/src/js/`** | 整合式戰情室單頁應用（含 `monthly_hub.js`、`solver_params.js`、`stage_trace.js`、`route_compare.js`、`anomaly_hub.js`、`quick_search.js` 等模組；原 `plans.html` 已整併退場） |
+| **`frontend/demand.html`、`frontend/spec.html`** | 運輸需求矩陣編輯專頁與系統規格導覽頁 |
+| **`scripts/sync_snapshot.py`** | 同步後端匯出與前端 `frontend/public/snapshot/` 離線快照 |
+
+---
+
+## 三、核心功能與物理規格
+
+* **標準廠區範圍**：內廠 `8AB / 8CD / 8E / 8F / 8S 廠` 與外包廠 `嘉晶（篤行）`、`嘉晶（創新）`。
+* **基準與實戰月份**：
+  - `2026-11`（30 天）：系統黃金基準月（24H 需求 `5,742` 批，方案三 `100.0` 分）。
+  - `2026-12`（31 天）：實戰調度月份（格式 2 單向轉往返＋可編輯嘉晶外廠合計 `6,454` 批，並支援 `planned_suspend` 計畫暫停運送日切換）。
+* **可調求解參數（`solver_params.js`）**：
+  - 支援負載紅線 `max_util_pct`（`65%～100%`）、需求縮放 `demand_scale_pct`（`60%～100%`）、備援車 `include_car_u`、單班停靠站上限 `max_ops_stops_per_shift`、各廠獨立裝卸時間 `dwell_by_fab`，以及預設啟用的 **午休預載＋交接含卸（`preload_break_mode`，每車每班釋出 `+30m`）**。
+* **逐階段透明追蹤（`stage_trace.js`）**：
+  - 於「統計對比報表」提供 Stage 0 ➔ 1A ➔ 1B ➔ 2 ➔ 3 逐階段走廊配額、各車工時利用率與退火緩衝明細。
+
+---
+
+## 四、常用驗證與稽核指令
+
+```powershell
+# 1. 執行數位規則稽核引擎（2026-11 基準 與 2026-12 實戰，含嚴格環線檢查）
+python backend/validator.py --month 2026-11 --plan plan3 --strict-loop --html audit_report_202611.html
+python backend/validator.py --month 2026-12 --plan plan3 --strict-loop --html audit_report_202612.html
+
+# 2. 執行多月份與核心引擎自動化整合測試（14 項測試）
+python backend/tests/test_m1_migration_and_engines.py
+
+# 3. 同步離線快照資料
+python scripts/sync_snapshot.py
+```
+
+---
+
+## 五、必讀專案規範文件
+
+* 開發規範與強制紅線：`AGENTS.md`
+* 系統物理規格書：`STANDARD_SPECIFICATION.md`
+* 演算法規格書：`ALGORITHM_SPECIFICATION.md`
+* 五階段閉環工作流程：`WORKFLOW.md`
+* 開發進度與待辦藍圖：`docs/roadmap_backlog.md`

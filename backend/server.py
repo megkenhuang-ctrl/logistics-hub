@@ -43,11 +43,20 @@ from demand_importer import (
     parse_demand_excel,
     parse_demand_payload,
 )
-from dynamic_scheduler import optimize_month, recompute_and_audit, sync_db_exports
+from dynamic_scheduler import (
+    CAR_META_BY_ID,
+    MAX_CYCLE_BUDGET_HARD,
+    SOFT_CYCLE_BUDGET_PLAN3,
+    _corridor_rt_cost,
+    _fab_base_dwell,
+    optimize_month,
+    recompute_and_audit,
+    sync_db_exports,
+)
 from export_driver_roster import export_month_roster_bytes
 from roster_importer import RosterValidationError, import_roster_to_db, parse_roster_file
 from schedule_importer import import_schedule_excel, inherit_month_schedule
-from validator import ScheduleValidator
+from validator import ScheduleValidator, load_month_solver_params, normalize_solver_params
 
 from paths import DB_PATH, EXPORT_DIR, get_serve_frontend_dir, resolve_data_file
 
@@ -385,7 +394,42 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                             return self.send_bytes(rf.read(), 'text/html; charset=utf-8')
                 return self.send_json({'error': f'Report not found: {rep_name}'}, status=404)
 
-            m_route = re.match(r'^/api/months/([^/]+)/(demand|roster|calendar|schedule|export/roster)$', path)
+            if path == '/api/plan_comparison':
+                ym, _ = _resolve_legacy_month(qs)
+                with sqlite3.connect(DB_PATH) as _c_def:
+                    base_ym = _get_baseline_month(_c_def)
+                strict = (ym != base_ym)
+                out = {'year_month': ym}
+                for key, tbl, pcode in (('original', 'schedules', 'original'), ('plan3', 'schedules_plan3', 'plan3')):
+                    val = ScheduleValidator(DB_PATH, table_name=tbl, year_month=ym, plan_code=pcode, strict_loop=strict)
+                    try:
+                        rep = val.audit()
+                    finally:
+                        val.close()
+                    sm = rep.get('summary', {})
+                    rules = rep.get('rules', {})
+                    over85_cnt = len((rules.get('hard_4_od_utilization') or {}).get('violations', []))
+                    conflicts_cnt = len((rules.get('soft_1_dock_headway') or {}).get('warnings', [])) + len((rules.get('soft_1_dock_headway') or {}).get('violations', []))
+                    same_dir_cnt = len((rules.get('soft_2_dest_diversity') or {}).get('warnings', [])) + len((rules.get('soft_2_dest_diversity') or {}).get('violations', []))
+                    out[key] = {
+                        'score': sm.get('overall_score', 0),
+                        'verdict_badge': sm.get('verdict_badge', ''),
+                        'active_od_cap_24h': sm.get('active_od_cap_24h', 0),
+                        'total_demand_24h': sm.get('total_demand_24h', 0),
+                        'max_utilization': sm.get('max_utilization', 0),
+                        'avg_utilization': sm.get('avg_utilization', 0),
+                        'over85_count': over85_cnt,
+                        'hard_compliance_rate': sm.get('hard_compliance_rate', 0),
+                        'hard_pass_count': sm.get('hard_pass_count', 0),
+                        'hard_total_count': sm.get('hard_total_count', 6),
+                        'berth_conflicts': conflicts_cnt,
+                        'consecutive_same_dir': same_dir_cnt,
+                        'total_slack_mins': sm.get('total_slack_mins', 0),
+                        'weighted_avg_wait_mins': sm.get('weighted_avg_wait_mins', 0),
+                    }
+                return self.send_json(out)
+
+            m_route = re.match(r'^/api/months/([^/]+)/(demand|roster|calendar|schedule|stage_trace|export/roster)$', path)
             if m_route:
                 ym = _validate_ym_str(urllib.parse.unquote(m_route.group(1)))
                 sub = m_route.group(2)
@@ -397,6 +441,8 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                     return self._handle_get_month_calendar(ym)
                 if sub == 'schedule':
                     return self._handle_get_month_schedule(ym, qs)
+                if sub == 'stage_trace':
+                    return self._handle_get_month_stage_trace(ym)
                 if sub == 'export/roster':
                     return self._handle_export_month_roster(ym, qs)
 
@@ -1061,7 +1107,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
         try:
-            m_route = re.match(r'^/api/months/([^/]+)/(demand|calendar)$', path)
+            m_route = re.match(r'^/api/months/([^/]+)/(demand|calendar|params)$', path)
             if m_route:
                 ym = _validate_ym_str(urllib.parse.unquote(m_route.group(1)))
                 sub = m_route.group(2)
@@ -1069,6 +1115,8 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                     return self._handle_put_month_demand(ym, qs)
                 if sub == 'calendar':
                     return self._handle_put_month_calendar(ym)
+                if sub == 'params':
+                    return self._handle_put_month_params(ym)
             return self.send_json({'error': 'PUT route not found'}, status=404)
         except BadRequestError as e:
             return self.send_json({'error': str(e)}, status=400)
@@ -1194,6 +1242,7 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                     'hard_pass_count': snap['hard_pass_count'] if snap else None,
                     'verdict': snap['verdict'] if snap else None,
                     'notes': r['notes'] or '',
+                    'solver_params': load_month_solver_params(conn, ym),
                 })
             return self.send_json({'months': out, 'default_month': _get_default_month(conn)})
         finally:
@@ -1640,6 +1689,17 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
                 args.append(shift.lower())
             sql += " ORDER BY car_id, shift, stop_no"
             rows = [dict(r) for r in conn.execute(sql, args).fetchall()]
+            if not rows and plan_code == 'original':
+                fb_sql = "SELECT * FROM schedules WHERE 1=1"
+                fb_args: List[Any] = []
+                if car_id and car_id != 'ALL':
+                    fb_sql += " AND car_id=?"
+                    fb_args.append(car_id)
+                if shift and shift != 'all':
+                    fb_sql += " AND shift=?"
+                    fb_args.append(shift.lower())
+                fb_sql += " ORDER BY car_id, shift, stop_no"
+                rows = [dict(r) for r in conn.execute(fb_sql, fb_args).fetchall()]
         finally:
             conn.close()
 
@@ -1648,6 +1708,146 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
             'plan_code': plan_code,
             'count': len(rows),
             'rows': rows,
+        })
+
+    def _handle_get_month_stage_trace(self, ym: str):
+        import math
+        from validator import norm_fab
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+            params = load_month_solver_params(conn, ym)
+            dem_rows = conn.execute(
+                "SELECT from_fab, to_fab, demand_batches FROM demand_matrix WHERE year_month=? AND demand_batches > 0",
+                (ym,),
+            ).fetchall()
+            sched_rows = [
+                dict(r) for r in conn.execute(
+                    "SELECT * FROM plan_schedules WHERE year_month=? AND plan_code='plan3' ORDER BY shift, car_id, stop_no",
+                    (ym,),
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+
+        preload = bool(params.get('preload_break_mode', False))
+        hard_budget = MAX_CYCLE_BUDGET_HARD + (30 if preload else 0)
+        has_custom = (
+            params.get('inner_dwell_mode') == 'comfort_25'
+            or any(int(v) >= 20 for v in (params.get('dwell_by_fab') or {}).values())
+        )
+        soft_budget = (hard_budget - 25) if has_custom else (SOFT_CYCLE_BUDGET_PLAN3 + (30 if preload else 0))
+
+        corridors = {}
+        raw_total = 0
+        for r in dem_rows:
+            raw_total += int(r['demand_batches'])
+            u, v = norm_fab(r['from_fab']), norm_fab(r['to_fab'])
+            if u and v and u != v:
+                k = tuple(sorted((u, v)))
+                corridors[k] = max(corridors.get(k, 0), int(r['demand_batches']))
+
+        scale_ratio = params['demand_scale_pct'] / 100.0
+        util_ratio = params['max_util_pct'] / 100.0
+        dwell_map = params.get('dwell_by_fab') or {}
+        inner_mode = params.get('inner_dwell_mode', 'compact_15')
+
+        stage1a = []
+        tot_k_day = tot_k_night = 0
+        for (u, v), raw_d in sorted(corridors.items(), key=lambda kv: (-kv[1], kv[0])):
+            eff_d = max(1, math.ceil(raw_d * scale_ratio)) if params['demand_scale_pct'] < 100.0 else raw_d
+            k_tot = max(2, math.ceil(eff_d / (util_ratio * 48.0)))
+            if k_tot % 2 == 1:
+                k_tot += 1
+            k_d = k_tot // 2
+            tot_k_day += k_d
+            tot_k_night += k_d
+            rt_cost = _corridor_rt_cost(u, v, inner_mode, dwell_map)
+            stage1a.append({
+                'from_fab': u, 'to_fab': v,
+                'raw_demand': raw_d, 'scaled_demand': eff_d,
+                'rt_cost': rt_cost, 'k_day': k_d, 'k_night': k_d, 'k_total': k_tot,
+            })
+
+        fleet_ids = ['Car_A', 'Car_B', 'Car_C', 'Car_D', 'Car_E'] + (['Car_U'] if params.get('include_car_u') else [])
+        stage1b = []
+        stage2 = []
+        for shift in ('day', 'night'):
+            for cid in fleet_ids:
+                c_rows = [r for r in sched_rows if r['shift'] == shift and r['car_id'] == cid]
+                if not c_rows:
+                    continue
+                ops = [r for r in c_rows if r['is_break'] == 0]
+                cargo = [r for r in ops if r['capacity_batches'] > 0]
+                terms = [r for r in ops if r['mode'] == '終點站']
+                brks = [r for r in c_rows if r['is_break'] == 1]
+                cap = sum(int(r['capacity_batches']) for r in cargo)
+                base_dwell_sum = sum(
+                    _fab_base_dwell(r['fab_code'], inner_mode, dwell_map) if r['mode'] != '終點站' else 15
+                    for r in ops
+                )
+                transit_sum = sum(int(r['transit_mins'] or 0) for r in c_rows)
+                term_deduct = 0 if preload else (15 * len(terms))
+                s1_used = max(0, base_dwell_sum + transit_sum - term_deduct)
+                stage1b.append({
+                    'shift': shift, 'car_id': cid,
+                    'ops_stops': len(ops), 'cargo_stops': len(cargo), 'capacity_24h_part': cap,
+                    'base_mins': s1_used, 'hard_budget': hard_budget,
+                    'util_pct': round(s1_used / hard_budget * 100.0, 1) if hard_budget else 0,
+                })
+                actual_cargo_dwell = sum(int(r['dwell_mins']) for r in cargo)
+                base_cargo_dwell = sum(_fab_base_dwell(r['fab_code'], inner_mode, dwell_map) for r in cargo)
+                stage2.append({
+                    'shift': shift, 'car_id': cid,
+                    'window': f"{c_rows[0]['arr_time']}~{c_rows[-1]['dep_time']}",
+                    'total_stops': len(c_rows),
+                    'bump_mins': max(0, actual_cargo_dwell - base_cargo_dwell),
+                    'terminal_dwells': [int(r['dwell_mins']) for r in terms],
+                    'break_windows': [f"{r['arr_time']}~{r['dep_time']}" for r in brks],
+                })
+
+        with sqlite3.connect(DB_PATH) as _c_def:
+            base_ym = _get_baseline_month(_c_def)
+        val = ScheduleValidator(DB_PATH, table_name='schedules_plan3', year_month=ym, plan_code='plan3', strict_loop=(ym != base_ym))
+        try:
+            rep = val.audit()
+        finally:
+            val.close()
+        sm = rep.get('summary', {})
+        r_s1 = (rep.get('rules') or {}).get('soft_1_dock_headway') or {}
+        r_s2 = (rep.get('rules') or {}).get('soft_2_dest_diversity') or {}
+
+        return self.send_json({
+            'year_month': ym,
+            'stage0': {
+                'raw_demand_24h': raw_total,
+                'hard_budget': hard_budget,
+                'soft_budget': soft_budget,
+                'solver_params': params,
+            },
+            'stage1a': {
+                'corridors': stage1a,
+                'total_k_day': tot_k_day,
+                'total_k_night': tot_k_night,
+                'total_k_24h': tot_k_day + tot_k_night,
+            },
+            'stage1b': stage1b,
+            'stage2': stage2,
+            'stage3': {
+                'overall_score': sm.get('overall_score', 0),
+                'verdict_badge': sm.get('verdict_badge', ''),
+                'hard_pass_count': sm.get('hard_pass_count', 0),
+                'hard_total_count': sm.get('hard_total_count', 6),
+                'soft_1_conflicts': r_s1.get('warnings_count', 0),
+                'soft_2_warnings': r_s2.get('warnings_count', 0),
+                'active_od_cap_24h': sm.get('active_od_cap_24h', 0),
+                'max_utilization': sm.get('max_utilization', 0),
+                'avg_utilization': sm.get('avg_utilization', 0),
+                'total_slack_mins': sm.get('total_slack_mins', 0),
+                'weighted_avg_wait_mins': sm.get('weighted_avg_wait_mins', 0),
+            },
         })
 
     def _handle_post_month_schedule(self, ym: str):
@@ -1677,20 +1877,51 @@ class LogisticsAPIHandler(http.server.SimpleHTTPRequestHandler):
         sync_db_exports(DB_PATH)
         return self.send_json(res)
 
-    def _handle_post_month_optimize(self, ym: str):
-        conn = sqlite3.connect(DB_PATH)
+    def _ensure_solver_params_column(self, conn: sqlite3.Connection) -> None:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(monthly_plans)").fetchall()]
+        if 'solver_params_json' not in cols:
+            conn.execute("ALTER TABLE monthly_plans ADD COLUMN solver_params_json TEXT")
+
+    def _handle_put_month_params(self, ym: str):
+        body = self._read_json_body()
+        params = normalize_solver_params(body.get('solver_params', body))
+        conn = sqlite3.connect(DB_PATH, isolation_level=None)
         try:
             if not _month_exists(conn, ym):
                 return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+            self._ensure_solver_params_column(conn)
+            conn.execute(
+                "UPDATE monthly_plans SET solver_params_json = ?, updated_at = datetime('now') WHERE year_month = ?",
+                (json.dumps(params, ensure_ascii=False), ym),
+            )
         finally:
             conn.close()
+        return self.send_json({'status': 'success', 'year_month': ym, 'solver_params': params})
 
+    def _handle_post_month_optimize(self, ym: str):
         body = self._read_json_body()
         plan_code = str(body.get('plan_code', 'both')).strip()
         if plan_code not in ('plan2', 'plan3', 'both'):
             raise BadRequestError(f"不合法的求解方案參數: {plan_code!r}")
 
-        res = optimize_month(DB_PATH, year_month=ym, plan_code=plan_code)
+        raw_params = body.get('solver_params')
+        conn = sqlite3.connect(DB_PATH, isolation_level=None)
+        try:
+            if not _month_exists(conn, ym):
+                return self.send_json({'error': f'月份 {ym} 不存在'}, status=404)
+            self._ensure_solver_params_column(conn)
+            if raw_params is not None:
+                eff_params = normalize_solver_params(raw_params)
+                conn.execute(
+                    "UPDATE monthly_plans SET solver_params_json = ?, updated_at = datetime('now') WHERE year_month = ?",
+                    (json.dumps(eff_params, ensure_ascii=False), ym),
+                )
+            else:
+                eff_params = load_month_solver_params(conn, ym)
+        finally:
+            conn.close()
+
+        res = optimize_month(DB_PATH, year_month=ym, plan_code=plan_code, solver_params=eff_params)
         if not res.get('feasible'):
             return self.send_json(res, status=422)
         return self.send_json(res)

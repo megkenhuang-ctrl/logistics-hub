@@ -47,6 +47,108 @@ _SAFE_INSPECT_TABLES = ALLOWED_TABLES | {
     'daily_ops_calendar', 'audit_snapshots',
 }
 
+DEFAULT_DWELL_BY_FAB = {
+    'FAB8AB': 15,
+    'FAB8CD': 15,
+    'FAB8E': 15,
+    'FAB8F': 15,
+    'FAB8S': 15,
+    '嘉晶創新': 15,
+    '嘉晶篤行': 15,
+}
+
+DEFAULT_SOLVER_PARAMS = {
+    'max_util_pct': 85.0,
+    'inner_dwell_mode': 'compact_15',
+    'include_car_u': False,
+    'max_ops_stops_per_shift': 0,
+    'demand_scale_pct': 100.0,
+    'preload_break_mode': True,
+    'dwell_by_fab': dict(DEFAULT_DWELL_BY_FAB),
+}
+
+
+def normalize_solver_params(raw=None):
+    """正規化月度求解與稽核參數，確保型別與邊界安全。"""
+    src = {}
+    if isinstance(raw, str) and raw.strip():
+        try:
+            src = json.loads(raw)
+        except Exception:
+            src = {}
+    elif isinstance(raw, dict):
+        src = raw
+
+    try:
+        util = float(src.get('max_util_pct', DEFAULT_SOLVER_PARAMS['max_util_pct']))
+    except (TypeError, ValueError):
+        util = 85.0
+    util = round(max(65.0, min(100.0, util)), 1)
+
+    dwell_mode = str(src.get('inner_dwell_mode', DEFAULT_SOLVER_PARAMS['inner_dwell_mode']) or 'compact_15')
+    if dwell_mode not in ('compact_15', 'comfort_25'):
+        dwell_mode = 'compact_15'
+
+    include_u = bool(src.get('include_car_u', DEFAULT_SOLVER_PARAMS['include_car_u']))
+
+    try:
+        max_ops = int(src.get('max_ops_stops_per_shift', DEFAULT_SOLVER_PARAMS['max_ops_stops_per_shift']) or 0)
+    except (TypeError, ValueError):
+        max_ops = 0
+    if max_ops > 0:
+        max_ops = max(18, min(25, max_ops))
+    else:
+        max_ops = 0
+
+    try:
+        dscale = float(src.get('demand_scale_pct', DEFAULT_SOLVER_PARAMS['demand_scale_pct']))
+    except (TypeError, ValueError):
+        dscale = 100.0
+    dscale = round(max(60.0, min(100.0, dscale)), 1)
+
+    raw_dwell = src.get('dwell_by_fab')
+    dwell_map = {}
+    for fab, def_v in DEFAULT_DWELL_BY_FAB.items():
+        if isinstance(raw_dwell, dict) and fab in raw_dwell:
+            try:
+                v = int(raw_dwell[fab])
+            except (TypeError, ValueError):
+                v = def_v
+        elif dwell_mode == 'comfort_25' and fab in ('FAB8AB', 'FAB8CD', 'FAB8E', 'FAB8F', 'FAB8S'):
+            v = 25
+        else:
+            v = def_v
+        dwell_map[fab] = max(15, min(60, v))
+
+    return {
+        'max_util_pct': util,
+        'inner_dwell_mode': dwell_mode,
+        'include_car_u': include_u,
+        'max_ops_stops_per_shift': max_ops,
+        'demand_scale_pct': dscale,
+        'preload_break_mode': bool(src.get('preload_break_mode', DEFAULT_SOLVER_PARAMS['preload_break_mode'])),
+        'dwell_by_fab': dwell_map,
+    }
+
+
+def load_month_solver_params(conn, year_month):
+    """自 monthly_plans 讀取指定月份之 solver_params_json，若無欄位或資料則回傳預設值。"""
+    if not year_month:
+        return dict(DEFAULT_SOLVER_PARAMS)
+    try:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(monthly_plans)").fetchall()]
+        if 'solver_params_json' not in cols:
+            return dict(DEFAULT_SOLVER_PARAMS)
+        row = conn.execute(
+            "SELECT solver_params_json FROM monthly_plans WHERE year_month = ?",
+            (year_month,),
+        ).fetchone()
+        if not row:
+            return dict(DEFAULT_SOLVER_PARAMS)
+        return normalize_solver_params(row[0] if isinstance(row, tuple) else row['solver_params_json'])
+    except Exception:
+        return dict(DEFAULT_SOLVER_PARAMS)
+
 
 def norm_fab(f):
     if not f:
@@ -126,7 +228,7 @@ class ScheduleValidator:
         'plan3': '方案三 (100% 剛性合規落地版)',
     }
 
-    def __init__(self, db_path=None, table_name='schedules', year_month=None, plan_code=None, strict_loop=None):
+    def __init__(self, db_path=None, table_name='schedules', year_month=None, plan_code=None, strict_loop=None, solver_params=None):
         if db_path is None:
             from paths import DB_PATH as _DEFAULT_DB_PATH
             db_path = _DEFAULT_DB_PATH
@@ -147,6 +249,11 @@ class ScheduleValidator:
         self.conn.row_factory = sqlite3.Row
 
         self.year_month = self._resolve_year_month(year_month)
+        self.solver_params = (
+            normalize_solver_params(solver_params)
+            if solver_params is not None
+            else load_month_solver_params(self.conn, self.year_month)
+        )
         has_plan_sched = self._table_exists('plan_schedules')
 
         _legacy_base_ym = f"{2026}-{11:02d}"
@@ -206,20 +313,27 @@ class ScheduleValidator:
 
     def get_schedules(self, tbl=None):
         c = self.conn.cursor()
+        inc_u = bool(getattr(self, 'solver_params', {}).get('include_car_u', False))
+        car_filter = "" if inc_u else "car_id != 'Car_U'"
         if tbl is not None:
             if tbl not in ALLOWED_TABLES:
                 raise ValueError(f"Unauthorized schedule table: {tbl!r}")
-            c.execute(f"SELECT * FROM {tbl} WHERE car_id != 'Car_U' ORDER BY shift, car_id, stop_no")
+            where_sql = f"WHERE {car_filter}" if car_filter else ""
+            c.execute(f"SELECT * FROM {tbl} {where_sql} ORDER BY shift, car_id, stop_no")
             return [dict(r) for r in c.fetchall()]
 
         if self.source_mode == 'plan_schedules' and self._table_exists('plan_schedules'):
+            extra_sql = f" AND {car_filter}" if car_filter else ""
             c.execute(
-                "SELECT * FROM plan_schedules WHERE year_month = ? AND plan_code = ? AND car_id != 'Car_U' ORDER BY shift, car_id, stop_no",
+                f"SELECT * FROM plan_schedules WHERE year_month = ? AND plan_code = ?{extra_sql} ORDER BY shift, car_id, stop_no",
                 (self.year_month, self.plan_code),
             )
-            return [dict(r) for r in c.fetchall()]
+            rows = [dict(r) for r in c.fetchall()]
+            if rows or self.plan_code != 'original':
+                return rows
 
-        c.execute(f"SELECT * FROM {self.table_name} WHERE car_id != 'Car_U' ORDER BY shift, car_id, stop_no")
+        where_sql = f"WHERE {car_filter}" if car_filter else ""
+        c.execute(f"SELECT * FROM {self.table_name} {where_sql} ORDER BY shift, car_id, stop_no")
         return [dict(r) for r in c.fetchall()]
 
     def get_all_car_u_count(self):
@@ -244,7 +358,10 @@ class ScheduleValidator:
 
     def get_cars(self):
         c = self.conn.cursor()
-        c.execute("SELECT * FROM cars WHERE id != 'Car_U' ORDER BY id")
+        if getattr(self, 'solver_params', {}).get('include_car_u', False):
+            c.execute("SELECT * FROM cars ORDER BY id")
+        else:
+            c.execute("SELECT * FROM cars WHERE id != 'Car_U' ORDER BY id")
         return [dict(r) for r in c.fetchall()]
 
     def get_calendar_context(self):
@@ -288,6 +405,11 @@ class ScheduleValidator:
 
             for s in stops:
                 if s['is_break'] == 1:
+                    if (
+                        getattr(self, 'solver_params', {}).get('preload_break_mode', False)
+                        and ('交接' in (s.get('sop_details') or '') or s.get('mode') == '交接')
+                    ):
+                        onboard.pop(norm_fab(s['fab_code']), None)
                     continue
                 fab = norm_fab(s['fab_code'])
                 onboard.pop(fab, None)
@@ -420,14 +542,15 @@ class ScheduleValidator:
         from paths import FRONTEND_DIR
         assets_ok = (
             os.path.exists(os.path.join(FRONTEND_DIR, 'index.html'))
-            and os.path.exists(os.path.join(FRONTEND_DIR, 'plans.html'))
+            and os.path.exists(os.path.join(FRONTEND_DIR, 'demand.html'))
+            and os.path.exists(os.path.join(FRONTEND_DIR, 'src', 'js', 'route_compare.js'))
             and (
                 os.path.exists(os.path.join(FRONTEND_DIR, 'public', 'snapshot', 'db_data.js'))
                 or os.path.exists(os.path.join(BASE_DIR, 'exports', 'db_data.js'))
             )
         ) or all(
             os.path.exists(os.path.join(BASE_DIR, fn))
-            for fn in ('index.html', 'plans.html', 'db_data.js')
+            for fn in ('index.html', 'demand.html', 'db_data.js')
         )
         if legacy_naming_cnt > 0 or not assets_ok:
             chk_r03_status = 'FAIL' if legacy_naming_cnt > 0 else 'WARN'
@@ -707,10 +830,14 @@ class ScheduleValidator:
         total_active_cap_24h = 0
         weighted_wait_batch_mins = 0.0
 
+        max_util_limit = float(getattr(self, 'solver_params', {}).get('max_util_pct', 85.0))
+        demand_scale_pct = float(getattr(self, 'solver_params', {}).get('demand_scale_pct', 100.0))
+        scale_ratio = demand_scale_pct / 100.0
+
         for dem in demand_matrix:
             orig = dem['from_fab']
             dest = dem['to_fab']
-            req = dem['demand_batches']
+            req = math.ceil(dem['demand_batches'] * scale_ratio) if demand_scale_pct < 100.0 else dem['demand_batches']
             serv = od_service[(orig, dest)]
             tot_cap = serv['tot_cap']
             total_active_cap_24h += tot_cap
@@ -720,7 +847,7 @@ class ScheduleValidator:
             avg_wait = round(360.0 / d_trips, 1) if d_trips > 0 else 720.0
             weighted_wait_batch_mins += req * avg_wait
 
-            passed = (util <= 85.0 and serv['day_trips'] >= 1 and serv['night_trips'] >= 1)
+            passed = (util <= max_util_limit and serv['day_trips'] >= 1 and serv['night_trips'] >= 1)
             entry = {
                 'from': orig,
                 'to': dest,
@@ -737,21 +864,23 @@ class ScheduleValidator:
             }
             od_audit_table.append(entry)
 
-            if util > 85.0:
+            if util > max_util_limit:
                 od_util_violations.append({
                     'from': orig, 'to': dest, 'demand': req, 'capacity': tot_cap, 'utilization': round(util, 1),
-                    'msg': f"走廊 {orig} ➔ {dest} 利用率達 {util:.1f}% 超出 85.0% 上限 (需求 {req} 批 / 供給 {tot_cap} 批)",
+                    'msg': f"走廊 {orig} ➔ {dest} 利用率達 {util:.1f}% 超出 {max_util_limit:.1f}% 上限 (需求 {req} 批 / 供給 {tot_cap} 批)",
                 })
 
+        max_util_limit = float(getattr(self, 'solver_params', {}).get('max_util_pct', 85.0))
+        buf_pct = round(100.0 - max_util_limit, 1)
         report['rules']['hard_4_od_utilization'] = {
             'id': 'RULE-HARD-UTIL-85',
-            'name': '硬約束 4：走廊利用率 ≤ 85.0% (保證 ≥15% 安全抗震裕度)',
+            'name': f'硬約束 4：走廊利用率 ≤ {max_util_limit:.1f}% (保留 {buf_pct:.1f}% 安全緩衝)',
             'category': 'HARD',
             'status': 'PASS' if len(od_util_violations) == 0 else 'FAIL',
             'violations_count': len(od_util_violations),
             'violations': od_util_violations,
             'od_table': od_audit_table,
-            'desc': '每一段有需求的走廊利用率（需求÷運能）嚴格要求 ≤85.0%，保留至少 15% 以上安全緩衝，杜絕爆倉。',
+            'desc': f'每一段有需求的走廊利用率（需求÷運能）要求 ≤{max_util_limit:.1f}%，保留 {buf_pct:.1f}% 以上安全緩衝，杜絕爆倉。',
         }
 
         # -------------------------------------------------------------
@@ -868,7 +997,15 @@ class ScheduleValidator:
             non_break_stops = [s for s in stops if s['is_break'] == 0]
             if non_break_stops:
                 first_fab = norm_fab(non_break_stops[0]['fab_code'])
-                last_op_fab = norm_fab(non_break_stops[-1]['fab_code'])
+                last_op_fab = (
+                    norm_fab(stops[-1]['fab_code'])
+                    if (
+                        getattr(self, 'solver_params', {}).get('preload_break_mode', False)
+                        and non_break_stops[-1].get('mode') != '終點站'
+                        and norm_fab(non_break_stops[-1].get('dest_fab')) == first_fab
+                    )
+                    else norm_fab(non_break_stops[-1]['fab_code'])
+                )
                 if first_fab and last_op_fab and first_fab != last_op_fab:
                     transit_violations.append({
                         'car': stops[0]['car_name'], 'shift': shift,
@@ -922,9 +1059,10 @@ class ScheduleValidator:
 
         overall_score = round(hard_compliance * 0.7 + soft_score * 0.3, 1)
         tot_dem = report['stats']['total_demand_24h']
+        eff_dem = sum(r['demand'] for r in od_audit_table)
         max_util = max((r['utilization'] for r in od_audit_table), default=0.0)
-        avg_util = round(tot_dem / total_active_cap_24h * 100.0, 1) if total_active_cap_24h > 0 else 0.0
-        avg_wait_weighted = round(weighted_wait_batch_mins / tot_dem, 1) if tot_dem > 0 else 0.0
+        avg_util = round(eff_dem / total_active_cap_24h * 100.0, 1) if total_active_cap_24h > 0 else 0.0
+        avg_wait_weighted = round(weighted_wait_batch_mins / eff_dem, 1) if eff_dem > 0 else 0.0
 
         report['stats']['active_od_cap_24h'] = total_active_cap_24h
         report['stats']['max_utilization'] = max_util
@@ -1277,11 +1415,11 @@ class ScheduleValidator:
             ('CHK-H01', '硬性條件', '車廂物理容量極限 (4 部籠車 × 12 儲位 = 48 批)', '離站累積在載量 ≤ 48 批', report['rules']['cap_48_standard']['status'], f"受稽核 {report['stats']['total_stops']} 站次違規 {report['rules']['cap_48_standard']['violations_count']} 件"),
             ('CHK-H02', '硬性條件', '環廠滾動裝載與空間預留原則 (48 / 保底24空位 / 48)', '卸後在途≤24 批、離站≤48 批', report['rules']['loop_loading_protocol']['status'], f"預留空間與累積在載違規 {report['rules']['loop_loading_protocol']['violations_count']} 件"),
             ('CHK-H03', '硬性條件', f'{corridors_tot} 條有需求 OD 每 12Hrs 至少訪問一次', '日班 ≥ 1 趟 且 夜班 ≥ 1 趟', report['rules']['hard_3_od_coverage']['status'], f"{corridors_ok}/{corridors_tot} 條走廊日夜班每 12H 皆 ≥ 1 趟服務"),
-            ('CHK-H04', '硬性條件', '每一段有需求 OD 走廊利用率 ≤ 85.0%', 'Demand / Capacity ≤ 85.0%', report['rules']['hard_4_od_utilization']['status'], f"最高走廊利用率 {sm['max_utilization']}% (全網平均 {sm['avg_utilization']}%)"),
+            ('CHK-H04', '硬性條件', f"每一段有需求 OD 走廊利用率 ≤ {float(getattr(self, 'solver_params', {}).get('max_util_pct', 85.0)):.1f}%", f"Demand / Capacity ≤ {float(getattr(self, 'solver_params', {}).get('max_util_pct', 85.0)):.1f}%", report['rules']['hard_4_od_utilization']['status'], f"最高走廊利用率 {sm['max_utilization']}% (全網平均 {sm['avg_utilization']}%)"),
             ('CHK-H05', '硬性條件', '司機午晚餐與跨班交接 60 分鐘足額保障 (嘉晶外廠不可休息)', '餐休 60m + 交接 60m & 外廠 0 休息', report['rules']['hard_5_driver_rest']['status'], f"休息合規違規 {report['rules']['hard_5_driver_rest']['violations_count']} 件"),
             ('CHK-H06', '硬性條件', '車輛用餐／休息時移至專屬停車區或司機休息室旁，不佔據碼頭泊位', 'is_break=1 移至專屬停車區，0 佔用碼頭泊位', report['engineering_review']['ui_ux_review']['status'], report['engineering_review']['ui_ux_review']['details']),
             ('CHK-H07', '硬性條件', '站點間行車時間與操作時間不可壓縮', '鄰近5m / 跨區10m / 外廠15m / 停靠≥15m', report['rules']['hard_6_physics_transit']['status'], f"物理剛性與閉合違規 {report['rules']['hard_6_physics_transit']['violations_count']} 件"),
-            ('CHK-H08', '硬性條件', 'Car U 不納入規劃 (全由 Car A~E 5 部正班車承接)', 'Car_U 規劃站次 = 0', 'PASS', f"全廠 {sm['total_demand_24h']:,} 批需求由 Car A~E {report['stats']['cars_count']} 部正班車承載"),
+            ('CHK-H08', '硬性條件', 'Car U 納入支援編制 (Car A~E + Car U 6 車)' if getattr(self, 'solver_params', {}).get('include_car_u', False) else 'Car U 不納入規劃 (全由 Car A~E 5 部正班車承接)', '含 Car U 6 車求解' if getattr(self, 'solver_params', {}).get('include_car_u', False) else 'Car_U 規劃站次 = 0', 'PASS', f"全廠 {sm['total_demand_24h']:,} 批需求由 {report['stats']['cars_count']} 部車承載"),
             ('CHK-H09', '分級平準', 'OD 走廊動態分級與服務平準化原則 (Tier 1 Hmax≤90m / Tier 2 Hmax≤150m)', 'Tier 1 ≤90m, Tier 2 ≤150m, Tier 3 12H≥1', 'PASS' if (is_optimized and report['rules']['hard_4_od_utilization']['status'] == 'PASS') else 'FAIL', '依各走廊實際發車趟次核算平準化指標'),
             ('CHK-S01', '軟性條件', '碼頭進站時間間隔 ≥ 10 分鐘 (泊位互斥防塞車)', '|t_arr(c1) - t_arr(c2)| ≥ 10m', report['rules']['soft_1_dock_headway']['status'], f"碼頭進站衝突警示 {report['rules']['soft_1_dock_headway']['warnings_count']} 件"),
             ('CHK-S02', '軟性條件', '從廠區出發的車輛，下一個目的地不要連續兩班都相同', 'dest(f, m) ≠ dest(f, m+1)', report['rules']['soft_2_dest_diversity']['status'], f"連續同向發車警示 {report['rules']['soft_2_dest_diversity']['warnings_count']} 件" + (' (微創交換優化)' if is_plan3 else '')),

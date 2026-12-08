@@ -15,6 +15,9 @@
   <script src="src/js/roster_and_trend.js"></script>
   <script src="src/js/quick_search.js"></script>
   <script src="src/js/anomaly_hub.js"></script>
+  <script src="src/js/route_compare.js"></script>
+  <script src="src/js/solver_params.js"></script>
+  <script src="src/js/stage_trace.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
@@ -164,7 +167,7 @@
   <div class="min-h-screen flex flex-col lg:flex-row">
 
     <!-- Left Navigation Sidebar (Antigravity-like 可收合側欄) -->
-    <aside id="appSidebar" class="w-full lg:w-60 lg:shrink-0 bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen z-40 transition-all duration-200 overflow-hidden">
+    <aside id="appSidebar" class="w-full lg:w-60 lg:max-w-[240px] lg:flex-none bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen z-40 transition-all duration-200 overflow-hidden">
       <div class="p-4 space-y-5 overflow-y-auto min-w-[240px]">
         <!-- Brand -->
         <div class="flex items-center justify-between gap-2 px-1">
@@ -229,10 +232,6 @@
         <!-- Secondary Reports & Tools -->
         <div class="pt-3 border-t border-slate-800/90 space-y-1">
           <div class="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">評估報告與系統</div>
-          <a href="plans.html" target="_blank" class="w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between text-emerald-300 hover:bg-emerald-500/10 transition-all">
-            <span class="flex items-center gap-2.5"><i class="fa-solid fa-code-compare w-4 text-center"></i>方案對比報告</span>
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
-          </a>
           <a href="spec.html" target="_blank" class="w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between text-cyan-300 hover:bg-cyan-500/10 transition-all">
             <span class="flex items-center gap-2.5"><i class="fa-solid fa-book-open w-4 text-center"></i>系統規格手冊</span>
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
@@ -265,7 +264,7 @@
     <div class="flex-1 min-w-0 flex flex-col">
 
       <!-- Single-Row Minimalist Top Bar (<= 56px) -->
-      <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 sticky top-0 z-30 px-4 lg:px-6 py-2 min-h-[56px] flex flex-wrap items-center justify-between gap-2">
+      <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 sticky top-0 z-40 px-4 lg:px-6 py-2 min-h-[56px] flex flex-wrap items-center justify-between gap-2">
         <!-- Left: Sidebar Toggle + Unified Month / Date / Audit -->
         <div class="flex items-center gap-2 text-xs flex-wrap">
           <button id="sidebarToggleBtn" onclick="toggleAppSidebar()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition flex items-center justify-center" title="收合／展開左側導覽欄 (Ctrl+B)" aria-label="切換左側導覽欄">
@@ -539,6 +538,9 @@
         </div>
       </div>
 
+      <!-- Old vs. New Car Route Side-by-Side Comparison -->
+      <div id="routeComparePanel"></div>
+
     </section>
 
     <!-- ========================================== -->
@@ -760,9 +762,9 @@
               <i class="fa-solid fa-clipboard-check"></i>
               <span>開啟獨立稽核報告</span>
             </a>
-            <a href="plans.html" target="_blank" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3.5 py-2 rounded-lg font-bold transition flex items-center gap-1.5 shadow">
+            <a href="/api/reports/audit_report" target="_blank" class="bg-slate-700 hover:bg-slate-600 text-rose-200 text-xs px-3.5 py-2 rounded-lg font-bold border border-rose-500/30 transition flex items-center gap-1.5 shadow">
               <i class="fa-solid fa-code-compare"></i>
-              <span>方案全景對比報告</span>
+              <span>開啟原基準稽核報告</span>
             </a>
             <button onclick="exportSummaryToCSV()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs px-3.5 py-2 rounded-lg font-semibold border border-slate-600 transition flex items-center gap-1.5">
               <i class="fa-solid fa-file-excel text-emerald-400"></i>
@@ -776,16 +778,16 @@
           <!-- Plan 1 Card -->
           <div onclick="setGlobalPlan('schedules')" id="summaryCardPlan1" class="cursor-pointer p-3.5 rounded-xl bg-slate-900/80 border border-rose-500/30 hover:border-rose-400 transition-all space-y-1.5">
             <div class="flex items-center justify-between">
-              <span class="font-bold text-white flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>原基準班表 (Baseline)</span>
-              <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-bold text-[10px]">49.4 / 100 🔴 FAILED</span>
+              <span class="font-bold text-white flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>原基準班表 (未優化前)</span>
+              <span id="sum-card-p1-score-badge" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-bold text-[10px]">-- / 100</span>
             </div>
             <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-300 font-mono pt-1">
-              <div>24H運能: <b class="text-white">5,952批</b> (物理額定)</div>
-              <div>最高利用率: <b class="text-rose-400">200.0%</b> (18條超標)</div>
-              <div>硬約束合規: <b class="text-rose-400">50.0% (3/6)</b></div>
-              <div>軟約束: <b class="text-rose-300">8衝突 / 21同向</b></div>
-              <div>無效Slack: <b class="text-rose-400">60 分鐘</b></div>
-              <div>加權等候: <b class="text-slate-200">74.1 分鐘</b></div>
+              <div>24H運能: <span id="sum-card-p1-cap"><b class="text-white">-- 批</b> (物理額定)</span></div>
+              <div>最高利用率: <span id="sum-card-p1-util"><b class="text-rose-400">--%</b></span></div>
+              <div>硬約束合規: <span id="sum-card-p1-hard"><b class="text-rose-400">--% (--/6)</b></span></div>
+              <div>軟約束: <span id="sum-card-p1-soft"><b class="text-rose-300">--衝突 / --同向</b></span></div>
+              <div>無效空檔: <span id="sum-card-p1-slack"><b class="text-rose-400">-- 分鐘</b></span></div>
+              <div>加權等候: <span id="sum-card-p1-wait"><b class="text-slate-200">-- 分鐘</b></span></div>
             </div>
             <div class="flex items-center justify-between pt-1 text-[10px] text-slate-400">
               <span>點擊切換此方案報表</span>
@@ -796,16 +798,16 @@
           <!-- Two-Stage Optimized Plan Card -->
           <div onclick="setGlobalPlan('schedules_plan3')" id="summaryCardPlan3" class="cursor-pointer p-3.5 rounded-xl bg-emerald-950/30 border-2 border-emerald-500 transition-all space-y-1.5 shadow-lg shadow-emerald-950/50">
             <div class="flex items-center justify-between">
-              <span class="font-bold text-emerald-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>兩階段最佳化方案 (Stage 1 + Stage 2 ★)</span>
-              <span id="sum-card-p3-score-badge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-extrabold text-[10px]">100.0 / 100 🟢 PASSED</span>
+              <span class="font-bold text-emerald-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>兩階段最佳化方案 (現況推薦 ★)</span>
+              <span id="sum-card-p3-score-badge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-extrabold text-[10px]">-- / 100</span>
             </div>
             <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-200 font-mono pt-1">
-              <div>24H運能: <b class="text-emerald-400">7,488批</b> (Stage 1 空間配額)</div>
-              <div>最高利用率: <span id="sum-card-p3-util"><b class="text-emerald-400">84.7% ≤ 85%</b> (平均76.7%)</span></div>
-              <div>硬約束合規: <b class="text-emerald-400">100.0% (6/6)</b></div>
-              <div>軟約束: <span id="sum-card-p3-soft"><b class="text-emerald-400">0衝突 / 0同向 (Stage 2 防撞)</b></span></div>
-              <div>無效Slack: <b class="text-emerald-400">0 分鐘</b></div>
-              <div>加權等候: <b class="text-emerald-300">75.7 分鐘</b></div>
+              <div>24H運能: <span id="sum-card-p3-cap"><b class="text-emerald-400">-- 批</b> (空間配額優化)</span></div>
+              <div>最高利用率: <span id="sum-card-p3-util"><b class="text-emerald-400">--%</b></span></div>
+              <div>硬約束合規: <span id="sum-card-p3-hard"><b class="text-emerald-400">--% (--/6)</b></span></div>
+              <div>軟約束: <span id="sum-card-p3-soft"><b class="text-emerald-400">--衝突 / --同向</b></span></div>
+              <div>無效空檔: <span id="sum-card-p3-slack"><b class="text-emerald-400">-- 分鐘</b></span></div>
+              <div>加權等候: <span id="sum-card-p3-wait"><b class="text-emerald-300">-- 分鐘</b></span></div>
             </div>
             <div class="flex items-center justify-between pt-1 text-[10px] text-emerald-300 font-semibold">
               <span>★ 目前預設啟用之兩階段最佳化方案</span>
@@ -817,6 +819,9 @@
 
       <!-- Anomaly Center (Batch 3: 集中異常清單與建議處置) -->
       <div id="anomalyCenterPanel"></div>
+
+      <!-- Stage-by-Stage Optimization Trace (Stage 0 -> 1A -> 1B -> 2 -> 3) -->
+      <div id="stageTracePanel"></div>
 
       <!-- The Core Summary Table (Requirement #3) -->
       <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-xl">
@@ -834,7 +839,7 @@
                 <th class="py-3.5 px-4">工廠代號 / 廠區</th>
                 <th class="py-3.5 px-4 text-center">🎯 被訪問次數<br><span class="text-[10px] text-slate-500 font-normal">(車輛停靠總次數)</span></th>
                 <th class="py-3.5 px-4 text-center">🚀 出發/發車次數<br><span class="text-[10px] text-slate-500 font-normal">(裝載啟程趟數)</span></th>
-                <th class="py-3.5 px-4 text-center">🤝 會診/互聯次數<br><span class="text-[10px] text-slate-500 font-normal">(跨廠 OD 專線班次)</span></th>
+                <th class="py-3.5 px-4 text-center">🤝 跨廠直達班次<br><span class="text-[10px] text-slate-500 font-normal">(專線往返班數)</span></th>
                 <th class="py-3.5 px-4 text-center font-mono">⏱️ 平均等候時間<br><span class="text-[10px] text-slate-500 font-normal">(平均班距 / 預期等候)</span></th>
                 <th class="py-3.5 px-4 text-center font-mono">等候時間區間<br><span class="text-[10px] text-slate-500 font-normal">(最短 ~ 最長)</span></th>
                 <th class="py-3.5 px-4 text-center font-mono">📦 總承載運能<br><span class="text-[10px] text-slate-500 font-normal">(批次 Batches)</span></th>
@@ -897,7 +902,7 @@
                 </span>
               </div>
               <p class="text-xs text-slate-400 mt-1">
-                串聯司機每日班表 (<code class="text-cyan-300 font-mono">driver_roster</code>)，動態納入 <b>Car U 備援車運能</b>，即時評估當日/當班車隊缺勤與路線 Overloading 斷料風險。
+                串聯司機每日班表 (<span class="text-cyan-300 font-semibold">司機排班明細</span>)，動態納入 <b>Car U 備援車運能</b>，即時評估當日/當班車隊缺勤與路線超載斷料風險。
               </p>
             </div>
           </div>
@@ -1273,7 +1278,7 @@
               \( V_f = \sum_{s \in \mathcal{S}} \mathbb{I}(\text{fab}(s) = f \land \text{is\_break}(s) = 0) \)
             </div>
             <p class="text-slate-400 leading-relaxed">
-              <strong>會診/互聯次數（$C_f$）</strong>：該廠與跨廠建立直達 OD 專線之班次總數：
+              <strong>跨廠直達班次（$C_f$）</strong>：該廠與其他廠區建立直達專線之班次總數：
             </p>
             <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center font-mono text-white my-1">
               \( C_f = \sum_{s \in \mathcal{S}} \mathbb{I}((\text{orig}(s) = f \lor \text{dest}(s) = f) \land \text{is\_break}=0) \)
@@ -1538,6 +1543,8 @@
       
     <!-- Demand Dashboard Container -->
     <div id="demand-view-container" class="space-y-6">
+      <!-- 求解參數設定卡 -->
+      <div id="solverParamsMount"></div>
       <!-- 線上需求矩陣編輯器 (M3) -->
       <div id="onlineDemandEditorContainer"></div>
 
@@ -2552,9 +2559,14 @@
     }
 
     function getPlanDisplayName(tbl = currentPlanTable) {
-      if (tbl === 'schedules') return '原方案 (Baseline - 49.4分 FAILED)';
-      if (tbl === 'schedules_plan2') return '方案二 (CP-SAT重構 - 97.6分 WARNING)';
-      return '方案三 (終極滿分班表 - 100.0分 PASSED ★)';
+      const cmp = window.LATEST_PLAN_COMPARISON || {};
+      if (tbl === 'schedules') {
+        const sc = cmp.original && cmp.original.score !== undefined ? `${cmp.original.score}分` : '--分';
+        return `原基準班表 (${sc})`;
+      }
+      if (tbl === 'schedules_plan2') return '方案二 (初階優化)';
+      const p3sc = cmp.plan3 && cmp.plan3.score !== undefined ? `${cmp.plan3.score}分` : '--分';
+      return `兩階段最佳化方案 (${p3sc} ★)`;
     }
 
     function syncContextDateVisibility() {
@@ -2630,10 +2642,14 @@
       // Update Tab 5 Plan Cards & Badge
       const badge = document.getElementById('activePlanBadge');
       if (badge) {
-        const p3sc = (window.LATEST_RECOMPUTE_RESULT && window.LATEST_RECOMPUTE_RESULT.summary && window.LATEST_RECOMPUTE_RESULT.summary.plan3) ? window.LATEST_RECOMPUTE_RESULT.summary.plan3.score : 100.0;
+        const cmp = window.LATEST_PLAN_COMPARISON || {};
+        const p1sc = (cmp.original && cmp.original.score !== undefined) ? `${cmp.original.score}分` : '--分';
+        const p3sc = (cmp.plan3 && cmp.plan3.score !== undefined)
+          ? cmp.plan3.score
+          : ((window.LATEST_RECOMPUTE_RESULT && window.LATEST_RECOMPUTE_RESULT.summary && window.LATEST_RECOMPUTE_RESULT.summary.plan3) ? window.LATEST_RECOMPUTE_RESULT.summary.plan3.score : '--');
         if (planTable === 'schedules') {
           badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono';
-          badge.innerText = '目前檢視：原基準班表 (49.4分 🔴 FAILED)';
+          badge.innerText = `目前檢視：原基準班表 (${p1sc} 🔴 FAILED)`;
         } else if (planTable === 'actual') {
           if (actualOpsBaseTable === 'schedules') {
             badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-500/20 text-rose-300 border border-purple-500/40 font-mono animate-pulse';
@@ -2917,6 +2933,7 @@
       if (typeof renderCarSchedules === 'function') renderCarSchedules();
       if (typeof renderFabAnalysis === 'function') renderFabAnalysis();
       if (typeof renderSummaryReport === 'function') renderSummaryReport();
+      if (typeof syncPlanComparisonCards === 'function') syncPlanComparisonCards(ym);
       if (typeof renderODMatrix === 'function') renderODMatrix();
       if (typeof renderDriverRosterView === 'function') renderDriverRosterView();
       if (typeof updateTab1DriverWidget === 'function') updateTab1DriverWidget();
@@ -2951,15 +2968,15 @@
       if (!aside) return;
       if (collapsed) {
         aside.classList.add('hidden', 'lg:block', 'lg:w-0', 'lg:border-r-0', 'lg:opacity-0', 'lg:pointer-events-none');
-        aside.classList.remove('lg:w-60', 'lg:border-r');
+        aside.classList.remove('flex', 'lg:w-60', 'lg:max-w-[240px]', 'lg:border-r', 'w-full');
         if (main) {
           main.classList.remove('max-w-7xl');
           main.classList.add('max-w-[1600px]');
         }
         if (btn) btn.classList.add('text-cyan-300', 'border-cyan-500/50');
       } else {
-        aside.classList.remove('hidden', 'lg:w-0', 'lg:border-r-0', 'lg:opacity-0', 'lg:pointer-events-none');
-        aside.classList.add('lg:w-60', 'lg:border-r');
+        aside.classList.remove('hidden', 'lg:block', 'lg:w-0', 'lg:border-r-0', 'lg:opacity-0', 'lg:pointer-events-none');
+        aside.classList.add('flex', 'w-full', 'lg:w-60', 'lg:max-w-[240px]', 'lg:border-r');
         if (main) {
           main.classList.remove('max-w-[1600px]');
           main.classList.add('max-w-7xl');
@@ -2968,6 +2985,58 @@
       }
       setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
     }
+
+    async function syncPlanComparisonCards(ym) {
+      const targetYm = ym || (window.LogisticsMonthCtx && window.LogisticsMonthCtx.state.activeMonth) || '';
+      if (!targetYm) return;
+      try {
+        const resp = await apiFetch(`/api/plan_comparison?month=${encodeURIComponent(targetYm)}`, { cache: 'no-store' });
+        if (!resp.ok) return;
+        const cmp = await resp.json();
+        window.LATEST_PLAN_COMPARISON = cmp;
+        const p1 = cmp.original || {};
+        const p3 = cmp.plan3 || {};
+
+        const setEl = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+
+        const p1Badge = document.getElementById('sum-card-p1-score-badge');
+        if (p1Badge && p1.score !== undefined) {
+          const p1Pass = Number(p1.hard_pass_count) >= 6;
+          p1Badge.className = `px-2 py-0.5 rounded font-mono font-bold text-[10px] ${p1Pass ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`;
+          p1Badge.textContent = `${p1.score} / 100 ${p1Pass ? '🟢 PASSED' : '🔴 FAILED'}`;
+        }
+        setEl('sum-card-p1-cap', `<b class="text-white">${Number(p1.active_od_cap_24h || 0).toLocaleString()}批</b> (物理額定)`);
+        setEl('sum-card-p1-util', `<b class="text-rose-400">${p1.max_utilization ?? '--'}%</b> (${p1.over85_count ?? 0}條超標)`);
+        setEl('sum-card-p1-hard', `<b class="text-rose-400">${p1.hard_compliance_rate ?? '--'}% (${p1.hard_pass_count ?? 0}/${p1.hard_total_count ?? 6})</b>`);
+        setEl('sum-card-p1-soft', `<b class="text-rose-300">${p1.berth_conflicts ?? 0}衝突 / ${p1.consecutive_same_dir ?? 0}同向</b>`);
+        setEl('sum-card-p1-slack', `<b class="text-rose-400">${p1.total_slack_mins ?? 0} 分鐘</b>`);
+        setEl('sum-card-p1-wait', `<b class="text-slate-200">${p1.weighted_avg_wait_mins ?? '--'} 分鐘</b>`);
+
+        const p3Badge = document.getElementById('sum-card-p3-score-badge');
+        if (p3Badge && p3.score !== undefined) {
+          const p3Pass = Number(p3.hard_pass_count) >= 6;
+          const p3BadgeTxt = Number(p3.score) >= 100 ? '🟢 PASSED' : (p3Pass ? '🟢 PASSED' : '🟡 WARNING');
+          p3Badge.className = `px-2 py-0.5 rounded font-mono font-extrabold text-[10px] ${p3Pass ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`;
+          p3Badge.textContent = `${p3.score} / 100 ${p3BadgeTxt}`;
+        }
+        setEl('sum-card-p3-cap', `<b class="text-emerald-400">${Number(p3.active_od_cap_24h || 0).toLocaleString()}批</b> (空間配額優化)`);
+        setEl('sum-card-p3-util', `<b class="${Number(p3.max_utilization) > 85 ? 'text-amber-400' : 'text-emerald-400'}">${p3.max_utilization ?? '--'}% ≤ 85%</b> (平均${p3.avg_utilization ?? '--'}%)`);
+        setEl('sum-card-p3-hard', `<b class="text-emerald-400">${p3.hard_compliance_rate ?? '--'}% (${p3.hard_pass_count ?? 0}/${p3.hard_total_count ?? 6})</b>`);
+        setEl('sum-card-p3-soft', `<b class="text-emerald-400">${p3.berth_conflicts ?? 0}衝突 / ${p3.consecutive_same_dir ?? 0}同向 (泊位防撞微調)</b>`);
+        setEl('sum-card-p3-slack', `<b class="text-emerald-400">${p3.total_slack_mins ?? 0} 分鐘</b>`);
+        setEl('sum-card-p3-wait', `<b class="text-emerald-300">${p3.weighted_avg_wait_mins ?? '--'} 分鐘</b>`);
+      } catch (_e) { /* ignore offline */ }
+    }
+
+    window.addEventListener('beforeunload', (e) => {
+      const dirty = (window.LogisticsDemandEditor && typeof window.LogisticsDemandEditor.getDirtyCount === 'function')
+        ? window.LogisticsDemandEditor.getDirtyCount()
+        : 0;
+      if (dirty > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     function toggleAppSidebar() {
       const next = localStorage.getItem('logistics_sidebar_collapsed') !== '1';
@@ -7635,11 +7704,12 @@
         <button onclick="LogisticsImportWizard.close()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="flex items-center gap-2">
-        <button id="wizardTabDemand" onclick="LogisticsImportWizard.setKind('demand')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 text-white">📦 運輸需求矩陣 (.xlsx)</button>
+        <button id="wizardTabDemand" onclick="LogisticsImportWizard.setKind('demand')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 text-white">📦 運輸需求矩陣 (.xlsx / .csv)</button>
         <button id="wizardTabRoster" onclick="LogisticsImportWizard.setKind('roster')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">🧑‍✈️ 司機排班表 (.xlsx / .csv)</button>
       </div>
       <div class="p-4 rounded-xl bg-slate-900 border border-slate-700 space-y-2.5 text-xs">
-        <div class="font-bold text-slate-200">Step 1：選擇上傳檔案（自動辨識 7×7 需求表、6×6 委工表，或司機排班表）</div>
+        <div class="font-bold text-slate-200">Step 1：選擇上傳檔案（自動辨識 7×7 全廠往返矩陣、6×6 單向委工表，或司機排班表）</div>
+        <div id="wizardFormatHelpBox" class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-[11px] text-slate-300 leading-relaxed"></div>
         <input id="wizardDemandFileInput" type="file" accept=".xlsx,.csv" class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold cursor-pointer">
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800 text-[11px] text-slate-400">
           <span>不確定欄位格式？可先下載範本對照：</span>

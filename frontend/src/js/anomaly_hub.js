@@ -198,6 +198,9 @@
       } catch (_e) { /* ignore */ }
     }
 
+    const sevOrder = { high: 0, warn: 1, soft: 2 };
+    anomalies.sort((a, b) => (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9));
+
     const highCnt = anomalies.filter(a => a.severity === 'high').length;
     const warnCnt = anomalies.filter(a => a.severity === 'warn').length;
     const softCnt = anomalies.filter(a => a.severity === 'soft').length;
@@ -254,11 +257,13 @@
     if (type === 'date' && val) {
       if (global.LogisticsMonthCtx) global.LogisticsMonthCtx.setDate(val);
       if (typeof global.switchTab === 'function') global.switchTab('tab-roster');
+      global.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (type === 'fab' && val) {
       if (typeof global.selectFab === 'function') global.selectFab(val);
       if (typeof global.switchTab === 'function') global.switchTab('tab-fabs');
     } else if (type === 'demand') {
       if (typeof global.switchTab === 'function') global.switchTab('tab-demand');
+      global.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 

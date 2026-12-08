@@ -293,6 +293,21 @@
 
   async function setMonth(ym, dateOverride) {
     if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return;
+    if (state.initialized && state.activeMonth && ym !== state.activeMonth) {
+      const dirty = (global.LogisticsDemandEditor && typeof global.LogisticsDemandEditor.getDirtyCount === 'function')
+        ? global.LogisticsDemandEditor.getDirtyCount()
+        : 0;
+      if (dirty > 0) {
+        const ok = global.confirm(
+          `目前 ${state.activeMonth} 的需求矩陣尚有 ${dirty} 處未儲存修改，切換至 ${ym} 將會遺失這些未儲存內容。\n\n確定要放棄修改並切換月份嗎？`
+        );
+        if (!ok) {
+          const monthSel = document.getElementById('globalMonthSelect');
+          if (monthSel) monthSel.value = state.activeMonth;
+          return;
+        }
+      }
+    }
     state.activeMonth = ym;
     const dates = getMonthDates(ym);
     if (dateOverride && dates.includes(dateOverride)) {
