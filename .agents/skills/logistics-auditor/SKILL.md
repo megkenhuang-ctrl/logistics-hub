@@ -25,18 +25,16 @@ description: >-
    - **合規警示與狀態識別**：連續執勤 $\ge 7$ 天觸發一例一休黃燈預警（如 `2026-12` 黃朝裕連七）；識別 `無司機` 格位與 `planned_suspend`（計畫暫停運送）區間並試算每日實際缺車風險。
 
 ### 閘門 2：排程方案與月度實務稽核（Schedule & Ops Audit）
-1. **實體排程檢驗**：對目標方案呼叫 `validator.py`（`ScheduleValidator.audit()`），驗證全部 **6 大硬約束**（48 批上限、2-Hop 預留 24 批、每 12H 全走廊覆蓋、利用率 $\le 85.0\%$、60m 休息移專屬停車區與外廠 0 休息、行車時間剛性）與 **2 大軟約束**（泊位間隔 $\ge 10\text{m}$、出發目的地多樣性）。
-2. **月度雙口徑實務壓力測試**：疊加該月真實 `driver_roster` 與 `daily_ops_calendar`，同時輸出：
-   - **正常營運日口徑**：排除 `planned_suspend` 日後之需求達標率、最低單日運能與須啟動 Car U 日期清單。
-   - **全月總覽口徑**：所有曆日統計與稽核快照，寫入 `audit_snapshots` 持久化保存。
+1. **實體排程檢驗（Anti-Goodhart 雙重指標）**：對目標方案呼叫 `validator.py`（`ScheduleValidator.audit()`），驗證全部 **6 大硬約束**與 **2 大軟約束**；**嚴禁僅憑 `overall_score = 100.0` 放行**，必須同時檢核真實 24H 時間軸指標（`real_avg_wait_mins`、跨午夜校正之 `avg_ride_mins`、總待運時間 `total_lead_time_mins`、`weighted_max_gap_mins` 與 `fleet_blackout_mins`）。
+2. **微觀時刻抽查與降載單調性**：演算法或 `demand_scale_pct` 調整後，須抽出代表性小走廊（如 `8E→8F`、`8E→嘉晶創新`）核對真實 24H 發車時刻；若發生「負載調降但真實總待運時間反增」或全隊單次無車空窗 $>120\text{m}$，須觸發 **VETO** 或黃燈退回重調。
+3. **月度雙口徑實務壓力測試**：疊加該月真實 `driver_roster` 與 `daily_ops_calendar`，輸出「正常營運日口徑（排除 `planned_suspend`）」與「全月總覽口徑」，寫入 `audit_snapshots` 持久化保存。
 
 ### 閘門 3：工程與發行品質閘門（Release Gate — 具獨立否決權）
-1. **連動規範審查**：嚴格執行 `.agent/rules/code_security_ui_review.md` 之 `CHK-R01`（命名與跨檔同步）、`CHK-R02`（SQL `?` 參數化、`ALLOWED_TABLES` 白名單、防 Path Traversal 與 XSS）與 `CHK-R03`（雙模切換與標籤語意）。
-2. **零硬編碼回歸掃描**：確認程式碼與前端無殘留寫死之單月條件（`2026-11`、`<= 30`、`202611` 靜態檔名），跨月操作完全隔離無交叉污染。
+1. **連動規範審查**：嚴格執行 `.agent/rules/code_security_ui_review.md` 之 `CHK-R01`（AST 語法、同作用域重複函式偵測、標準命名與跨檔同步）、`CHK-R02`（SQL `?` 參數化、`ALLOWED_TABLES`、防 Path Traversal 與 XSS）與 `CHK-R03`（雙模切換與標籤語意）。
+2. **零硬編碼與 Diff 審查**：禁止寫死單月條件（含 `f"{2026}-{11:02d}"` 拆字拼裝與 `<= 30`）；核心引擎修改超過 50 行時，Commit 前必做完整 `git diff` 逐段複核。
 3. **數值回歸、API 契約與瀏覽器實測**：
    - `2026-11` 基準月數值必須 100% 一致（原基準 `5,952 批`、兩階段最佳化方案 `100.0 分`、全月平均運能 `5,883.2 批`）。
-   - 實跑目標 REST API 與實際瀏覽器全分頁互動檢查：驗證各分頁 DOM **零 `NaN` / `undefined`**、所有多月份前端 `fetch` 必帶 `month=` 參數、且前後端 JSON 鍵名完全對齊，嚴禁只用靜態文字比對替代測試。
-   - 未通過硬性限制式之月度方案僅能標記為 `draft`，**禁止發布為 `published`**。
+   - 實跑目標 REST API 與實際瀏覽器全分頁互動檢查：驗證各分頁 DOM **零 `NaN` / `undefined`**、所有多月份前端 `fetch` 必帶 `month=` 參數；未通過硬性限制式之方案僅能標記為 `draft`，**禁止發布為 `published`**。
 
 ---
 

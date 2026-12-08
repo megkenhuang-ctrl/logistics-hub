@@ -256,11 +256,14 @@ class ScheduleValidator:
         )
         has_plan_sched = self._table_exists('plan_schedules')
 
-        _legacy_base_ym = f"{2026}-{11:02d}"
+        _legacy_base_ym = None
+        if self._table_exists('monthly_plans'):
+            r_min = self.conn.execute("SELECT MIN(year_month) AS ym FROM monthly_plans").fetchone()
+            _legacy_base_ym = r_min['ym'] if r_min and r_min['ym'] else None
         if plan_code is not None or year_month is not None:
             if has_plan_sched:
                 self.source_mode = 'plan_schedules'
-            elif self.year_month in (None, _legacy_base_ym):
+            elif self.year_month is None or self.year_month == _legacy_base_ym:
                 self.source_mode = 'legacy_table'
             else:
                 self.source_mode = 'plan_schedules'
@@ -272,7 +275,7 @@ class ScheduleValidator:
         else:
             self.strict_loop = (
                 self.source_mode == 'plan_schedules'
-                or (self.year_month is not None and self.year_month != _legacy_base_ym)
+                or (_legacy_base_ym is not None and self.year_month is not None and self.year_month != _legacy_base_ym)
             )
 
     def close(self):
@@ -464,23 +467,48 @@ class ScheduleValidator:
             )
 
         ast_errors = []
+        dup_funcs = []
+        obfuscated_ym_hits = []
         core_files = [
             'actual_operations_engine.py',
+            'dynamic_scheduler.py',
+            'server.py',
             'validator.py',
             'migrate_multi_month.py',
             'init_db.py',
         ]
+        obf_ym_re = re.compile(r'f["\']\{20\d\d\}-\{\d+:02d\}["\']')
         for fname in core_files:
             fpath = os.path.join(BASE_DIR, fname)
             if os.path.exists(fpath):
                 try:
                     with open(fpath, 'r', encoding='utf-8') as f:
-                        ast.parse(f.read(), filename=fname)
+                        src_txt = f.read()
+                    tree = ast.parse(src_txt, filename=fname)
+                    for node in ast.walk(tree):
+                        for attr in ('body', 'orelse', 'finalbody'):
+                            stmts = getattr(node, attr, None)
+                            if isinstance(stmts, list):
+                                seen_fn = {}
+                                for st in stmts:
+                                    if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                                        if st.name in seen_fn:
+                                            dup_funcs.append(f"{fname}:{st.lineno}({st.name})")
+                                        else:
+                                            seen_fn[st.name] = st.lineno
+                    for m in obf_ym_re.finditer(src_txt):
+                        ln = src_txt[:m.start()].count('\n') + 1
+                        obfuscated_ym_hits.append(f"{fname}:{ln}")
                 except SyntaxError as se:
                     ast_errors.append(f"{fname}:{se.lineno}")
 
         legacy_naming_cnt = legacy_sched_cnt + legacy_fab_cnt
-        code_review_pass = (legacy_naming_cnt == 0 and len(ast_errors) == 0)
+        code_review_pass = (
+            legacy_naming_cnt == 0
+            and len(ast_errors) == 0
+            and len(dup_funcs) == 0
+            and len(obfuscated_ym_hits) == 0
+        )
         chk_r01_status = 'PASS' if code_review_pass else 'FAIL'
 
         # CHK-R02: Genuine source & secret inspection
@@ -565,7 +593,10 @@ class ScheduleValidator:
                 'name': 'Code Review (程式碼品質、標準命名與資料同步審查)',
                 'status': chk_r01_status,
                 'desc': '驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。',
-                'details': f"廠區標準命名違規: {legacy_naming_cnt} 件 ｜ AST 語法錯誤: {len(ast_errors)} 件",
+                'details': (
+                    f"廠區標準命名違規: {legacy_naming_cnt} 件 ｜ AST 語法錯誤: {len(ast_errors)} 件 ｜ "
+                    f"重複函式: {len(dup_funcs)} 件 ｜ 偽裝寫死月份: {len(obfuscated_ym_hits)} 件"
+                ),
             },
             'security_review': {
                 'id': 'CHK-R02',
@@ -776,12 +807,25 @@ class ScheduleValidator:
         }
 
         # -------------------------------------------------------------
-        # 規則 5 (硬約束)：每一段有需求的 OD，每 12hrs 至少訪問一次
+        # 規則 5 (硬約束)：每一段有需求的 OD，每 12hrs 至少訪問一次 + 真實 24H 待運指標計算
         # -------------------------------------------------------------
-        od_service = defaultdict(lambda: {'day_trips': 0, 'night_trips': 0, 'day_cap': 0, 'night_cap': 0, 'tot_cap': 0, 'dep_mins_day': []})
+        od_service = defaultdict(lambda: {
+            'day_trips': 0, 'night_trips': 0, 'day_cap': 0, 'night_cap': 0, 'tot_cap': 0,
+            'dep_mins_day': [], 'dep_phases_24h': [],
+        })
+        all_fleet_phases = []
+
+        def _norm_shift_min(raw_min, shift_name):
+            m = int(raw_min)
+            if shift_name == 'night' and m < 455:
+                m += 1440
+            return m
 
         for s in schedules:
             if s['is_break'] == 0 and s['capacity_batches'] > 0:
+                dep_abs = _norm_shift_min(s['dep_min'], s['shift'])
+                phase_24h = (dep_abs - 455) % 1440
+                all_fleet_phases.append(phase_24h)
                 pairs = parse_od_pairs(s)
                 for (f_c, t_c, b) in pairs:
                     if s['shift'] == 'day':
@@ -791,7 +835,49 @@ class ScheduleValidator:
                     else:
                         od_service[(f_c, t_c)]['night_trips'] += 1
                         od_service[(f_c, t_c)]['night_cap'] += b
+                    od_service[(f_c, t_c)]['dep_phases_24h'].append(phase_24h)
                     od_service[(f_c, t_c)]['tot_cap'] += b
+
+        # 精算各 OD 跨午夜安全實際在車時間 (In-Vehicle Ride Time)
+        od_ride_stats = defaultdict(lambda: {'weighted_mins': 0.0, 'batches': 0})
+        by_car_shift_stops = defaultdict(list)
+        for s in schedules:
+            by_car_shift_stops[(s['car_id'], s['shift'])].append(s)
+        for (_cid, sh), stops_seq in by_car_shift_stops.items():
+            stops_seq.sort(key=lambda x: x['stop_no'])
+            active_cargo = []  # list of (orig, dest, batches, dep_abs)
+            prev_abs = 455 if sh == 'day' else 1175
+            for s in stops_seq:
+                arr_abs = _norm_shift_min(s['arr_min'], sh)
+                if arr_abs < prev_abs:
+                    arr_abs += 1440
+                dep_abs = _norm_shift_min(s['dep_min'], sh)
+                if dep_abs < arr_abs:
+                    dep_abs += 1440
+                prev_abs = dep_abs
+
+                cur_fab = norm_fab(s['fab_code'])
+                if s['is_break'] == 0 and cur_fab:
+                    kept = []
+                    for (c_o, c_d, c_b, c_dep) in active_cargo:
+                        if c_d == cur_fab:
+                            ride = max(0, arr_abs - c_dep)
+                            od_ride_stats[(c_o, c_d)]['weighted_mins'] += c_b * ride
+                            od_ride_stats[(c_o, c_d)]['batches'] += c_b
+                        else:
+                            kept.append((c_o, c_d, c_b, c_dep))
+                    active_cargo = kept
+
+                if s['is_break'] == 0 and s['capacity_batches'] > 0:
+                    for (f_c, t_c, b) in parse_od_pairs(s):
+                        active_cargo.append((f_c, t_c, b, dep_abs))
+
+        fleet_blackout_mins = 1440
+        if all_fleet_phases:
+            sorted_fleet = sorted(all_fleet_phases)
+            fleet_gaps = [sorted_fleet[i + 1] - sorted_fleet[i] for i in range(len(sorted_fleet) - 1)]
+            fleet_gaps.append(1440 - sorted_fleet[-1] + sorted_fleet[0])
+            fleet_blackout_mins = max(fleet_gaps)
 
         od_coverage_violations = []
         corridor_count = len(demand_matrix)
@@ -829,6 +915,9 @@ class ScheduleValidator:
         od_audit_table = []
         total_active_cap_24h = 0
         weighted_wait_batch_mins = 0.0
+        weighted_real_wait_batch_mins = 0.0
+        weighted_ride_batch_mins = 0.0
+        weighted_max_gap_batch_mins = 0.0
 
         max_util_limit = float(getattr(self, 'solver_params', {}).get('max_util_pct', 85.0))
         demand_scale_pct = float(getattr(self, 'solver_params', {}).get('demand_scale_pct', 100.0))
@@ -847,6 +936,21 @@ class ScheduleValidator:
             avg_wait = round(360.0 / d_trips, 1) if d_trips > 0 else 720.0
             weighted_wait_batch_mins += req * avg_wait
 
+            phases = sorted(serv['dep_phases_24h'])
+            if phases:
+                od_gaps = [phases[i + 1] - phases[i] for i in range(len(phases) - 1)]
+                od_gaps.append(1440 - phases[-1] + phases[0])
+                real_wait = round(sum(g * g for g in od_gaps) / 2880.0, 1)
+                max_gap = max(od_gaps)
+            else:
+                real_wait = 720.0
+                max_gap = 1440
+            r_stat = od_ride_stats[(orig, dest)]
+            avg_ride = round(r_stat['weighted_mins'] / r_stat['batches'], 1) if r_stat['batches'] > 0 else 0.0
+            weighted_real_wait_batch_mins += req * real_wait
+            weighted_ride_batch_mins += req * avg_ride
+            weighted_max_gap_batch_mins += req * max_gap
+
             passed = (util <= max_util_limit and serv['day_trips'] >= 1 and serv['night_trips'] >= 1)
             entry = {
                 'from': orig,
@@ -860,6 +964,10 @@ class ScheduleValidator:
                 'capacity': tot_cap,
                 'utilization': round(util, 1),
                 'avg_wait_mins': avg_wait,
+                'real_avg_wait_mins': real_wait,
+                'avg_ride_mins': avg_ride,
+                'total_lead_mins': round(real_wait + avg_ride, 1),
+                'max_gap_mins': max_gap,
                 'status': 'PASS' if passed else 'FAIL',
             }
             od_audit_table.append(entry)
@@ -1063,6 +1171,10 @@ class ScheduleValidator:
         max_util = max((r['utilization'] for r in od_audit_table), default=0.0)
         avg_util = round(eff_dem / total_active_cap_24h * 100.0, 1) if total_active_cap_24h > 0 else 0.0
         avg_wait_weighted = round(weighted_wait_batch_mins / eff_dem, 1) if eff_dem > 0 else 0.0
+        real_wait_weighted = round(weighted_real_wait_batch_mins / eff_dem, 1) if eff_dem > 0 else 0.0
+        ride_weighted = round(weighted_ride_batch_mins / eff_dem, 1) if eff_dem > 0 else 0.0
+        total_lead_weighted = round(real_wait_weighted + ride_weighted, 1)
+        max_gap_weighted = round(weighted_max_gap_batch_mins / eff_dem, 1) if eff_dem > 0 else 0.0
 
         report['stats']['active_od_cap_24h'] = total_active_cap_24h
         report['stats']['max_utilization'] = max_util
@@ -1070,6 +1182,11 @@ class ScheduleValidator:
         report['stats']['total_slack_mins'] = total_slack_mins
         report['stats']['weighted_wait_batch_mins'] = int(round(weighted_wait_batch_mins))
         report['stats']['weighted_avg_wait_mins'] = avg_wait_weighted
+        report['stats']['weighted_real_avg_wait_mins'] = real_wait_weighted
+        report['stats']['weighted_avg_ride_mins'] = ride_weighted
+        report['stats']['weighted_total_lead_mins'] = total_lead_weighted
+        report['stats']['weighted_max_gap_mins'] = max_gap_weighted
+        report['stats']['fleet_blackout_mins'] = fleet_blackout_mins
 
         report['engineering_review'] = self._run_engineering_review(schedules)
 
@@ -1092,6 +1209,11 @@ class ScheduleValidator:
             'total_slack_mins': total_slack_mins,
             'weighted_wait_batch_mins': int(round(weighted_wait_batch_mins)),
             'weighted_avg_wait_mins': avg_wait_weighted,
+            'real_avg_wait_mins': real_wait_weighted,
+            'avg_ride_mins': ride_weighted,
+            'total_lead_time_mins': total_lead_weighted,
+            'weighted_max_gap_mins': max_gap_weighted,
+            'fleet_blackout_mins': fleet_blackout_mins,
         }
 
         return report
@@ -1118,7 +1240,11 @@ class ScheduleValidator:
         lines.append(f"  • 軟約束評分:   {sm['soft_satisfaction_score']} / 100 分")
         lines.append(f"  • 綜合品質指標: {sm['overall_score']} / 100 分")
         lines.append(f"  • 嚴重違規事項: {sm['total_violations']} 件 ｜ 警示改善事項: {sm['total_warnings']} 件")
-        lines.append(f"  • 走廊最高利用率: {sm['max_utilization']}% (平均 {sm['avg_utilization']}%) ｜ 目標1 Slack: {sm['total_slack_mins']} 分 ｜ 目標2 加權平均等候: {sm['weighted_avg_wait_mins']} 分")
+        lines.append(f"  • 走廊最高利用率: {sm['max_utilization']}% (平均 {sm['avg_utilization']}%) ｜ 目標1 Slack: {sm['total_slack_mins']} 分 ｜ 理想公式等候: {sm['weighted_avg_wait_mins']} 分")
+        lines.append(
+            f"  • 真實 24H 待運指標: 等車 {sm.get('real_avg_wait_mins', 0)} 分 ＋ 在車 {sm.get('avg_ride_mins', 0)} 分 ＝ "
+            f"總待運 {sm.get('total_lead_time_mins', 0)} 分 ｜ 加權最長班距: {sm.get('weighted_max_gap_mins', 0)} 分 ｜ 全隊最大停擺空窗: {sm.get('fleet_blackout_mins', 0)} 分"
+        )
         lines.append("-" * 82)
         lines.append("【八大規格與運籌法規稽核清單】:")
 
@@ -1262,9 +1388,9 @@ class ScheduleValidator:
           <i class="fa-solid fa-gauge-high"></i>
           <span>戰情總網 (index.html)</span>
         </a>
-        <a href="{root_prefix}plans.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition font-bold">
-          <i class="fa-solid fa-code-compare"></i>
-          <span>三方案優化對比報告 (plans.html)</span>
+        <a href="{root_prefix}demand.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition font-bold">
+          <i class="fa-solid fa-sliders"></i>
+          <span>運輸需求與求解參數 (demand.html)</span>
         </a>
         <a href="{root_prefix}spec.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 transition">
           <i class="fa-solid fa-book"></i>
@@ -1289,7 +1415,7 @@ class ScheduleValidator:
           <span class="text-xs text-slate-400">驗收時間: {report['timestamp']} ｜ 正常日 {cal_ctx.get('normal_days', 0)} 天 / 暫停日 {cal_ctx.get('planned_suspend_days', 0)} 天</span>
         </div>
         <h1 class="text-2xl lg:text-3xl font-extrabold text-white mt-2">廠區物流排程合規性檢驗與驗收報告</h1>
-        <p class="text-xs text-slate-400 mt-1">嚴格依據《問題敘述_限制條件.txt》與 {ym_label} 24H 最新需求矩陣 ({sm['total_demand_24h']:,} 批 / {corridors_tot} 條走廊 / Car A~E 5車)，執行 6 大硬約束、2 大軟約束與雙目標函數驗收</p>
+        <p class="text-xs text-slate-400 mt-1">嚴格依據《STANDARD_SPECIFICATION.md》與 {ym_label} 24H 最新需求矩陣 ({sm['total_demand_24h']:,} 批 / {corridors_tot} 條走廊 / Car A~E 5車)，執行 6 大硬約束、2 大軟約束與真實 24H 待運指標驗收</p>
       </div>
       <div class="px-5 py-3.5 rounded-2xl bg-{v_color}-950/60 border border-{v_color}-500/50 text-{v_color}-400 font-bold text-center min-w-[280px]">
         <div class="text-[11px] uppercase tracking-wider text-slate-400">最終驗收裁決 Verdict</div>

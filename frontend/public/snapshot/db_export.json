@@ -24401,7 +24401,7 @@
   ],
   "audit_reports": {
     "original": {
-      "timestamp": "2026-12-08 23:48:40",
+      "timestamp": "2026-12-08 23:59:45",
       "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
       "year_month": "2026-12",
       "plan_code": "original",
@@ -24427,7 +24427,12 @@
         "avg_utilization": 89.1,
         "total_slack_mins": 60,
         "weighted_wait_batch_mins": 404436,
-        "weighted_avg_wait_mins": 78.2
+        "weighted_avg_wait_mins": 78.2,
+        "real_avg_wait_mins": 105.5,
+        "avg_ride_mins": 13.8,
+        "total_lead_time_mins": 119.3,
+        "weighted_max_gap_mins": 286.4,
+        "fleet_blackout_mins": 110
       },
       "stats": {
         "total_stops": 198,
@@ -24453,7 +24458,12 @@
         "avg_utilization": 89.1,
         "total_slack_mins": 60,
         "weighted_wait_batch_mins": 404436,
-        "weighted_avg_wait_mins": 78.2
+        "weighted_avg_wait_mins": 78.2,
+        "weighted_real_avg_wait_mins": 105.5,
+        "weighted_avg_ride_mins": 13.8,
+        "weighted_total_lead_mins": 119.3,
+        "weighted_max_gap_mins": 286.4,
+        "fleet_blackout_mins": 110
       },
       "rules": {
         "cap_48_standard": {
@@ -24862,6 +24872,10 @@
               "capacity": 336,
               "utilization": 158.6,
               "avg_wait_mins": 72.0,
+              "real_avg_wait_mins": 94.2,
+              "avg_ride_mins": 20.7,
+              "total_lead_mins": 114.9,
+              "max_gap_mins": 270,
               "status": "FAIL"
             },
             {
@@ -24876,6 +24890,10 @@
               "capacity": 264,
               "utilization": 201.9,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 127.3,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 132.3,
+              "max_gap_mins": 375,
               "status": "FAIL"
             },
             {
@@ -24890,6 +24908,10 @@
               "capacity": 552,
               "utilization": 92.8,
               "avg_wait_mins": 45.0,
+              "real_avg_wait_mins": 62.3,
+              "avg_ride_mins": 13.0,
+              "total_lead_mins": 75.3,
+              "max_gap_mins": 205,
               "status": "PASS"
             },
             {
@@ -24904,6 +24926,10 @@
               "capacity": 576,
               "utilization": 88.9,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 70.6,
+              "avg_ride_mins": 19.2,
+              "total_lead_mins": 89.8,
+              "max_gap_mins": 170,
               "status": "PASS"
             },
             {
@@ -24918,6 +24944,10 @@
               "capacity": 648,
               "utilization": 71.1,
               "avg_wait_mins": 40.0,
+              "real_avg_wait_mins": 59.7,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 64.7,
+              "max_gap_mins": 205,
               "status": "PASS"
             },
             {
@@ -24932,6 +24962,10 @@
               "capacity": 720,
               "utilization": 64.0,
               "avg_wait_mins": 45.0,
+              "real_avg_wait_mins": 87.6,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 92.6,
+              "max_gap_mins": 255,
               "status": "PASS"
             },
             {
@@ -24946,6 +24980,10 @@
               "capacity": 408,
               "utilization": 82.8,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 77.9,
+              "avg_ride_mins": 13.5,
+              "total_lead_mins": 91.4,
+              "max_gap_mins": 230,
               "status": "PASS"
             },
             {
@@ -24960,6 +24998,10 @@
               "capacity": 480,
               "utilization": 70.4,
               "avg_wait_mins": 45.0,
+              "real_avg_wait_mins": 71.7,
+              "avg_ride_mins": 11.8,
+              "total_lead_mins": 83.5,
+              "max_gap_mins": 195,
               "status": "PASS"
             },
             {
@@ -24974,6 +25016,10 @@
               "capacity": 384,
               "utilization": 73.2,
               "avg_wait_mins": 51.4,
+              "real_avg_wait_mins": 82.2,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 92.2,
+              "max_gap_mins": 260,
               "status": "PASS"
             },
             {
@@ -24988,6 +25034,10 @@
               "capacity": 240,
               "utilization": 117.1,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 144.2,
+              "avg_ride_mins": 4.5,
+              "total_lead_mins": 148.7,
+              "max_gap_mins": 395,
               "status": "FAIL"
             },
             {
@@ -25002,6 +25052,10 @@
               "capacity": 192,
               "utilization": 102.1,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 114.8,
+              "avg_ride_mins": 31.9,
+              "total_lead_mins": 146.7,
+              "max_gap_mins": 310,
               "status": "FAIL"
             },
             {
@@ -25016,6 +25070,10 @@
               "capacity": 216,
               "utilization": 90.7,
               "avg_wait_mins": 72.0,
+              "real_avg_wait_mins": 104.7,
+              "avg_ride_mins": 18.9,
+              "total_lead_mins": 123.6,
+              "max_gap_mins": 265,
               "status": "PASS"
             },
             {
@@ -25030,6 +25088,10 @@
               "capacity": 96,
               "utilization": 82.3,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 128.3,
+              "avg_ride_mins": 50.0,
+              "total_lead_mins": 178.3,
+              "max_gap_mins": 355,
               "status": "PASS"
             },
             {
@@ -25044,6 +25106,10 @@
               "capacity": 96,
               "utilization": 82.3,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 370.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -25058,6 +25124,10 @@
               "capacity": 48,
               "utilization": 160.4,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 195.3,
+              "avg_ride_mins": 22.5,
+              "total_lead_mins": 217.8,
+              "max_gap_mins": 465,
               "status": "FAIL"
             },
             {
@@ -25072,6 +25142,10 @@
               "capacity": 72,
               "utilization": 106.9,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 185.9,
+              "avg_ride_mins": 21.7,
+              "total_lead_mins": 207.6,
+              "max_gap_mins": 425,
               "status": "FAIL"
             },
             {
@@ -25086,6 +25160,10 @@
               "capacity": 168,
               "utilization": 23.8,
               "avg_wait_mins": 72.0,
+              "real_avg_wait_mins": 128.4,
+              "avg_ride_mins": 19.3,
+              "total_lead_mins": 147.7,
+              "max_gap_mins": 355,
               "status": "PASS"
             },
             {
@@ -25100,6 +25178,10 @@
               "capacity": 120,
               "utilization": 33.3,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 288.9,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 298.9,
+              "max_gap_mins": 640,
               "status": "PASS"
             },
             {
@@ -25114,6 +25196,10 @@
               "capacity": 24,
               "utilization": 162.5,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 95.0,
+              "total_lead_mins": 455.0,
+              "max_gap_mins": 720,
               "status": "FAIL"
             },
             {
@@ -25128,6 +25214,10 @@
               "capacity": 48,
               "utilization": 81.2,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 370.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -25142,6 +25232,10 @@
               "capacity": 72,
               "utilization": 43.1,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 345.3,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 360.3,
+              "max_gap_mins": 705,
               "status": "PASS"
             },
             {
@@ -25156,6 +25250,10 @@
               "capacity": 48,
               "utilization": 64.6,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 365.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             }
           ],
@@ -25982,7 +26080,7 @@
           "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
           "status": "PASS",
           "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-          "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+          "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
         },
         "security_review": {
           "id": "CHK-R02",
@@ -26001,7 +26099,7 @@
       }
     },
     "plan2": {
-      "timestamp": "2026-12-08 23:48:40",
+      "timestamp": "2026-12-08 23:59:45",
       "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
       "year_month": "2026-12",
       "plan_code": "plan2",
@@ -26027,7 +26125,12 @@
         "avg_utilization": 84.2,
         "total_slack_mins": 0,
         "weighted_wait_batch_mins": 558624,
-        "weighted_avg_wait_mins": 108.0
+        "weighted_avg_wait_mins": 108.0,
+        "real_avg_wait_mins": 134.2,
+        "avg_ride_mins": 13.2,
+        "total_lead_time_mins": 147.4,
+        "weighted_max_gap_mins": 342.9,
+        "fleet_blackout_mins": 90
       },
       "stats": {
         "total_stops": 148,
@@ -26053,7 +26156,12 @@
         "avg_utilization": 84.2,
         "total_slack_mins": 0,
         "weighted_wait_batch_mins": 558624,
-        "weighted_avg_wait_mins": 108.0
+        "weighted_avg_wait_mins": 108.0,
+        "weighted_real_avg_wait_mins": 134.2,
+        "weighted_avg_ride_mins": 13.2,
+        "weighted_total_lead_mins": 147.4,
+        "weighted_max_gap_mins": 342.9,
+        "fleet_blackout_mins": 90
       },
       "rules": {
         "cap_48_standard": {
@@ -26123,6 +26231,10 @@
               "capacity": 576,
               "utilization": 92.5,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 105.7,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 120.7,
+              "max_gap_mins": 345,
               "status": "PASS"
             },
             {
@@ -26137,6 +26249,10 @@
               "capacity": 576,
               "utilization": 92.5,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 88.7,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 93.7,
+              "max_gap_mins": 285,
               "status": "PASS"
             },
             {
@@ -26151,6 +26267,10 @@
               "capacity": 576,
               "utilization": 88.9,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 94.5,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 104.5,
+              "max_gap_mins": 245,
               "status": "PASS"
             },
             {
@@ -26165,6 +26285,10 @@
               "capacity": 576,
               "utilization": 88.9,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 63.5,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 73.5,
+              "max_gap_mins": 165,
               "status": "PASS"
             },
             {
@@ -26179,6 +26303,10 @@
               "capacity": 480,
               "utilization": 96.0,
               "avg_wait_mins": 72.0,
+              "real_avg_wait_mins": 91.9,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 96.9,
+              "max_gap_mins": 251,
               "status": "PASS"
             },
             {
@@ -26193,6 +26321,10 @@
               "capacity": 480,
               "utilization": 96.0,
               "avg_wait_mins": 72.0,
+              "real_avg_wait_mins": 80.2,
+              "avg_ride_mins": 20.0,
+              "total_lead_mins": 100.2,
+              "max_gap_mins": 210,
               "status": "PASS"
             },
             {
@@ -26207,6 +26339,10 @@
               "capacity": 384,
               "utilization": 88.0,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 122.1,
+              "avg_ride_mins": 25.0,
+              "total_lead_mins": 147.1,
+              "max_gap_mins": 327,
               "status": "PASS"
             },
             {
@@ -26221,6 +26357,10 @@
               "capacity": 384,
               "utilization": 88.0,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 118.7,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 128.7,
+              "max_gap_mins": 327,
               "status": "PASS"
             },
             {
@@ -26235,6 +26375,10 @@
               "capacity": 288,
               "utilization": 97.6,
               "avg_wait_mins": 120.0,
+              "real_avg_wait_mins": 143.6,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 153.6,
+              "max_gap_mins": 388,
               "status": "PASS"
             },
             {
@@ -26249,6 +26393,10 @@
               "capacity": 288,
               "utilization": 97.6,
               "avg_wait_mins": 120.0,
+              "real_avg_wait_mins": 143.6,
+              "avg_ride_mins": 30.0,
+              "total_lead_mins": 173.6,
+              "max_gap_mins": 388,
               "status": "PASS"
             },
             {
@@ -26263,6 +26411,10 @@
               "capacity": 288,
               "utilization": 68.1,
               "avg_wait_mins": 120.0,
+              "real_avg_wait_mins": 191.7,
+              "avg_ride_mins": 30.0,
+              "total_lead_mins": 221.7,
+              "max_gap_mins": 500,
               "status": "PASS"
             },
             {
@@ -26277,6 +26429,10 @@
               "capacity": 288,
               "utilization": 68.1,
               "avg_wait_mins": 120.0,
+              "real_avg_wait_mins": 200.4,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 210.4,
+              "max_gap_mins": 490,
               "status": "PASS"
             },
             {
@@ -26291,6 +26447,10 @@
               "capacity": 96,
               "utilization": 82.3,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 370.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26305,6 +26465,10 @@
               "capacity": 96,
               "utilization": 82.3,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 370.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26319,6 +26483,10 @@
               "capacity": 96,
               "utilization": 80.2,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 375.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26333,6 +26501,10 @@
               "capacity": 96,
               "utilization": 80.2,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 0.0,
+              "total_lead_mins": 360.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26347,6 +26519,10 @@
               "capacity": 96,
               "utilization": 41.7,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 370.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26361,6 +26537,10 @@
               "capacity": 96,
               "utilization": 41.7,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 0.0,
+              "total_lead_mins": 360.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26375,6 +26555,10 @@
               "capacity": 96,
               "utilization": 40.6,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 375.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26389,6 +26573,10 @@
               "capacity": 96,
               "utilization": 40.6,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 375.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26403,6 +26591,10 @@
               "capacity": 96,
               "utilization": 32.3,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 370.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26417,6 +26609,10 @@
               "capacity": 96,
               "utilization": 32.3,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 370.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             }
           ],
@@ -26456,7 +26652,7 @@
           "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
           "status": "PASS",
           "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-          "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+          "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
         },
         "security_review": {
           "id": "CHK-R02",
@@ -26475,7 +26671,7 @@
       }
     },
     "plan3": {
-      "timestamp": "2026-12-08 23:48:40",
+      "timestamp": "2026-12-08 23:59:45",
       "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
       "year_month": "2026-12",
       "plan_code": "plan3",
@@ -26501,7 +26697,12 @@
         "avg_utilization": 72.8,
         "total_slack_mins": 0,
         "weighted_wait_batch_mins": 476700,
-        "weighted_avg_wait_mins": 92.1
+        "weighted_avg_wait_mins": 92.1,
+        "real_avg_wait_mins": 116.1,
+        "avg_ride_mins": 13.4,
+        "total_lead_time_mins": 129.5,
+        "weighted_max_gap_mins": 307.0,
+        "fleet_blackout_mins": 90
       },
       "stats": {
         "total_stops": 168,
@@ -26527,7 +26728,12 @@
         "avg_utilization": 72.8,
         "total_slack_mins": 0,
         "weighted_wait_batch_mins": 476700,
-        "weighted_avg_wait_mins": 92.1
+        "weighted_avg_wait_mins": 92.1,
+        "weighted_real_avg_wait_mins": 116.1,
+        "weighted_avg_ride_mins": 13.4,
+        "weighted_total_lead_mins": 129.5,
+        "weighted_max_gap_mins": 307.0,
+        "fleet_blackout_mins": 90
       },
       "rules": {
         "cap_48_standard": {
@@ -26597,6 +26803,10 @@
               "capacity": 576,
               "utilization": 92.5,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 117.7,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 122.7,
+              "max_gap_mins": 357,
               "status": "PASS"
             },
             {
@@ -26611,6 +26821,10 @@
               "capacity": 576,
               "utilization": 92.5,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 89.5,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 104.5,
+              "max_gap_mins": 297,
               "status": "PASS"
             },
             {
@@ -26625,6 +26839,10 @@
               "capacity": 576,
               "utilization": 88.9,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 82.1,
+              "avg_ride_mins": 22.0,
+              "total_lead_mins": 104.1,
+              "max_gap_mins": 243,
               "status": "PASS"
             },
             {
@@ -26639,6 +26857,10 @@
               "capacity": 576,
               "utilization": 88.9,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 83.7,
+              "avg_ride_mins": 22.0,
+              "total_lead_mins": 105.7,
+              "max_gap_mins": 227,
               "status": "PASS"
             },
             {
@@ -26653,6 +26875,10 @@
               "capacity": 576,
               "utilization": 80.0,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 71.7,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 76.7,
+              "max_gap_mins": 197,
               "status": "PASS"
             },
             {
@@ -26667,6 +26893,10 @@
               "capacity": 576,
               "utilization": 80.0,
               "avg_wait_mins": 60.0,
+              "real_avg_wait_mins": 70.5,
+              "avg_ride_mins": 5.0,
+              "total_lead_mins": 75.5,
+              "max_gap_mins": 190,
               "status": "PASS"
             },
             {
@@ -26681,6 +26911,10 @@
               "capacity": 384,
               "utilization": 88.0,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 124.1,
+              "avg_ride_mins": 25.0,
+              "total_lead_mins": 149.1,
+              "max_gap_mins": 319,
               "status": "PASS"
             },
             {
@@ -26695,6 +26929,10 @@
               "capacity": 384,
               "utilization": 88.0,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 111.5,
+              "avg_ride_mins": 25.0,
+              "total_lead_mins": 136.5,
+              "max_gap_mins": 319,
               "status": "PASS"
             },
             {
@@ -26709,6 +26947,10 @@
               "capacity": 384,
               "utilization": 73.2,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 99.2,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 109.2,
+              "max_gap_mins": 270,
               "status": "PASS"
             },
             {
@@ -26723,6 +26965,10 @@
               "capacity": 384,
               "utilization": 73.2,
               "avg_wait_mins": 90.0,
+              "real_avg_wait_mins": 99.2,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 109.2,
+              "max_gap_mins": 270,
               "status": "PASS"
             },
             {
@@ -26737,6 +26983,10 @@
               "capacity": 288,
               "utilization": 68.1,
               "avg_wait_mins": 120.0,
+              "real_avg_wait_mins": 144.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 154.0,
+              "max_gap_mins": 377,
               "status": "PASS"
             },
             {
@@ -26751,6 +27001,10 @@
               "capacity": 288,
               "utilization": 68.1,
               "avg_wait_mins": 120.0,
+              "real_avg_wait_mins": 192.6,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 202.6,
+              "max_gap_mins": 478,
               "status": "PASS"
             },
             {
@@ -26765,6 +27019,10 @@
               "capacity": 192,
               "utilization": 41.1,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 180.2,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 190.2,
+              "max_gap_mins": 373,
               "status": "PASS"
             },
             {
@@ -26779,6 +27037,10 @@
               "capacity": 192,
               "utilization": 41.1,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 180.2,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 190.2,
+              "max_gap_mins": 373,
               "status": "PASS"
             },
             {
@@ -26793,6 +27055,10 @@
               "capacity": 96,
               "utilization": 80.2,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 375.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26807,6 +27073,10 @@
               "capacity": 96,
               "utilization": 80.2,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 0.0,
+              "total_lead_mins": 360.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26821,6 +27091,10 @@
               "capacity": 192,
               "utilization": 20.8,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 180.4,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 190.4,
+              "max_gap_mins": 377,
               "status": "PASS"
             },
             {
@@ -26835,6 +27109,10 @@
               "capacity": 192,
               "utilization": 20.8,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 199.0,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 209.0,
+              "max_gap_mins": 477,
               "status": "PASS"
             },
             {
@@ -26849,6 +27127,10 @@
               "capacity": 96,
               "utilization": 40.6,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 375.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26863,6 +27145,10 @@
               "capacity": 96,
               "utilization": 40.6,
               "avg_wait_mins": 360.0,
+              "real_avg_wait_mins": 360.0,
+              "avg_ride_mins": 15.0,
+              "total_lead_mins": 375.0,
+              "max_gap_mins": 720,
               "status": "PASS"
             },
             {
@@ -26877,6 +27163,10 @@
               "capacity": 192,
               "utilization": 16.1,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 183.9,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 193.9,
+              "max_gap_mins": 413,
               "status": "PASS"
             },
             {
@@ -26891,6 +27181,10 @@
               "capacity": 192,
               "utilization": 16.1,
               "avg_wait_mins": 180.0,
+              "real_avg_wait_mins": 183.9,
+              "avg_ride_mins": 10.0,
+              "total_lead_mins": 193.9,
+              "max_gap_mins": 413,
               "status": "PASS"
             }
           ],
@@ -26930,7 +27224,7 @@
           "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
           "status": "PASS",
           "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-          "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+          "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
         },
         "security_review": {
           "id": "CHK-R02",
@@ -72518,25 +72812,25 @@
       ],
       "audit_reports": {
         "schedules": {
-          "timestamp": "2026-12-08 23:48:39",
+          "timestamp": "2026-12-08 23:59:44",
           "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
           "year_month": "2026-11",
           "plan_code": "original",
           "source_mode": "plan_schedules",
-          "strict_loop": false,
+          "strict_loop": true,
           "table_name": "schedules",
           "plan_label": "原方案 (Baseline 原始基準)",
           "summary": {
             "verdict": "FAILED",
             "verdict_badge": "🔴 稽核未通過 (FAILED) - 存在硬約束違規，嚴禁正式上線",
-            "hard_pass_count": 4,
+            "hard_pass_count": 1,
             "hard_total_count": 6,
             "soft_pass_count": 0,
             "soft_total_count": 2,
-            "hard_compliance_rate": 66.7,
+            "hard_compliance_rate": 16.7,
             "soft_satisfaction_score": 60.0,
-            "overall_score": 64.7,
-            "total_violations": 77,
+            "overall_score": 29.7,
+            "total_violations": 108,
             "total_warnings": 23,
             "total_demand_24h": 5742,
             "active_od_cap_24h": 5808,
@@ -72544,7 +72838,12 @@
             "avg_utilization": 98.9,
             "total_slack_mins": 60,
             "weighted_wait_batch_mins": 441941,
-            "weighted_avg_wait_mins": 77.0
+            "weighted_avg_wait_mins": 77.0,
+            "real_avg_wait_mins": 103.4,
+            "avg_ride_mins": 13.5,
+            "total_lead_time_mins": 116.9,
+            "weighted_max_gap_mins": 279.7,
+            "fleet_blackout_mins": 110
           },
           "stats": {
             "total_stops": 198,
@@ -72565,25 +72864,80 @@
             "avg_utilization": 98.9,
             "total_slack_mins": 60,
             "weighted_wait_batch_mins": 441941,
-            "weighted_avg_wait_mins": 77.0
+            "weighted_avg_wait_mins": 77.0,
+            "weighted_real_avg_wait_mins": 103.4,
+            "weighted_avg_ride_mins": 13.5,
+            "weighted_total_lead_mins": 116.9,
+            "weighted_max_gap_mins": 279.7,
+            "fleet_blackout_mins": 110
           },
           "rules": {
             "cap_48_standard": {
               "id": "RULE-CAP-48",
               "name": "硬約束 1：車輛容量基準 (4 籠車 × 12 儲位 = 48 批)",
               "category": "HARD",
-              "status": "PASS",
-              "violations_count": 0,
-              "violations": [],
+              "status": "FAIL",
+              "violations_count": 4,
+              "violations": [
+                {
+                  "car": "Car A",
+                  "shift": "day",
+                  "stop_no": 8,
+                  "fab": "FAB8AB",
+                  "capacity": 84,
+                  "msg": "Car A (day) 第 8 站 (FAB8AB) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car E",
+                  "shift": "day",
+                  "stop_no": 17,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car E (day) 第 17 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car A",
+                  "shift": "night",
+                  "stop_no": 8,
+                  "fab": "FAB8AB",
+                  "capacity": 84,
+                  "msg": "Car A (night) 第 8 站 (FAB8AB) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car E",
+                  "shift": "night",
+                  "stop_no": 17,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car E (night) 第 17 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                }
+              ],
               "desc": "每部車廂至多容納 4 部籠車，每籠車 12 儲位，全車離站累積在載極限為 48 批 (Car U 不納入規劃)。"
             },
             "loop_loading_protocol": {
               "id": "RULE-LOOP-RESERVE",
               "name": "硬約束 2：環廠滾動裝載與空間預留原則 (首站48 / 下兩站保底24空位 / 倒數第二站48)",
               "category": "HARD",
-              "status": "PASS",
-              "violations_count": 0,
-              "violations": [],
+              "status": "FAIL",
+              "violations_count": 2,
+              "violations": [
+                {
+                  "car": "Car A",
+                  "shift": "day",
+                  "stop_no": 8,
+                  "fab": "FAB8AB",
+                  "after_unload": 36,
+                  "msg": "Car A (day) 第 8 站 (FAB8AB) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car A",
+                  "shift": "night",
+                  "stop_no": 8,
+                  "fab": "FAB8AB",
+                  "after_unload": 36,
+                  "msg": "Car A (night) 第 8 站 (FAB8AB) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                }
+              ],
               "desc": "環廠首站允許依需求滿載 48 批出發；下兩站抵達卸貨後在途量 ≤24 批 (各保底 24 批淨空位)；倒數第二站允許滿載 48 批直達末站卸空。"
             },
             "soft_1_dock_headway": {
@@ -72956,6 +73310,10 @@
                   "capacity": 552,
                   "utilization": 155.4,
                   "avg_wait_mins": 45.0,
+                  "real_avg_wait_mins": 62.3,
+                  "avg_ride_mins": 13.0,
+                  "total_lead_mins": 75.3,
+                  "max_gap_mins": 205,
                   "status": "FAIL"
                 },
                 {
@@ -72970,6 +73328,10 @@
                   "capacity": 576,
                   "utilization": 149.0,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 70.6,
+                  "avg_ride_mins": 19.2,
+                  "total_lead_mins": 89.8,
+                  "max_gap_mins": 170,
                   "status": "FAIL"
                 },
                 {
@@ -72984,6 +73346,10 @@
                   "capacity": 336,
                   "utilization": 158.3,
                   "avg_wait_mins": 72.0,
+                  "real_avg_wait_mins": 94.2,
+                  "avg_ride_mins": 20.7,
+                  "total_lead_mins": 114.9,
+                  "max_gap_mins": 270,
                   "status": "FAIL"
                 },
                 {
@@ -72998,6 +73364,10 @@
                   "capacity": 264,
                   "utilization": 201.5,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 127.3,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 132.3,
+                  "max_gap_mins": 375,
                   "status": "FAIL"
                 },
                 {
@@ -73012,6 +73382,10 @@
                   "capacity": 648,
                   "utilization": 67.7,
                   "avg_wait_mins": 40.0,
+                  "real_avg_wait_mins": 59.7,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 64.7,
+                  "max_gap_mins": 205,
                   "status": "PASS"
                 },
                 {
@@ -73026,6 +73400,10 @@
                   "capacity": 720,
                   "utilization": 61.0,
                   "avg_wait_mins": 45.0,
+                  "real_avg_wait_mins": 87.6,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 92.6,
+                  "max_gap_mins": 255,
                   "status": "PASS"
                 },
                 {
@@ -73040,6 +73418,10 @@
                   "capacity": 408,
                   "utilization": 91.4,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 77.9,
+                  "avg_ride_mins": 13.5,
+                  "total_lead_mins": 91.4,
+                  "max_gap_mins": 230,
                   "status": "FAIL"
                 },
                 {
@@ -73054,6 +73436,10 @@
                   "capacity": 480,
                   "utilization": 77.7,
                   "avg_wait_mins": 45.0,
+                  "real_avg_wait_mins": 71.7,
+                  "avg_ride_mins": 11.8,
+                  "total_lead_mins": 83.5,
+                  "max_gap_mins": 195,
                   "status": "PASS"
                 },
                 {
@@ -73068,6 +73454,10 @@
                   "capacity": 384,
                   "utilization": 78.6,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 82.2,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 92.2,
+                  "max_gap_mins": 260,
                   "status": "PASS"
                 },
                 {
@@ -73082,6 +73472,10 @@
                   "capacity": 240,
                   "utilization": 125.8,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 144.2,
+                  "avg_ride_mins": 4.5,
+                  "total_lead_mins": 148.7,
+                  "max_gap_mins": 395,
                   "status": "FAIL"
                 },
                 {
@@ -73096,6 +73490,10 @@
                   "capacity": 48,
                   "utilization": 200.0,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 195.3,
+                  "avg_ride_mins": 22.5,
+                  "total_lead_mins": 217.8,
+                  "max_gap_mins": 465,
                   "status": "FAIL"
                 },
                 {
@@ -73110,6 +73508,10 @@
                   "capacity": 72,
                   "utilization": 133.3,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 185.9,
+                  "avg_ride_mins": 21.7,
+                  "total_lead_mins": 207.6,
+                  "max_gap_mins": 425,
                   "status": "FAIL"
                 },
                 {
@@ -73124,6 +73526,10 @@
                   "capacity": 168,
                   "utilization": 44.0,
                   "avg_wait_mins": 72.0,
+                  "real_avg_wait_mins": 128.4,
+                  "avg_ride_mins": 19.3,
+                  "total_lead_mins": 147.7,
+                  "max_gap_mins": 355,
                   "status": "PASS"
                 },
                 {
@@ -73138,6 +73544,10 @@
                   "capacity": 120,
                   "utilization": 61.7,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 288.9,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 298.9,
+                  "max_gap_mins": 640,
                   "status": "PASS"
                 },
                 {
@@ -73152,6 +73562,10 @@
                   "capacity": 96,
                   "utilization": 63.5,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 128.3,
+                  "avg_ride_mins": 50.0,
+                  "total_lead_mins": 178.3,
+                  "max_gap_mins": 355,
                   "status": "PASS"
                 },
                 {
@@ -73166,6 +73580,10 @@
                   "capacity": 96,
                   "utilization": 63.5,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -73180,6 +73598,10 @@
                   "capacity": 24,
                   "utilization": 200.0,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 95.0,
+                  "total_lead_mins": 455.0,
+                  "max_gap_mins": 720,
                   "status": "FAIL"
                 },
                 {
@@ -73194,6 +73616,10 @@
                   "capacity": 48,
                   "utilization": 100.0,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "FAIL"
                 },
                 {
@@ -73208,6 +73634,10 @@
                   "capacity": 72,
                   "utilization": 62.5,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 345.3,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 360.3,
+                  "max_gap_mins": 705,
                   "status": "PASS"
                 },
                 {
@@ -73222,6 +73652,10 @@
                   "capacity": 48,
                   "utilization": 93.8,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 365.0,
+                  "max_gap_mins": 720,
                   "status": "FAIL"
                 },
                 {
@@ -73236,6 +73670,10 @@
                   "capacity": 192,
                   "utilization": 22.4,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 114.8,
+                  "avg_ride_mins": 31.9,
+                  "total_lead_mins": 146.7,
+                  "max_gap_mins": 310,
                   "status": "PASS"
                 },
                 {
@@ -73250,6 +73688,10 @@
                   "capacity": 216,
                   "utilization": 19.9,
                   "avg_wait_mins": 72.0,
+                  "real_avg_wait_mins": 104.7,
+                  "avg_ride_mins": 18.9,
+                  "total_lead_mins": 123.6,
+                  "max_gap_mins": 265,
                   "status": "PASS"
                 }
               ],
@@ -73259,9 +73701,130 @@
               "id": "RULE-HARD-REST",
               "name": "硬約束 5：司機休息合規 (午晚餐/交接各60分鐘｜本廠專屬停車區不佔泊位｜嘉晶外廠不可休息)",
               "category": "HARD",
-              "status": "PASS",
-              "violations_count": 0,
-              "violations": [],
+              "status": "FAIL",
+              "violations_count": 20,
+              "violations": [
+                {
+                  "car": "Car A",
+                  "shift": "day",
+                  "stop_no": 10,
+                  "msg": "Car A (day) 第 10 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car A",
+                  "shift": "day",
+                  "stop_no": 22,
+                  "msg": "Car A (day) 第 22 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car A",
+                  "shift": "night",
+                  "stop_no": 10,
+                  "msg": "Car A (night) 第 10 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car A",
+                  "shift": "night",
+                  "stop_no": 22,
+                  "msg": "Car A (night) 第 22 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "day",
+                  "stop_no": 9,
+                  "msg": "Car B (day) 第 9 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "day",
+                  "stop_no": 20,
+                  "msg": "Car B (day) 第 20 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
+                  "stop_no": 9,
+                  "msg": "Car B (night) 第 9 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
+                  "stop_no": 20,
+                  "msg": "Car B (night) 第 20 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car C",
+                  "shift": "day",
+                  "stop_no": 9,
+                  "msg": "Car C (day) 第 9 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car C",
+                  "shift": "day",
+                  "stop_no": 19,
+                  "msg": "Car C (day) 第 19 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car C",
+                  "shift": "night",
+                  "stop_no": 9,
+                  "msg": "Car C (night) 第 9 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car C",
+                  "shift": "night",
+                  "stop_no": 19,
+                  "msg": "Car C (night) 第 19 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 8,
+                  "msg": "Car D (day) 第 8 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 19,
+                  "msg": "Car D (day) 第 19 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 8,
+                  "msg": "Car D (night) 第 8 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 19,
+                  "msg": "Car D (night) 第 19 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car E",
+                  "shift": "day",
+                  "stop_no": 8,
+                  "msg": "Car E (day) 第 8 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car E",
+                  "shift": "day",
+                  "stop_no": 19,
+                  "msg": "Car E (day) 第 19 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car E",
+                  "shift": "night",
+                  "stop_no": 8,
+                  "msg": "Car E (night) 第 8 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                },
+                {
+                  "car": "Car E",
+                  "shift": "night",
+                  "stop_no": 19,
+                  "msg": "Car E (night) 第 19 站休息未標示移置本廠專屬停車區／司機休息室旁"
+                }
+              ],
               "desc": "日班午休 60 分鐘、夜班晚餐 60 分鐘與跨班交接 60 分鐘固定充足；車輛休息時移至本廠區專屬停車區或司機休息室旁（不佔據碼頭泊位），且外包廠區（嘉晶創新／嘉晶篤行）嚴禁安排休息。"
             },
             "hard_6_physics_transit": {
@@ -73269,7 +73832,7 @@
               "name": "硬約束 6：行車與作業時間不可壓縮 (物理剛性與歐拉母港閉合)",
               "category": "HARD",
               "status": "FAIL",
-              "violations_count": 66,
+              "violations_count": 71,
               "violations": [
                 {
                   "car": "Car A",
@@ -73567,6 +74130,12 @@
                 {
                   "car": "Car A",
                   "shift": "night",
+                  "stop_no": 10,
+                  "msg": "Car A (night) 第 10 站離站時間 (55) 早於進站時間 (1435)"
+                },
+                {
+                  "car": "Car A",
+                  "shift": "night",
                   "from": "FAB8E",
                   "to": "FAB8AB",
                   "actual": 5,
@@ -73675,6 +74244,12 @@
                 {
                   "car": "Car B",
                   "shift": "night",
+                  "stop_no": 8,
+                  "msg": "Car B (night) 第 8 站離站時間 (0) 早於進站時間 (1400)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
                   "from": "FAB8S",
                   "to": "休息用餐",
                   "actual": 0,
@@ -73698,6 +74273,12 @@
                   "actual": 0,
                   "min_req": 10,
                   "msg": "Car B (night) 從 FAB8F ➔ 交接整備 行車時間僅 0 分鐘 (< 物理最低需 10 分鐘)"
+                },
+                {
+                  "car": "Car C",
+                  "shift": "night",
+                  "stop_no": 8,
+                  "msg": "Car C (night) 第 8 站離站時間 (10) 早於進站時間 (1425)"
                 },
                 {
                   "car": "Car C",
@@ -73756,6 +74337,12 @@
                 {
                   "car": "Car D",
                   "shift": "night",
+                  "stop_no": 7,
+                  "msg": "Car D (night) 第 7 站離站時間 (0) 早於進站時間 (1390)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
                   "from": "FAB8S",
                   "to": "休息用餐",
                   "actual": 0,
@@ -73795,6 +74382,12 @@
                   "from": "FAB8AB",
                   "to": "FAB8CD",
                   "msg": "Car D (night) 歐拉迴路未閉合母港：首站 FAB8CD ≠ 末站 FAB8AB"
+                },
+                {
+                  "car": "Car E",
+                  "shift": "night",
+                  "stop_no": 7,
+                  "msg": "Car E (night) 第 7 站離站時間 (0) 早於進站時間 (1415)"
                 },
                 {
                   "car": "Car E",
@@ -73862,7 +74455,7 @@
             }
           },
           "historical_diagnostics": {
-            "strict_loop_enforced": false,
+            "strict_loop_enforced": true,
             "cumulative_loop_anomalies": {
               "cap_over_48_count": 4,
               "after_unload_over_24_count": 2,
@@ -73925,7 +74518,7 @@
               "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
               "status": "PASS",
               "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
             },
             "security_review": {
               "id": "CHK-R02",
@@ -73944,25 +74537,25 @@
           }
         },
         "schedules_plan2": {
-          "timestamp": "2026-12-08 23:48:39",
+          "timestamp": "2026-12-08 23:59:44",
           "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
           "year_month": "2026-11",
           "plan_code": "plan2",
           "source_mode": "plan_schedules",
-          "strict_loop": false,
+          "strict_loop": true,
           "table_name": "schedules_plan2",
           "plan_label": "方案二 (CP-SAT 雙層路網優化)",
           "summary": {
-            "verdict": "WARNING",
-            "verdict_badge": "🟡 稽核條件通過 (WARNING) - 硬約束 100% 合規，存在軟約束改善建議",
-            "hard_pass_count": 6,
+            "verdict": "FAILED",
+            "verdict_badge": "🔴 稽核未通過 (FAILED) - 存在硬約束違規，嚴禁正式上線",
+            "hard_pass_count": 4,
             "hard_total_count": 6,
             "soft_pass_count": 1,
             "soft_total_count": 2,
-            "hard_compliance_rate": 100.0,
+            "hard_compliance_rate": 66.7,
             "soft_satisfaction_score": 92.0,
-            "overall_score": 97.6,
-            "total_violations": 0,
+            "overall_score": 74.3,
+            "total_violations": 18,
             "total_warnings": 4,
             "total_demand_24h": 5742,
             "active_od_cap_24h": 7776,
@@ -73970,7 +74563,12 @@
             "avg_utilization": 73.8,
             "total_slack_mins": 0,
             "weighted_wait_batch_mins": 434942,
-            "weighted_avg_wait_mins": 75.7
+            "weighted_avg_wait_mins": 75.7,
+            "real_avg_wait_mins": 96.7,
+            "avg_ride_mins": 14.2,
+            "total_lead_time_mins": 110.9,
+            "weighted_max_gap_mins": 244.7,
+            "fleet_blackout_mins": 115
           },
           "stats": {
             "total_stops": 198,
@@ -73991,25 +74589,176 @@
             "avg_utilization": 73.8,
             "total_slack_mins": 0,
             "weighted_wait_batch_mins": 434942,
-            "weighted_avg_wait_mins": 75.7
+            "weighted_avg_wait_mins": 75.7,
+            "weighted_real_avg_wait_mins": 96.7,
+            "weighted_avg_ride_mins": 14.2,
+            "weighted_total_lead_mins": 110.9,
+            "weighted_max_gap_mins": 244.7,
+            "fleet_blackout_mins": 115
           },
           "rules": {
             "cap_48_standard": {
               "id": "RULE-CAP-48",
               "name": "硬約束 1：車輛容量基準 (4 籠車 × 12 儲位 = 48 批)",
               "category": "HARD",
-              "status": "PASS",
-              "violations_count": 0,
-              "violations": [],
+              "status": "FAIL",
+              "violations_count": 12,
+              "violations": [
+                {
+                  "car": "Car B",
+                  "shift": "day",
+                  "stop_no": 14,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car B (day) 第 14 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "day",
+                  "stop_no": 15,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car B (day) 第 15 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 5,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car D (day) 第 5 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 6,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car D (day) 第 6 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 16,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car D (day) 第 16 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 17,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car D (day) 第 17 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
+                  "stop_no": 14,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car B (night) 第 14 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
+                  "stop_no": 15,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car B (night) 第 15 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 5,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car D (night) 第 5 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 6,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car D (night) 第 6 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 16,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car D (night) 第 16 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 17,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car D (night) 第 17 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                }
+              ],
               "desc": "每部車廂至多容納 4 部籠車，每籠車 12 儲位，全車離站累積在載極限為 48 批 (Car U 不納入規劃)。"
             },
             "loop_loading_protocol": {
               "id": "RULE-LOOP-RESERVE",
               "name": "硬約束 2：環廠滾動裝載與空間預留原則 (首站48 / 下兩站保底24空位 / 倒數第二站48)",
               "category": "HARD",
-              "status": "PASS",
-              "violations_count": 0,
-              "violations": [],
+              "status": "FAIL",
+              "violations_count": 6,
+              "violations": [
+                {
+                  "car": "Car B",
+                  "shift": "day",
+                  "stop_no": 15,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car B (day) 第 15 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 6,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car D (day) 第 6 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 17,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car D (day) 第 17 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
+                  "stop_no": 15,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car B (night) 第 15 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 6,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car D (night) 第 6 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 17,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car D (night) 第 17 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                }
+              ],
               "desc": "環廠首站允許依需求滿載 48 批出發；下兩站抵達卸貨後在途量 ≤24 批 (各保底 24 批淨空位)；倒數第二站允許滿載 48 批直達末站卸空。"
             },
             "soft_1_dock_headway": {
@@ -74102,6 +74851,10 @@
                   "capacity": 1032,
                   "utilization": 83.1,
                   "avg_wait_mins": 27.7,
+                  "real_avg_wait_mins": 45.3,
+                  "avg_ride_mins": 12.7,
+                  "total_lead_mins": 58.0,
+                  "max_gap_mins": 146,
                   "status": "PASS"
                 },
                 {
@@ -74116,6 +74869,10 @@
                   "capacity": 1032,
                   "utilization": 83.1,
                   "avg_wait_mins": 27.7,
+                  "real_avg_wait_mins": 43.1,
+                  "avg_ride_mins": 23.5,
+                  "total_lead_mins": 66.6,
+                  "max_gap_mins": 142,
                   "status": "PASS"
                 },
                 {
@@ -74130,6 +74887,10 @@
                   "capacity": 672,
                   "utilization": 79.2,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 72.3,
+                  "avg_ride_mins": 22.1,
+                  "total_lead_mins": 94.4,
+                  "max_gap_mins": 213,
                   "status": "PASS"
                 },
                 {
@@ -74144,6 +74905,10 @@
                   "capacity": 672,
                   "utilization": 79.2,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 66.5,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 71.5,
+                  "max_gap_mins": 172,
                   "status": "PASS"
                 },
                 {
@@ -74158,6 +74923,10 @@
                   "capacity": 576,
                   "utilization": 76.2,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 84.2,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 89.2,
+                  "max_gap_mins": 188,
                   "status": "PASS"
                 },
                 {
@@ -74172,6 +74941,10 @@
                   "capacity": 696,
                   "utilization": 63.1,
                   "avg_wait_mins": 45.0,
+                  "real_avg_wait_mins": 62.1,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 67.1,
+                  "max_gap_mins": 170,
                   "status": "PASS"
                 },
                 {
@@ -74186,6 +74959,10 @@
                   "capacity": 456,
                   "utilization": 81.8,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 86.3,
+                  "avg_ride_mins": 15.3,
+                  "total_lead_mins": 101.6,
+                  "max_gap_mins": 271,
                   "status": "PASS"
                 },
                 {
@@ -74200,6 +74977,10 @@
                   "capacity": 600,
                   "utilization": 62.2,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 83.4,
+                  "avg_ride_mins": 22.4,
+                  "total_lead_mins": 105.8,
+                  "max_gap_mins": 268,
                   "status": "PASS"
                 },
                 {
@@ -74214,6 +74995,10 @@
                   "capacity": 384,
                   "utilization": 78.6,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 98.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 108.0,
+                  "max_gap_mins": 237,
                   "status": "PASS"
                 },
                 {
@@ -74228,6 +75013,10 @@
                   "capacity": 384,
                   "utilization": 78.6,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 162.8,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 172.8,
+                  "max_gap_mins": 375,
                   "status": "PASS"
                 },
                 {
@@ -74242,6 +75031,10 @@
                   "capacity": 192,
                   "utilization": 50.0,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 183.2,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 198.2,
+                  "max_gap_mins": 408,
                   "status": "PASS"
                 },
                 {
@@ -74256,6 +75049,10 @@
                   "capacity": 192,
                   "utilization": 50.0,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 182.1,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 197.1,
+                  "max_gap_mins": 399,
                   "status": "PASS"
                 },
                 {
@@ -74270,6 +75067,10 @@
                   "capacity": 96,
                   "utilization": 77.1,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74284,6 +75085,10 @@
                   "capacity": 96,
                   "utilization": 77.1,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74298,6 +75103,10 @@
                   "capacity": 72,
                   "utilization": 84.7,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 152.3,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 162.3,
+                  "max_gap_mins": 334,
                   "status": "PASS"
                 },
                 {
@@ -74312,6 +75121,10 @@
                   "capacity": 96,
                   "utilization": 63.5,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74326,6 +75139,10 @@
                   "capacity": 96,
                   "utilization": 50.0,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 75.0,
+                  "total_lead_mins": 435.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74340,6 +75157,10 @@
                   "capacity": 96,
                   "utilization": 50.0,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 375.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74354,6 +75175,10 @@
                   "capacity": 72,
                   "utilization": 62.5,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 149.3,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 159.3,
+                  "max_gap_mins": 336,
                   "status": "PASS"
                 },
                 {
@@ -74368,6 +75193,10 @@
                   "capacity": 96,
                   "utilization": 46.9,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74382,6 +75211,10 @@
                   "capacity": 96,
                   "utilization": 44.8,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74396,6 +75229,10 @@
                   "capacity": 72,
                   "utilization": 59.7,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 150.5,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 160.5,
+                  "max_gap_mins": 329,
                   "status": "PASS"
                 }
               ],
@@ -74421,7 +75258,7 @@
             }
           },
           "historical_diagnostics": {
-            "strict_loop_enforced": false,
+            "strict_loop_enforced": true,
             "cumulative_loop_anomalies": {
               "cap_over_48_count": 12,
               "after_unload_over_24_count": 6,
@@ -74580,7 +75417,7 @@
               "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
               "status": "PASS",
               "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
             },
             "security_review": {
               "id": "CHK-R02",
@@ -74599,25 +75436,25 @@
           }
         },
         "schedules_plan3": {
-          "timestamp": "2026-12-08 23:48:40",
+          "timestamp": "2026-12-08 23:59:44",
           "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
           "year_month": "2026-11",
           "plan_code": "plan3",
           "source_mode": "plan_schedules",
-          "strict_loop": false,
+          "strict_loop": true,
           "table_name": "schedules_plan3",
           "plan_label": "方案三 (100% 剛性合規落地版)",
           "summary": {
-            "verdict": "PASSED",
-            "verdict_badge": "🟢 稽核完全通過 (PASSED) - 卓越排程品質，准予正式營運",
-            "hard_pass_count": 6,
+            "verdict": "FAILED",
+            "verdict_badge": "🔴 稽核未通過 (FAILED) - 存在硬約束違規，嚴禁正式上線",
+            "hard_pass_count": 4,
             "hard_total_count": 6,
             "soft_pass_count": 2,
             "soft_total_count": 2,
-            "hard_compliance_rate": 100.0,
+            "hard_compliance_rate": 66.7,
             "soft_satisfaction_score": 100.0,
-            "overall_score": 100.0,
-            "total_violations": 0,
+            "overall_score": 76.7,
+            "total_violations": 18,
             "total_warnings": 0,
             "total_demand_24h": 5742,
             "active_od_cap_24h": 7776,
@@ -74625,7 +75462,12 @@
             "avg_utilization": 73.8,
             "total_slack_mins": 0,
             "weighted_wait_batch_mins": 434942,
-            "weighted_avg_wait_mins": 75.7
+            "weighted_avg_wait_mins": 75.7,
+            "real_avg_wait_mins": 97.2,
+            "avg_ride_mins": 14.0,
+            "total_lead_time_mins": 111.2,
+            "weighted_max_gap_mins": 251.8,
+            "fleet_blackout_mins": 107
           },
           "stats": {
             "total_stops": 198,
@@ -74646,25 +75488,176 @@
             "avg_utilization": 73.8,
             "total_slack_mins": 0,
             "weighted_wait_batch_mins": 434942,
-            "weighted_avg_wait_mins": 75.7
+            "weighted_avg_wait_mins": 75.7,
+            "weighted_real_avg_wait_mins": 97.2,
+            "weighted_avg_ride_mins": 14.0,
+            "weighted_total_lead_mins": 111.2,
+            "weighted_max_gap_mins": 251.8,
+            "fleet_blackout_mins": 107
           },
           "rules": {
             "cap_48_standard": {
               "id": "RULE-CAP-48",
               "name": "硬約束 1：車輛容量基準 (4 籠車 × 12 儲位 = 48 批)",
               "category": "HARD",
-              "status": "PASS",
-              "violations_count": 0,
-              "violations": [],
+              "status": "FAIL",
+              "violations_count": 12,
+              "violations": [
+                {
+                  "car": "Car B",
+                  "shift": "day",
+                  "stop_no": 14,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car B (day) 第 14 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "day",
+                  "stop_no": 15,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car B (day) 第 15 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 5,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car D (day) 第 5 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 6,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car D (day) 第 6 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 16,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car D (day) 第 16 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 17,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car D (day) 第 17 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
+                  "stop_no": 14,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car B (night) 第 14 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
+                  "stop_no": 15,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car B (night) 第 15 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 5,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car D (night) 第 5 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 6,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car D (night) 第 6 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 16,
+                  "fab": "FAB8E",
+                  "capacity": 60,
+                  "msg": "Car D (night) 第 16 站 (FAB8E) 累積在載 60 批超過 48 批上限 (4籠車×12儲位)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 17,
+                  "fab": "FAB8F",
+                  "capacity": 84,
+                  "msg": "Car D (night) 第 17 站 (FAB8F) 累積在載 84 批超過 48 批上限 (4籠車×12儲位)"
+                }
+              ],
               "desc": "每部車廂至多容納 4 部籠車，每籠車 12 儲位，全車離站累積在載極限為 48 批 (Car U 不納入規劃)。"
             },
             "loop_loading_protocol": {
               "id": "RULE-LOOP-RESERVE",
               "name": "硬約束 2：環廠滾動裝載與空間預留原則 (首站48 / 下兩站保底24空位 / 倒數第二站48)",
               "category": "HARD",
-              "status": "PASS",
-              "violations_count": 0,
-              "violations": [],
+              "status": "FAIL",
+              "violations_count": 6,
+              "violations": [
+                {
+                  "car": "Car B",
+                  "shift": "day",
+                  "stop_no": 15,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car B (day) 第 15 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 6,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car D (day) 第 6 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "day",
+                  "stop_no": 17,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car D (day) 第 17 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car B",
+                  "shift": "night",
+                  "stop_no": 15,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car B (night) 第 15 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 6,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car D (night) 第 6 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                },
+                {
+                  "car": "Car D",
+                  "shift": "night",
+                  "stop_no": 17,
+                  "fab": "FAB8F",
+                  "after_unload": 36,
+                  "msg": "Car D (night) 第 17 站 (FAB8F) 卸貨後在途留存 36 批 > 24 批上限 (違反保底 24 批淨空間)"
+                }
+              ],
               "desc": "環廠首站允許依需求滿載 48 批出發；下兩站抵達卸貨後在途量 ≤24 批 (各保底 24 批淨空位)；倒數第二站允許滿載 48 批直達末站卸空。"
             },
             "soft_1_dock_headway": {
@@ -74716,6 +75709,10 @@
                   "capacity": 1032,
                   "utilization": 83.1,
                   "avg_wait_mins": 27.7,
+                  "real_avg_wait_mins": 42.4,
+                  "avg_ride_mins": 12.4,
+                  "total_lead_mins": 54.8,
+                  "max_gap_mins": 150,
                   "status": "PASS"
                 },
                 {
@@ -74730,6 +75727,10 @@
                   "capacity": 1032,
                   "utilization": 83.1,
                   "avg_wait_mins": 27.7,
+                  "real_avg_wait_mins": 43.5,
+                  "avg_ride_mins": 23.6,
+                  "total_lead_mins": 67.1,
+                  "max_gap_mins": 152,
                   "status": "PASS"
                 },
                 {
@@ -74744,6 +75745,10 @@
                   "capacity": 672,
                   "utilization": 79.2,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 73.0,
+                  "avg_ride_mins": 22.1,
+                  "total_lead_mins": 95.1,
+                  "max_gap_mins": 203,
                   "status": "PASS"
                 },
                 {
@@ -74758,6 +75763,10 @@
                   "capacity": 672,
                   "utilization": 79.2,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 64.8,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 69.8,
+                  "max_gap_mins": 169,
                   "status": "PASS"
                 },
                 {
@@ -74772,6 +75781,10 @@
                   "capacity": 576,
                   "utilization": 76.2,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 88.4,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 93.4,
+                  "max_gap_mins": 217,
                   "status": "PASS"
                 },
                 {
@@ -74786,6 +75799,10 @@
                   "capacity": 696,
                   "utilization": 63.1,
                   "avg_wait_mins": 45.0,
+                  "real_avg_wait_mins": 69.9,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 74.9,
+                  "max_gap_mins": 214,
                   "status": "PASS"
                 },
                 {
@@ -74800,6 +75817,10 @@
                   "capacity": 456,
                   "utilization": 81.8,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 82.0,
+                  "avg_ride_mins": 15.2,
+                  "total_lead_mins": 97.2,
+                  "max_gap_mins": 259,
                   "status": "PASS"
                 },
                 {
@@ -74814,6 +75835,10 @@
                   "capacity": 600,
                   "utilization": 62.2,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 84.4,
+                  "avg_ride_mins": 19.2,
+                  "total_lead_mins": 103.6,
+                  "max_gap_mins": 270,
                   "status": "PASS"
                 },
                 {
@@ -74828,6 +75853,10 @@
                   "capacity": 384,
                   "utilization": 78.6,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 101.3,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 111.3,
+                  "max_gap_mins": 258,
                   "status": "PASS"
                 },
                 {
@@ -74842,6 +75871,10 @@
                   "capacity": 384,
                   "utilization": 78.6,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 163.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 173.0,
+                  "max_gap_mins": 360,
                   "status": "PASS"
                 },
                 {
@@ -74856,6 +75889,10 @@
                   "capacity": 192,
                   "utilization": 50.0,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 185.5,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 200.5,
+                  "max_gap_mins": 423,
                   "status": "PASS"
                 },
                 {
@@ -74870,6 +75907,10 @@
                   "capacity": 192,
                   "utilization": 50.0,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 186.1,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 201.1,
+                  "max_gap_mins": 426,
                   "status": "PASS"
                 },
                 {
@@ -74884,6 +75925,10 @@
                   "capacity": 96,
                   "utilization": 77.1,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74898,6 +75943,10 @@
                   "capacity": 96,
                   "utilization": 77.1,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74912,6 +75961,10 @@
                   "capacity": 72,
                   "utilization": 84.7,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 150.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 160.0,
+                  "max_gap_mins": 339,
                   "status": "PASS"
                 },
                 {
@@ -74926,6 +75979,10 @@
                   "capacity": 96,
                   "utilization": 63.5,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74940,6 +75997,10 @@
                   "capacity": 96,
                   "utilization": 50.0,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 75.0,
+                  "total_lead_mins": 435.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74954,6 +76015,10 @@
                   "capacity": 96,
                   "utilization": 50.0,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 375.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74968,6 +76033,10 @@
                   "capacity": 72,
                   "utilization": 62.5,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 150.8,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 160.8,
+                  "max_gap_mins": 347,
                   "status": "PASS"
                 },
                 {
@@ -74982,6 +76051,10 @@
                   "capacity": 96,
                   "utilization": 46.9,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -74996,6 +76069,10 @@
                   "capacity": 96,
                   "utilization": 44.8,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -75010,6 +76087,10 @@
                   "capacity": 72,
                   "utilization": 59.7,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 152.2,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 162.2,
+                  "max_gap_mins": 348,
                   "status": "PASS"
                 }
               ],
@@ -75035,7 +76116,7 @@
             }
           },
           "historical_diagnostics": {
-            "strict_loop_enforced": false,
+            "strict_loop_enforced": true,
             "cumulative_loop_anomalies": {
               "cap_over_48_count": 12,
               "after_unload_over_24_count": 6,
@@ -75194,7 +76275,7 @@
               "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
               "status": "PASS",
               "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
             },
             "security_review": {
               "id": "CHK-R02",
@@ -103251,7 +104332,7 @@
       ],
       "audit_reports": {
         "schedules": {
-          "timestamp": "2026-12-08 23:48:40",
+          "timestamp": "2026-12-08 23:59:44",
           "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
           "year_month": "2026-12",
           "plan_code": "original",
@@ -103277,7 +104358,12 @@
             "avg_utilization": 89.1,
             "total_slack_mins": 60,
             "weighted_wait_batch_mins": 404436,
-            "weighted_avg_wait_mins": 78.2
+            "weighted_avg_wait_mins": 78.2,
+            "real_avg_wait_mins": 105.5,
+            "avg_ride_mins": 13.8,
+            "total_lead_time_mins": 119.3,
+            "weighted_max_gap_mins": 286.4,
+            "fleet_blackout_mins": 110
           },
           "stats": {
             "total_stops": 198,
@@ -103303,7 +104389,12 @@
             "avg_utilization": 89.1,
             "total_slack_mins": 60,
             "weighted_wait_batch_mins": 404436,
-            "weighted_avg_wait_mins": 78.2
+            "weighted_avg_wait_mins": 78.2,
+            "weighted_real_avg_wait_mins": 105.5,
+            "weighted_avg_ride_mins": 13.8,
+            "weighted_total_lead_mins": 119.3,
+            "weighted_max_gap_mins": 286.4,
+            "fleet_blackout_mins": 110
           },
           "rules": {
             "cap_48_standard": {
@@ -103712,6 +104803,10 @@
                   "capacity": 336,
                   "utilization": 158.6,
                   "avg_wait_mins": 72.0,
+                  "real_avg_wait_mins": 94.2,
+                  "avg_ride_mins": 20.7,
+                  "total_lead_mins": 114.9,
+                  "max_gap_mins": 270,
                   "status": "FAIL"
                 },
                 {
@@ -103726,6 +104821,10 @@
                   "capacity": 264,
                   "utilization": 201.9,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 127.3,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 132.3,
+                  "max_gap_mins": 375,
                   "status": "FAIL"
                 },
                 {
@@ -103740,6 +104839,10 @@
                   "capacity": 552,
                   "utilization": 92.8,
                   "avg_wait_mins": 45.0,
+                  "real_avg_wait_mins": 62.3,
+                  "avg_ride_mins": 13.0,
+                  "total_lead_mins": 75.3,
+                  "max_gap_mins": 205,
                   "status": "PASS"
                 },
                 {
@@ -103754,6 +104857,10 @@
                   "capacity": 576,
                   "utilization": 88.9,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 70.6,
+                  "avg_ride_mins": 19.2,
+                  "total_lead_mins": 89.8,
+                  "max_gap_mins": 170,
                   "status": "PASS"
                 },
                 {
@@ -103768,6 +104875,10 @@
                   "capacity": 648,
                   "utilization": 71.1,
                   "avg_wait_mins": 40.0,
+                  "real_avg_wait_mins": 59.7,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 64.7,
+                  "max_gap_mins": 205,
                   "status": "PASS"
                 },
                 {
@@ -103782,6 +104893,10 @@
                   "capacity": 720,
                   "utilization": 64.0,
                   "avg_wait_mins": 45.0,
+                  "real_avg_wait_mins": 87.6,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 92.6,
+                  "max_gap_mins": 255,
                   "status": "PASS"
                 },
                 {
@@ -103796,6 +104911,10 @@
                   "capacity": 408,
                   "utilization": 82.8,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 77.9,
+                  "avg_ride_mins": 13.5,
+                  "total_lead_mins": 91.4,
+                  "max_gap_mins": 230,
                   "status": "PASS"
                 },
                 {
@@ -103810,6 +104929,10 @@
                   "capacity": 480,
                   "utilization": 70.4,
                   "avg_wait_mins": 45.0,
+                  "real_avg_wait_mins": 71.7,
+                  "avg_ride_mins": 11.8,
+                  "total_lead_mins": 83.5,
+                  "max_gap_mins": 195,
                   "status": "PASS"
                 },
                 {
@@ -103824,6 +104947,10 @@
                   "capacity": 384,
                   "utilization": 73.2,
                   "avg_wait_mins": 51.4,
+                  "real_avg_wait_mins": 82.2,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 92.2,
+                  "max_gap_mins": 260,
                   "status": "PASS"
                 },
                 {
@@ -103838,6 +104965,10 @@
                   "capacity": 240,
                   "utilization": 117.1,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 144.2,
+                  "avg_ride_mins": 4.5,
+                  "total_lead_mins": 148.7,
+                  "max_gap_mins": 395,
                   "status": "FAIL"
                 },
                 {
@@ -103852,6 +104983,10 @@
                   "capacity": 192,
                   "utilization": 102.1,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 114.8,
+                  "avg_ride_mins": 31.9,
+                  "total_lead_mins": 146.7,
+                  "max_gap_mins": 310,
                   "status": "FAIL"
                 },
                 {
@@ -103866,6 +105001,10 @@
                   "capacity": 216,
                   "utilization": 90.7,
                   "avg_wait_mins": 72.0,
+                  "real_avg_wait_mins": 104.7,
+                  "avg_ride_mins": 18.9,
+                  "total_lead_mins": 123.6,
+                  "max_gap_mins": 265,
                   "status": "PASS"
                 },
                 {
@@ -103880,6 +105019,10 @@
                   "capacity": 96,
                   "utilization": 82.3,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 128.3,
+                  "avg_ride_mins": 50.0,
+                  "total_lead_mins": 178.3,
+                  "max_gap_mins": 355,
                   "status": "PASS"
                 },
                 {
@@ -103894,6 +105037,10 @@
                   "capacity": 96,
                   "utilization": 82.3,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -103908,6 +105055,10 @@
                   "capacity": 48,
                   "utilization": 160.4,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 195.3,
+                  "avg_ride_mins": 22.5,
+                  "total_lead_mins": 217.8,
+                  "max_gap_mins": 465,
                   "status": "FAIL"
                 },
                 {
@@ -103922,6 +105073,10 @@
                   "capacity": 72,
                   "utilization": 106.9,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 185.9,
+                  "avg_ride_mins": 21.7,
+                  "total_lead_mins": 207.6,
+                  "max_gap_mins": 425,
                   "status": "FAIL"
                 },
                 {
@@ -103936,6 +105091,10 @@
                   "capacity": 168,
                   "utilization": 23.8,
                   "avg_wait_mins": 72.0,
+                  "real_avg_wait_mins": 128.4,
+                  "avg_ride_mins": 19.3,
+                  "total_lead_mins": 147.7,
+                  "max_gap_mins": 355,
                   "status": "PASS"
                 },
                 {
@@ -103950,6 +105109,10 @@
                   "capacity": 120,
                   "utilization": 33.3,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 288.9,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 298.9,
+                  "max_gap_mins": 640,
                   "status": "PASS"
                 },
                 {
@@ -103964,6 +105127,10 @@
                   "capacity": 24,
                   "utilization": 162.5,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 95.0,
+                  "total_lead_mins": 455.0,
+                  "max_gap_mins": 720,
                   "status": "FAIL"
                 },
                 {
@@ -103978,6 +105145,10 @@
                   "capacity": 48,
                   "utilization": 81.2,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -103992,6 +105163,10 @@
                   "capacity": 72,
                   "utilization": 43.1,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 345.3,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 360.3,
+                  "max_gap_mins": 705,
                   "status": "PASS"
                 },
                 {
@@ -104006,6 +105181,10 @@
                   "capacity": 48,
                   "utilization": 64.6,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 365.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 }
               ],
@@ -104832,7 +106011,7 @@
               "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
               "status": "PASS",
               "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
             },
             "security_review": {
               "id": "CHK-R02",
@@ -104851,7 +106030,7 @@
           }
         },
         "schedules_plan2": {
-          "timestamp": "2026-12-08 23:48:40",
+          "timestamp": "2026-12-08 23:59:45",
           "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
           "year_month": "2026-12",
           "plan_code": "plan2",
@@ -104877,7 +106056,12 @@
             "avg_utilization": 84.2,
             "total_slack_mins": 0,
             "weighted_wait_batch_mins": 558624,
-            "weighted_avg_wait_mins": 108.0
+            "weighted_avg_wait_mins": 108.0,
+            "real_avg_wait_mins": 134.2,
+            "avg_ride_mins": 13.2,
+            "total_lead_time_mins": 147.4,
+            "weighted_max_gap_mins": 342.9,
+            "fleet_blackout_mins": 90
           },
           "stats": {
             "total_stops": 148,
@@ -104903,7 +106087,12 @@
             "avg_utilization": 84.2,
             "total_slack_mins": 0,
             "weighted_wait_batch_mins": 558624,
-            "weighted_avg_wait_mins": 108.0
+            "weighted_avg_wait_mins": 108.0,
+            "weighted_real_avg_wait_mins": 134.2,
+            "weighted_avg_ride_mins": 13.2,
+            "weighted_total_lead_mins": 147.4,
+            "weighted_max_gap_mins": 342.9,
+            "fleet_blackout_mins": 90
           },
           "rules": {
             "cap_48_standard": {
@@ -104973,6 +106162,10 @@
                   "capacity": 576,
                   "utilization": 92.5,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 105.7,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 120.7,
+                  "max_gap_mins": 345,
                   "status": "PASS"
                 },
                 {
@@ -104987,6 +106180,10 @@
                   "capacity": 576,
                   "utilization": 92.5,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 88.7,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 93.7,
+                  "max_gap_mins": 285,
                   "status": "PASS"
                 },
                 {
@@ -105001,6 +106198,10 @@
                   "capacity": 576,
                   "utilization": 88.9,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 94.5,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 104.5,
+                  "max_gap_mins": 245,
                   "status": "PASS"
                 },
                 {
@@ -105015,6 +106216,10 @@
                   "capacity": 576,
                   "utilization": 88.9,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 63.5,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 73.5,
+                  "max_gap_mins": 165,
                   "status": "PASS"
                 },
                 {
@@ -105029,6 +106234,10 @@
                   "capacity": 480,
                   "utilization": 96.0,
                   "avg_wait_mins": 72.0,
+                  "real_avg_wait_mins": 91.9,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 96.9,
+                  "max_gap_mins": 251,
                   "status": "PASS"
                 },
                 {
@@ -105043,6 +106252,10 @@
                   "capacity": 480,
                   "utilization": 96.0,
                   "avg_wait_mins": 72.0,
+                  "real_avg_wait_mins": 80.2,
+                  "avg_ride_mins": 20.0,
+                  "total_lead_mins": 100.2,
+                  "max_gap_mins": 210,
                   "status": "PASS"
                 },
                 {
@@ -105057,6 +106270,10 @@
                   "capacity": 384,
                   "utilization": 88.0,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 122.1,
+                  "avg_ride_mins": 25.0,
+                  "total_lead_mins": 147.1,
+                  "max_gap_mins": 327,
                   "status": "PASS"
                 },
                 {
@@ -105071,6 +106288,10 @@
                   "capacity": 384,
                   "utilization": 88.0,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 118.7,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 128.7,
+                  "max_gap_mins": 327,
                   "status": "PASS"
                 },
                 {
@@ -105085,6 +106306,10 @@
                   "capacity": 288,
                   "utilization": 97.6,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 143.6,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 153.6,
+                  "max_gap_mins": 388,
                   "status": "PASS"
                 },
                 {
@@ -105099,6 +106324,10 @@
                   "capacity": 288,
                   "utilization": 97.6,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 143.6,
+                  "avg_ride_mins": 30.0,
+                  "total_lead_mins": 173.6,
+                  "max_gap_mins": 388,
                   "status": "PASS"
                 },
                 {
@@ -105113,6 +106342,10 @@
                   "capacity": 288,
                   "utilization": 68.1,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 191.7,
+                  "avg_ride_mins": 30.0,
+                  "total_lead_mins": 221.7,
+                  "max_gap_mins": 500,
                   "status": "PASS"
                 },
                 {
@@ -105127,6 +106360,10 @@
                   "capacity": 288,
                   "utilization": 68.1,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 200.4,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 210.4,
+                  "max_gap_mins": 490,
                   "status": "PASS"
                 },
                 {
@@ -105141,6 +106378,10 @@
                   "capacity": 96,
                   "utilization": 82.3,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105155,6 +106396,10 @@
                   "capacity": 96,
                   "utilization": 82.3,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105169,6 +106414,10 @@
                   "capacity": 96,
                   "utilization": 80.2,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 375.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105183,6 +106432,10 @@
                   "capacity": 96,
                   "utilization": 80.2,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 0.0,
+                  "total_lead_mins": 360.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105197,6 +106450,10 @@
                   "capacity": 96,
                   "utilization": 41.7,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105211,6 +106468,10 @@
                   "capacity": 96,
                   "utilization": 41.7,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 0.0,
+                  "total_lead_mins": 360.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105225,6 +106486,10 @@
                   "capacity": 96,
                   "utilization": 40.6,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 375.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105239,6 +106504,10 @@
                   "capacity": 96,
                   "utilization": 40.6,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 375.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105253,6 +106522,10 @@
                   "capacity": 96,
                   "utilization": 32.3,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105267,6 +106540,10 @@
                   "capacity": 96,
                   "utilization": 32.3,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 370.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 }
               ],
@@ -105306,7 +106583,7 @@
               "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
               "status": "PASS",
               "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
             },
             "security_review": {
               "id": "CHK-R02",
@@ -105325,7 +106602,7 @@
           }
         },
         "schedules_plan3": {
-          "timestamp": "2026-12-08 23:48:40",
+          "timestamp": "2026-12-08 23:59:45",
           "db_path": "G:\\我的雲端硬碟\\AI\\Logistics\\backend\\data\\logistics.db",
           "year_month": "2026-12",
           "plan_code": "plan3",
@@ -105351,7 +106628,12 @@
             "avg_utilization": 72.8,
             "total_slack_mins": 0,
             "weighted_wait_batch_mins": 476700,
-            "weighted_avg_wait_mins": 92.1
+            "weighted_avg_wait_mins": 92.1,
+            "real_avg_wait_mins": 116.1,
+            "avg_ride_mins": 13.4,
+            "total_lead_time_mins": 129.5,
+            "weighted_max_gap_mins": 307.0,
+            "fleet_blackout_mins": 90
           },
           "stats": {
             "total_stops": 168,
@@ -105377,7 +106659,12 @@
             "avg_utilization": 72.8,
             "total_slack_mins": 0,
             "weighted_wait_batch_mins": 476700,
-            "weighted_avg_wait_mins": 92.1
+            "weighted_avg_wait_mins": 92.1,
+            "weighted_real_avg_wait_mins": 116.1,
+            "weighted_avg_ride_mins": 13.4,
+            "weighted_total_lead_mins": 129.5,
+            "weighted_max_gap_mins": 307.0,
+            "fleet_blackout_mins": 90
           },
           "rules": {
             "cap_48_standard": {
@@ -105447,6 +106734,10 @@
                   "capacity": 576,
                   "utilization": 92.5,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 117.7,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 122.7,
+                  "max_gap_mins": 357,
                   "status": "PASS"
                 },
                 {
@@ -105461,6 +106752,10 @@
                   "capacity": 576,
                   "utilization": 92.5,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 89.5,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 104.5,
+                  "max_gap_mins": 297,
                   "status": "PASS"
                 },
                 {
@@ -105475,6 +106770,10 @@
                   "capacity": 576,
                   "utilization": 88.9,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 82.1,
+                  "avg_ride_mins": 22.0,
+                  "total_lead_mins": 104.1,
+                  "max_gap_mins": 243,
                   "status": "PASS"
                 },
                 {
@@ -105489,6 +106788,10 @@
                   "capacity": 576,
                   "utilization": 88.9,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 83.7,
+                  "avg_ride_mins": 22.0,
+                  "total_lead_mins": 105.7,
+                  "max_gap_mins": 227,
                   "status": "PASS"
                 },
                 {
@@ -105503,6 +106806,10 @@
                   "capacity": 576,
                   "utilization": 80.0,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 71.7,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 76.7,
+                  "max_gap_mins": 197,
                   "status": "PASS"
                 },
                 {
@@ -105517,6 +106824,10 @@
                   "capacity": 576,
                   "utilization": 80.0,
                   "avg_wait_mins": 60.0,
+                  "real_avg_wait_mins": 70.5,
+                  "avg_ride_mins": 5.0,
+                  "total_lead_mins": 75.5,
+                  "max_gap_mins": 190,
                   "status": "PASS"
                 },
                 {
@@ -105531,6 +106842,10 @@
                   "capacity": 384,
                   "utilization": 88.0,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 124.1,
+                  "avg_ride_mins": 25.0,
+                  "total_lead_mins": 149.1,
+                  "max_gap_mins": 319,
                   "status": "PASS"
                 },
                 {
@@ -105545,6 +106860,10 @@
                   "capacity": 384,
                   "utilization": 88.0,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 111.5,
+                  "avg_ride_mins": 25.0,
+                  "total_lead_mins": 136.5,
+                  "max_gap_mins": 319,
                   "status": "PASS"
                 },
                 {
@@ -105559,6 +106878,10 @@
                   "capacity": 384,
                   "utilization": 73.2,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 99.2,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 109.2,
+                  "max_gap_mins": 270,
                   "status": "PASS"
                 },
                 {
@@ -105573,6 +106896,10 @@
                   "capacity": 384,
                   "utilization": 73.2,
                   "avg_wait_mins": 90.0,
+                  "real_avg_wait_mins": 99.2,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 109.2,
+                  "max_gap_mins": 270,
                   "status": "PASS"
                 },
                 {
@@ -105587,6 +106914,10 @@
                   "capacity": 288,
                   "utilization": 68.1,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 144.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 154.0,
+                  "max_gap_mins": 377,
                   "status": "PASS"
                 },
                 {
@@ -105601,6 +106932,10 @@
                   "capacity": 288,
                   "utilization": 68.1,
                   "avg_wait_mins": 120.0,
+                  "real_avg_wait_mins": 192.6,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 202.6,
+                  "max_gap_mins": 478,
                   "status": "PASS"
                 },
                 {
@@ -105615,6 +106950,10 @@
                   "capacity": 192,
                   "utilization": 41.1,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 180.2,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 190.2,
+                  "max_gap_mins": 373,
                   "status": "PASS"
                 },
                 {
@@ -105629,6 +106968,10 @@
                   "capacity": 192,
                   "utilization": 41.1,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 180.2,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 190.2,
+                  "max_gap_mins": 373,
                   "status": "PASS"
                 },
                 {
@@ -105643,6 +106986,10 @@
                   "capacity": 96,
                   "utilization": 80.2,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 375.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105657,6 +107004,10 @@
                   "capacity": 96,
                   "utilization": 80.2,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 0.0,
+                  "total_lead_mins": 360.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105671,6 +107022,10 @@
                   "capacity": 192,
                   "utilization": 20.8,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 180.4,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 190.4,
+                  "max_gap_mins": 377,
                   "status": "PASS"
                 },
                 {
@@ -105685,6 +107040,10 @@
                   "capacity": 192,
                   "utilization": 20.8,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 199.0,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 209.0,
+                  "max_gap_mins": 477,
                   "status": "PASS"
                 },
                 {
@@ -105699,6 +107058,10 @@
                   "capacity": 96,
                   "utilization": 40.6,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 375.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105713,6 +107076,10 @@
                   "capacity": 96,
                   "utilization": 40.6,
                   "avg_wait_mins": 360.0,
+                  "real_avg_wait_mins": 360.0,
+                  "avg_ride_mins": 15.0,
+                  "total_lead_mins": 375.0,
+                  "max_gap_mins": 720,
                   "status": "PASS"
                 },
                 {
@@ -105727,6 +107094,10 @@
                   "capacity": 192,
                   "utilization": 16.1,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 183.9,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 193.9,
+                  "max_gap_mins": 413,
                   "status": "PASS"
                 },
                 {
@@ -105741,6 +107112,10 @@
                   "capacity": 192,
                   "utilization": 16.1,
                   "avg_wait_mins": 180.0,
+                  "real_avg_wait_mins": 183.9,
+                  "avg_ride_mins": 10.0,
+                  "total_lead_mins": 193.9,
+                  "max_gap_mins": 413,
                   "status": "PASS"
                 }
               ],
@@ -105780,7 +107155,7 @@
               "name": "Code Review (程式碼品質、標準命名與資料同步審查)",
               "status": "PASS",
               "desc": "驗證核心 Python AST 語法結構、廠區標準命名規範（「8AB/8CD/8E/8F/8S 廠」，零舊版非標準廠區命名殘留）與資料結構完整性。",
-              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件"
+              "details": "廠區標準命名違規: 0 件 ｜ AST 語法錯誤: 0 件 ｜ 重複函式: 0 件 ｜ 偽裝寫死月份: 0 件"
             },
             "security_review": {
               "id": "CHK-R02",
@@ -105827,5 +107202,5 @@
       }
     }
   },
-  "exported_at": "2026-12-08 23:48:40"
+  "exported_at": "2026-12-08 23:59:46"
 }

@@ -297,7 +297,7 @@ def _build_car_shift_timeline(
         extra_ptr += 1
         return _fab_base_dwell(fab, inner_dwell_mode, dwell_by_fab) + max(0, ex)
 
-    def _append_leg_stop(f_cur: str, f_next: str, cap: int, next_transit: int, is_terminal: bool = False):
+    def _append_leg_stop(f_cur: str, f_next: str, cap: int, next_transit: int, is_terminal: bool = False, trip_mode: str = '專車'):
         nonlocal cur_t, stop_no
         stop_no += 1
         dwell = BASE_DWELL_MINS if is_terminal else _next_dwell(f_cur)
@@ -314,14 +314,14 @@ def _build_car_shift_timeline(
             dest_f = ''
             cap_val = 0
         elif cap > 0:
-            mode = '專車'
+            mode = trip_mode
             od_flow = f"{f_short} ➔ {t_short} ({cap}批)"
             cargo_cmd = f"滿載上貨 {cap} 批 (4籠×12儲位) 直達 {t_short}"
-            sop_det = f"專車直達 {t_short}"
+            sop_det = f"{trip_mode}直達 {t_short}"
             dest_f = f_next
             cap_val = cap
         else:
-            mode = '專車'
+            mode = trip_mode
             od_flow = '終點回廠 (空車調度)'
             cargo_cmd = f"空車調度移往 {t_short}"
             sop_det = f"空車移防 {t_short}"
@@ -368,19 +368,19 @@ def _build_car_shift_timeline(
                 t1 = _transit_mins(hub, u)
                 t2 = _transit_mins(u, v)
                 t3 = _transit_mins(v, hub)
-                _append_leg_stop(hub, u, c_hu, t1)
-                _append_leg_stop(u, v, c_uv, t2)
-                _append_leg_stop(v, hub, c_vh, t3)
+                _append_leg_stop(hub, u, c_hu, t1, trip_mode='小環')
+                _append_leg_stop(u, v, c_uv, t2, trip_mode='小環')
+                _append_leg_stop(v, hub, c_vh, t3, trip_mode='小環')
             else:
                 _, u, v, c_hu, c_uv, c_vu, c_uh = tr
                 t1 = _transit_mins(hub, u)
                 t2 = _transit_mins(u, v)
                 t3 = _transit_mins(v, u)
                 t4 = _transit_mins(u, hub)
-                _append_leg_stop(hub, u, c_hu, t1)
-                _append_leg_stop(u, v, c_uv, t2)
-                _append_leg_stop(v, u, c_vu, t3)
-                _append_leg_stop(u, hub, c_uh, t4)
+                _append_leg_stop(hub, u, c_hu, t1, trip_mode='環廠')
+                _append_leg_stop(u, v, c_uv, t2, trip_mode='環廠')
+                _append_leg_stop(v, u, c_vu, t3, trip_mode='環廠')
+                _append_leg_stop(u, hub, c_uh, t4, trip_mode='環廠')
 
     _emit_segment(part1)
 
@@ -673,6 +673,9 @@ def solve_month_schedules(
         base_term = 0 if preload_break_mode else 1
         return base_term + sum(_trip_stops(t) for t in trips_list)
 
+    # 跨日夜共用 24H 已服務趟次計數器，讓夜班 ΔZ₂ 能看見日班加開班次
+    corridor_24h_count = {k: req_shift_counts['day'][k] + req_shift_counts['night'][k] for k in corridors}
+
     for shift in ('day', 'night'):
         car_used = {c['car_id']: 0 for c in active_fleet}
         car_trips: Dict[str, List[Tuple[str, ...]]] = {c['car_id']: [] for c in active_fleet}
@@ -779,8 +782,6 @@ def solve_month_schedules(
                 }
 
         # Stage 1.5：以邊際等候縮減係數 ΔZ₂ 填滿剩餘車班安全餘裕
-        corridor_24h_count = dict((k, req_shift_counts['day'][k] + req_shift_counts['night'][k]) for k in corridors)
-
         def _fill_delta_z2() -> int:
             added = 0
             while True:
@@ -965,56 +966,6 @@ def solve_month_schedules(
                 break
 
         # 對調後若有釋出工時餘裕，再執行一次 ΔZ₂ 補滿
-        def _try_triangular_merge_step() -> bool:
-            """條件 B：跨車 3 站三角小環車常態合併 (只要 Y 未超 soft_budget、未超站限且兩車落差 <= 75m，將 rt(u)+rt(v)+rt(u,v) 合併為 tri(u,v)+tri(v,u))。"""
-            best_tri = None
-            best_tri_score = None
-            for cx in active_fleet:
-                xid, u_fab = cx['car_id'], cx['hub']
-                if u_fab not in INNER_FABS:
-                    continue
-                for ix, tx in enumerate(car_trips[xid]):
-                    if tx[0] != 'rt' or tx[1] not in INNER_FABS or tx[1] == u_fab:
-                        continue
-                    v_fab = tx[1]
-                    cost_uv = _corridor_rt_cost(u_fab, v_fab, inner_dwell_mode, dwell_by_fab)
-                    for cy in active_fleet:
-                        yid, hy = cy['car_id'], cy['hub']
-                        if yid == xid or hy not in INNER_FABS or hy in (u_fab, v_fab):
-                            continue
-                        new_y = car_used[yid] + cost_uv
-                        new_x = car_used[xid] - cost_uv
-                        if new_y > shift_budget or new_y - new_x > 75:
-                            continue
-                        if max_ops > 0 and _ops_stops_count(car_trips[yid]) + 2 > max_ops:
-                            continue
-                        iu_y = next((i for i, t in enumerate(car_trips[yid]) if t[0] == 'rt' and t[1] == u_fab), None)
-                        iv_y = next((i for i, t in enumerate(car_trips[yid]) if t[0] == 'rt' and t[1] == v_fab), None)
-                        if iu_y is None or iv_y is None:
-                            continue
-                        old_sq = car_used[xid] ** 2 + car_used[yid] ** 2
-                        new_sq = new_x ** 2 + new_y ** 2
-                        score = (old_sq - new_sq, -abs(new_y - new_x))
-                        if best_tri_score is None or score > best_tri_score:
-                            best_tri_score = score
-                            best_tri = (xid, ix, yid, iu_y, iv_y, u_fab, v_fab, cost_uv)
-            if best_tri is None:
-                return False
-            xid, ix, yid, iu_y, iv_y, u_fab, v_fab, cost_uv = best_tri
-            car_trips[xid].pop(ix)
-            for pop_i in sorted((iu_y, iv_y), reverse=True):
-                car_trips[yid].pop(pop_i)
-            car_trips[yid].append(('tri', u_fab, v_fab, 48, 48, 48))
-            car_trips[yid].append(('tri', v_fab, u_fab, 48, 48, 48))
-            car_used[xid] -= cost_uv
-            car_used[yid] += cost_uv
-            return True
-
-        # Stage 1.5A：在 ΔZ₂ 填滿前先進行條件 B 三角小環車合併，趁各車尚有餘裕時主動成環
-        for _ in range(12):
-            if not _try_triangular_merge_step():
-                break
-
         _fill_delta_z2()
 
         # 交錯排列目的地
@@ -1393,18 +1344,19 @@ def sync_db_exports(db_path: str = DB_PATH, export_dir: Optional[str] = None) ->
                         (ym, p_code),
                     ).fetchall()
                 ]
-            # 確保 2026-11 / 舊版向下相容別名欄位齊全
+            # 向下相容 fallback：當最早基準月 plan_schedules 尚未寫入時回退舊表
+            earliest_ym = min(available_months) if available_months else None
             p2_compat = scheds_by_plan['plan2'] or (
                 [dict(r) for r in conn.execute("SELECT * FROM schedules_plan2 ORDER BY car_id, shift, stop_no").fetchall()]
-                if ym == f"{2026}-{11:02d}" else []
+                if ym == earliest_ym else []
             )
             p3_compat = scheds_by_plan['plan3'] or (
                 [dict(r) for r in conn.execute("SELECT * FROM schedules_plan3 ORDER BY car_id, shift, stop_no").fetchall()]
-                if ym == f"{2026}-{11:02d}" else []
+                if ym == earliest_ym else []
             )
             orig_compat = scheds_by_plan['original'] or (
                 [dict(r) for r in conn.execute("SELECT * FROM schedules ORDER BY car_id, shift, stop_no").fetchall()]
-                if ym == f"{2026}-{11:02d}" else []
+                if ym == earliest_ym else []
             )
             scheds_by_plan['plan2'] = p2_compat
             scheds_by_plan['plan3'] = p3_compat
@@ -1413,7 +1365,7 @@ def sync_db_exports(db_path: str = DB_PATH, export_dir: Optional[str] = None) ->
             month_audits_compat = {}
             for tbl_k, p_k in (('schedules', 'original'), ('schedules_plan2', 'plan2'), ('schedules_plan3', 'plan3')):
                 try:
-                    sv_m = ScheduleValidator(db_path, tbl_k, year_month=ym, plan_code=p_k, strict_loop=(ym != f"{2026}-{11:02d}"))
+                    sv_m = ScheduleValidator(db_path, tbl_k, year_month=ym, plan_code=p_k, strict_loop=None)
                     try:
                         month_audits_compat[tbl_k] = sv_m.audit()
                     finally:
