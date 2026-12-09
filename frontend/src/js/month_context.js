@@ -266,9 +266,24 @@
     }
 
     if (state.activeMonth) {
-      document.querySelectorAll('a[href^="/api/reports/audit_report"]').forEach(a => {
-        const baseHref = (a.getAttribute('href') || '').split('?')[0];
-        a.setAttribute('href', `${baseHref}?month=${encodeURIComponent(state.activeMonth)}`);
+      document.querySelectorAll('a[data-report-kind], a[href*="/api/reports/audit_report"]').forEach(a => {
+        if (!a.dataset.reportKind) {
+          const rawBase = (a.getAttribute('href') || '').split('?')[0];
+          const match = rawBase.match(/\/api\/reports\/(audit_report(?:_plan3)?)$/);
+          a.dataset.reportKind = match ? match[1] : 'audit_report';
+        }
+        const repKind = a.dataset.reportKind;
+        if (state.offlineMode) {
+          const ymCompact = state.activeMonth.replace('-', '');
+          const staticName = repKind === 'audit_report_plan3'
+            ? `audit_report_${ymCompact}.html`
+            : `audit_report_original_${ymCompact}.html`;
+          a.setAttribute('href', `./reports/${staticName}`);
+        } else {
+          const onlinePath = `/api/reports/${repKind}?month=${encodeURIComponent(state.activeMonth)}`;
+          const resolvedHref = typeof global.apiUrl === 'function' ? global.apiUrl(onlinePath) : onlinePath;
+          a.setAttribute('href', resolvedHref);
+        }
       });
     }
     if (typeof global.syncGlobalDirtyStaleBanner === 'function') {
