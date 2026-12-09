@@ -3,7 +3,7 @@ name: logistics-ui-ux-designer
 description: >-
   跨廠物流戰情室 UX/UI 設計規範與前端工程標準：規範全域月份上下文列、月度總控台、
   三步驟匯入精靈、需求矩陣線上編輯與儲存互動、深色戰情室設計系統與前端模組化拆分。
-  當設計或修改 index.html、plans.html、static/ 前端模組與互動視覺元件時觸發。
+  當設計或修改 frontend/index.html、frontend/demand.html、frontend/src/ 前端模組與互動視覺元件時觸發。
 ---
 
 # 跨廠物流戰情室 UX/UI 設計規範（Logistics UI/UX Designer）
@@ -59,5 +59,5 @@ description: >-
   - `#monthlyHubStrip`（月度總控台 3 張就緒卡）僅於總覽／首頁視圖顯示，切換至時刻表、排班與統計分頁時自動隱藏，確保主數據區佔首屏 $\ge 80\%$。
   - 同一視窗最多使用 2 種強調色，按鈕禁止重複堆砌 Emoji 與多重漸層邊框。
 - **前端工程化與實測**：
-  - 嚴禁繼續將所有新功能無止境寫入單一巨型 `index.html`；新開發之月度總控台、線上需求編輯器、趨勢圖與狀態管理應拆分為 `static/js/` 與 `static/css/` 獨立模組。
+  - 嚴禁繼續將所有新功能無止境寫入單一巨型 `frontend/index.html`；新開發之月度總控台、線上需求編輯器、趨勢圖與狀態管理應拆分為 `frontend/src/js/` 與 `frontend/src/css/` 獨立模組（原 `plans.html` 已整併退場）。
   - 每次 UI 改版後必須實測：28/30/31 天大小月切換、趨勢圖節點點擊連動、線上修改需求儲存重載一致性、瀏覽器零 Console Error，並**實際截圖檢視首屏留白與視覺整潔度**。

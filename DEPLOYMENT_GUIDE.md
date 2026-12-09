@@ -1,138 +1,87 @@
-# 晶圓廠物流時刻與運能結算系統 — 系統佈署指南 (Deployment Guide)
+# 晶圓廠跨廠物流排程戰情系統 — 系統佈署指南 (Deployment Guide)
 
-本系統採用 **極簡零依賴架構（Zero External Dependency）**：
-- **後端**：標準 Python 3.8+ 內建模組 (`http.server`, `sqlite3`, `socket`, `json`)，無需安裝任何龐大 pip 套件。
-- **資料庫**：SQLite (`logistics.db`) 單一檔案，免裝 MySQL/PostgreSQL 伺服器。
-- **前端**：響應式 SPA 單頁應用 (`index.html`)，靜態載入 Tailwind CSS、FontAwesome、KaTeX。
+本系統採用 **輕量零外部套件後端＋前後端分離架構**：
+- **後端（`backend/`）**：Python 3.10+ 標準函式庫（`http.server`, `sqlite3`, `json`, `urllib`），支援 REST API 與 `ALLOWED_ORIGINS` CORS 白名單。
+- **資料庫（`backend/data/logistics.db`）**：單一 SQLite 檔案，以 `year_month` 隔離多月份蜂巢資料。
+- **前端（`frontend/`）**：純靜態戰情室 SPA（`index.html`、`demand.html`、`spec.html`、`src/js/`、`src/css/`）與離線快照（`public/snapshot/`）。
 
 ---
 
-## 方案一：廠區 / 辦公室內部 Windows 伺服器（最推薦、最簡單）
+## 方案一：廠區 / 辦公室 Windows 單埠整合佈署（最推薦）
 
-適合部署在廠區專屬電腦或辦公室實體主機，供內部同仁瀏覽。
+### 1. 快速啟動（單機／內網試跑）
+* 雙擊根目錄 **`啟動網站.bat`**，自動以單埠整合模式開啟 `http://localhost:5000/`；或於 PowerShell 執行：
+  ```powershell
+  $env:SERVE_FRONTEND_DIR="..\frontend"
+  python backend/server.py
+  ```
 
-### 步驟 1：開放 Windows 防火牆 Port 5000
-以系統管理員身分開啟 PowerShell，執行：
+### 2. 開放防火牆 Port 5000（以系統管理員執行）
 ```powershell
 New-NetFirewallRule -DisplayName "Logistics Web System (5000)" -Direction Inbound -LocalPort 5000 -Protocol TCP -Action Allow
 ```
 
-### 步驟 2：設定開機自動啟動（常駐服務）
-**方法 A：Windows 工作排程器（Task Scheduler，內建免安裝）**
-1. 按 `Win + R` 輸入 `taskschd.msc` 開啟工作排程器。
-2. 點擊「建立基本工作」➔ 名稱輸入 `LogisticsWebServer`。
-3. 觸發程序選擇「當電腦啟動時」。
-4. 動作選擇「啟動程式」：
-   - 程式或指令碼：`python.exe`
-   - 新增引數：`server.py`
-   - 開始於：`G:\我的雲端硬碟\AI\Logistics`（請替換為實際存放路徑）
-5. 完成後勾選「以最高權限執行」，即可達成開機背景常駐。
-
-**方法 B：使用 NSSM 封裝為 Windows 服務（推薦，具當機重啟能力）**
+### 3. 設定 Windows 開機常駐服務（Task Scheduler 或 NSSM）
 ```cmd
-nssm install LogisticsService python "C:\path\to\server.py"
+nssm install LogisticsService python "C:\path\to\Logistics\backend\server.py"
 nssm set LogisticsService AppDirectory "C:\path\to\Logistics"
+nssm set LogisticsService AppEnvironmentExtra SERVE_FRONTEND_DIR=..\frontend PORT=5000
 nssm start LogisticsService
 ```
-
-### 步驟 3：提供同仁訪問網址
-查詢主機 IP（例如 `10.120.45.67`），告知廠內同仁即可使用：
-```text
-http://10.120.45.67:5000/
-```
+同仁於同網段瀏覽器開啟 `http://<主機IP>:5000/` 即可使用。
 
 ---
 
-## 方案二：Docker 容器化佈署（跨平台標準化）
+## 方案二：Docker 雙容器標準佈署（`api` ＋ `nginx` Web）
 
-若伺服器支援 Docker，此方案最標準且完全隔離環境。
+專案根目錄已內建 [docker-compose.yml](file:///g:/我的雲端硬碟/AI/Logistics/docker-compose.yml)，分別建置 `./backend/Dockerfile`（`fab-logistics-api` 內部 Port 5000）與 `./frontend/Dockerfile`（`fab-logistics-web` 對外 Port 80）：
 
-### 1. 快速一鍵啟動
-專案目錄已內建 `Dockerfile` 與 `docker-compose.yml`，只需在專案目錄下執行：
 ```bash
+# 建置並背景啟動前後端雙容器（掛載 ./backend/data 與 ./backend/exports）
 docker compose up -d --build
-```
 
-### 2. 檢視運行狀態
-```bash
-docker ps
-docker logs -f fab-logistics-web
-```
-
-### 3. 停止與重啟
-```bash
+# 檢視與維運
+docker compose ps
+docker compose logs -f fab-logistics-api
 docker compose down
-docker compose restart
 ```
+
+若需綁定特定網域來源，請同步調整 [docker-compose.yml](file:///g:/我的雲端硬碟/AI/Logistics/docker-compose.yml) 中 `api` 服務之 `ALLOWED_ORIGINS` 環境變數。
 
 ---
 
-## 方案三：Linux 伺服器 / 雲端 VM（Ubuntu / Debian / CentOS）
+## 方案三：Linux VM（systemd ＋ Nginx 反向代理）
 
-若佈署在廠內 Linux VM 或 GCP / AWS 虛擬主機：
+1. **建立 `/etc/systemd/system/logistics-api.service`**：
+   ```ini
+   [Unit]
+   Description=Logistics Schedule API Service
+   After=network.target
 
-### 步驟 1：建立 systemd 服務
-建立服務設定檔 `/etc/systemd/system/logistics.service`：
-```ini
-[Unit]
-Description=Logistics Schedule Web Service
-After=network.target
+   [Service]
+   Type=simple
+   User=ubuntu
+   WorkingDirectory=/opt/logistics
+   ExecStart=/usr/bin/python3 /opt/logistics/backend/server.py
+   Restart=always
+   RestartSec=5
+   Environment=PORT=5000
+   Environment=ALLOWED_ORIGINS=https://logistics.yourdomain.internal
 
-[Service]
-Type=simple
-User=ubuntu
-WorkingDirectory=/opt/logistics
-ExecStart=/usr/bin/python3 /opt/logistics/server.py
-Restart=always
-RestartSec=5
-Environment=PORT=5000
-
-[Install]
-WantedBy=multi-user.target
-```
-
-### 步驟 2：啟用並啟動服務
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable logistics
-sudo systemctl start logistics
-sudo systemctl status logistics
-```
-
-### 步驟 3：設定 Nginx 反向代理（可選，提供標準 80 或 HTTPS 443）
-在 `/etc/nginx/sites-available/default` 加入：
-```nginx
-server {
-    listen 80;
-    server_name logistics.yourdomain.internal;
-
-    location / {
-        proxy_pass http://127.0.0.1:5000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
-}
-```
-重啟 Nginx：`sudo systemctl restart nginx`。
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   執行 `sudo systemctl daemon-reload && sudo systemctl enable --now logistics-api`。
+2. **Nginx 靜態代管 `frontend/` 與反向代理 `/api/`**：將 `/opt/logistics/frontend` 設為網站根目錄，並將 `/api/` 轉發至 `http://127.0.0.1:5000`。
 
 ---
 
-## 方案四：雲端 Serverless / 容器平台（GCP Cloud Run / Render / Fly.io）
+## 資料備份與快照同步規範
 
-- **GCP Cloud Run**：
-  直接連動 Git 儲存庫或以 gcloud CLI 推送映像檔：
-  ```bash
-  gcloud run deploy logistics-system --source . --port 5000 --allow-unauthenticated
-  ```
-- **Render / Fly.io**：
-  選擇 Web Service ➔ 指定 Dockerfile 即可自動建置與對外發布。
-
----
-
-## 備份與維護說明
-
-1. **資料備份**：
-   - 僅需備份 `logistics.db` 單一檔案即可完整保存所有班表、OD 矩陣與司機出勤歷史。
-2. **時刻表批次重設 / 匯入**：
-   - 修改 `init_db.py` 中的班表邏輯後，在網頁第四頁點擊「重新載入」或執行 `python init_db.py` 即可在 1 秒內更新全庫。
+1. **資料庫備份**：定期備份 `backend/data/logistics.db`（及 `backend/exports/` 稽核報告）；回溯驗證基準可搭配 Git tag `baseline-20261209`。
+2. **離線快照同步**：正式庫排程或基準異動並通過稽核後，務必執行：
+   ```powershell
+   python scripts/sync_snapshot.py
+   ```
+   以更新 `frontend/public/snapshot/db_export.json` 與 `db_data.js`。
+3. **上線前健康檢查**：依序執行 `validator.py`（`2026-11` / `2026-12 --strict-loop`）、`backend/tests/test_m1_migration_and_engines.py`（14/14）與 `backend/tests/benchmark_regression.py`（11/11）。

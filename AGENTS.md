@@ -12,8 +12,9 @@
   - 嚴禁寫死單月日期（如 `2026-11`）或固定 `30 天` 迴圈；車牌須隨月份班表動態綁定。
 * **不可妥協之物理與營運紅線**：
   - 車廂裝載上限為 4 籠車 × 12 儲位 = **48 批**；環廠巡迴下游 2-Hop 到站卸貨後在途留存量須 $\le 24$ 批（保底保留 24 批淨空間）。
-  - 22 條需求走廊 24H 利用率須 $\le 85.0\%$，且每 12H 班別至少服務 1 趟；物理行車時間（5/10/15 分鐘）與裝卸作業時間（$\ge 15$ 分鐘）嚴禁壓縮。
+  - 22 條需求走廊 24H 利用率須 $\le 85.0\%$（低負載 60% 下減容操作須預留緩衝 `convert_util_ratio`，回歸測試鎖定 `maxU ≤ 78.5%`），且每 12H 班別至少服務 1 趟；物理行車時間（5/10/15 分鐘）與裝卸作業時間（$\ge 15$ 分鐘）嚴禁壓縮。
   - 司機午/晚餐與跨班交接各固定 60 分鐘，休息時車輛移置「專屬停車區／司機休息室旁（不佔碼頭泊位）」；嘉晶外廠嚴禁安排休息。
+  - 支援車 `Car U` 常態不納入 5 車規劃；若依現場高停靠參數啟用 `include_car_u`，首站以 `CAR_U_START_OFFSET_MINS = 10` 錯開同母港 `8E` 首班進站。
   - 稽核引擎須明確區分「計畫暫停運送（`planned_suspend`）」與「非計畫缺車」。
 * **單代理優先與獨立稽核閘門（預設單代理／按需委派）**：
   - 常駐多代理蜂巢已退場：日常維護、UI 調整、API 修復與待調因子開發，預設由**單一代理**直接實作並執行端到端驗證；僅在跨 3 層以上且契約已鎖定之大型重構時，才按需啟用子代理或 `/teamwork`。
@@ -42,7 +43,12 @@
 ## 三、常用執行與驗證指令
 
 * **啟動本地 REST API（純 API 模式）**：`python backend/server.py`（預設 Port `5000`；單埠代管前端請設定 `SERVE_FRONTEND_DIR=..\frontend` 或執行 `啟動網站.bat`）
-* **執行數位規則稽核引擎**：`python backend/validator.py --table schedules_plan3 --html audit_report_plan3.html`（報告輸出至 `backend/exports/`）
+* **執行數位規則稽核引擎**：
+  - `2026-11` 基準契約：`python backend/validator.py --table schedules_plan3 --html audit_report_202611.html`
+  - `2026-12` 嚴格實戰：`python backend/validator.py --month 2026-12 --plan plan3 --strict-loop --html audit_report_202612.html`
+* **執行自動化測試與回歸閘門**：
+  - 多月與引擎整合測試：`python backend/tests/test_m1_migration_and_engines.py`（14 項測試）
+  - 11 情境雙維度回歸閘門：`python backend/tests/benchmark_regression.py`（含 `maxU ≤ 78.5%`、單走廊最差班距與 `soft_1 == 0`）
 * **同步靜態匯出與離線快照**：`python scripts/sync_snapshot.py`
 
 ---

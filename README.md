@@ -34,10 +34,11 @@
 | 路徑 | 說明 |
 | :--- | :--- |
 | **`backend/server.py`** | REST API 伺服器（月度 `/api/months/*`、求解參數、逐階段追蹤 `stage_trace`、跨方案對比 `/api/plan_comparison` 等） |
-| **`backend/dynamic_scheduler.py`** | 動態排程最佳化引擎：Stage 1A 對稱下界配額、Stage 1.5A/B 跨車長短程對調與內廠 3 站三角小環車、ΔZ₂ 特快填充、Stage 2 碼頭班距退火 |
-| **`backend/validator.py`** | 數位規則稽核引擎：6 項硬性限制式（48 批容量、2-Hop 保底 24 批、12H 覆蓋、走廊利用率紅線、休息停車區與嘉晶 0 休息、物理時序）＋ 2 項軟性指標 |
+| **`backend/dynamic_scheduler.py`** | 動態排程最佳化引擎：Stage 1A 對稱配額、Stage 1.5 `rt / tri24 / tri_od / tri_od_ext` 統一競標與減容緩衝 `convert_util_ratio`、班別意識班距保護、Stage 2 多起點目標規劃與 `Car U` 錯峰偏置 |
+| **`backend/validator.py`** | 數位規則稽核引擎：6 項硬性限制式（48 批容量、2-Hop 保底 24 批、12H 覆蓋、走廊利用率紅線、休息停車區與嘉晶 0 休息、物理時序）＋ 2 項軟性指標 ＋ `CHK-R01～R03` |
 | **`backend/actual_operations_engine.py`** | 實際營運推算引擎：支援 28～31 天動態月曆、月度車牌輪調與雙口徑趨勢（區分 `planned_suspend` 計畫暫停運送日） |
 | **`backend/demand_importer.py` / `roster_importer.py` / `schedule_importer.py`** | 需求雙格式（7×7 對稱與 6×6 單向委工 `8C+8D ➔ 8CD`）、司機排班（含連七一例一休檢查）與時刻表匯入器 |
+| **`backend/tests/`** | `test_m1_migration_and_engines.py`（14 項多月／安全／SQLi 整合測試）與 `benchmark_regression.py`（11 情境雙維度回歸與緩衝閘門） |
 | **`backend/data/logistics.db`** | 正規化 SQLite 資料庫（核心表以 `year_month` 隔離：`monthly_plans`、`demand_matrix`、`demand_raw_inputs`、`driver_roster`、`plan_schedules`、`daily_ops_calendar`、`audit_snapshots`） |
 | **`frontend/index.html`、`frontend/src/js/`** | 整合式戰情室單頁應用（含 `monthly_hub.js`、`solver_params.js`、`stage_trace.js`、`route_compare.js`、`anomaly_hub.js`、`quick_search.js` 等模組；原 `plans.html` 已整併退場） |
 | **`frontend/demand.html`、`frontend/spec.html`** | 運輸需求矩陣編輯專頁與系統規格導覽頁 |
@@ -54,21 +55,25 @@
 * **可調求解參數（`solver_params.js`）**：
   - 支援負載紅線 `max_util_pct`（`65%～100%`）、需求縮放 `demand_scale_pct`（`60%～100%`）、備援車 `include_car_u`、單班停靠站上限 `max_ops_stops_per_shift`、各廠獨立裝卸時間 `dwell_by_fab`，以及預設啟用的 **午休預載＋交接含卸（`preload_break_mode`，每車每班釋出 `+30m`）**。
 * **逐階段透明追蹤（`stage_trace.js`）**：
-  - 於「統計對比報表」提供 Stage 0 ➔ 1A ➔ 1B ➔ 2 ➔ 3 逐階段走廊配額、各車工時利用率與退火緩衝明細。
+  - 於「統計對比報表」提供 Stage 0 ➔ 1A ➔ 1B ➔ 2 ➔ 3 逐階段走廊配額、各車工時利用率與時空調校明細。
+* **穩定基準定版**：`baseline-20261209`（`2026-11` 維持 `published` 100.0 分 / 236 站；`2026-12` `plan3 --strict-loop` 98.2 分 / 6/6 硬約束 / `s1=0`）。
 
 ---
 
 ## 四、常用驗證與稽核指令
 
 ```powershell
-# 1. 執行數位規則稽核引擎（2026-11 基準 與 2026-12 實戰，含嚴格環線檢查）
-python backend/validator.py --month 2026-11 --plan plan3 --strict-loop --html audit_report_202611.html
+# 1. 執行數位規則稽核引擎（2026-11 基準測試契約 與 2026-12 嚴格實戰）
+python backend/validator.py --table schedules_plan3 --html audit_report_202611.html
 python backend/validator.py --month 2026-12 --plan plan3 --strict-loop --html audit_report_202612.html
 
 # 2. 執行多月份與核心引擎自動化整合測試（14 項測試）
 python backend/tests/test_m1_migration_and_engines.py
 
-# 3. 同步離線快照資料
+# 3. 執行 11 情境雙維度回歸與緩衝閘門（統一 demand_scale_pct 口徑，無快照副作用）
+python backend/tests/benchmark_regression.py
+
+# 4. 同步離線快照資料
 python scripts/sync_snapshot.py
 ```
 
