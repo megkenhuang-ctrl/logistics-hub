@@ -38,19 +38,20 @@ FIELD_MED_25_40: Dict[str, int] = {
     '嘉晶創新': 20,
 }
 
-# 基準定義：(標籤, 年月, 需求縮放倍率, solver_params 覆寫, total_lead_time 嚴格門檻, 是否要求 soft1==0)
+# 基準定義（單調鎖緊棘輪：min(4c7d382, 前次合規緩衝基準) + 1.0；只准收緊、嚴禁放寬；低負載 60% 15m/23-35m/25-40m 另強制保留安全緩衝）：
+# (標籤, 年月, 需求縮放倍率, solver_params 覆寫, total_lead_time 嚴格門檻, 是否要求 soft1==0)
 BENCHMARK_SCENARIOS: List[Tuple[str, str, float, Dict[str, Any], float, bool]] = [
-    ('11月 100% (15m, 無預載)', '2026-11', 1.0, {'preload_break_mode': False}, 89.1, True),
-    ('11月 60%  (15m, 無預載)', '2026-11', 0.6, {'preload_break_mode': False}, 86.8, True),
-    ('11月 100% (23/35m, 無預載)', '2026-11', 1.0, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': False}, 109.2, True),
+    ('11月 100% (15m, 無預載)', '2026-11', 1.0, {'preload_break_mode': False}, 85.8, True),
+    ('11月 60%  (15m, 無預載)', '2026-11', 0.6, {'preload_break_mode': False}, 84.3, True),
+    ('11月 100% (23/35m, 無預載)', '2026-11', 1.0, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': False}, 107.6, True),
     ('11月 60%  (23/35m, 無預載)', '2026-11', 0.6, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': False}, 101.6, True),
-    ('11月 60%  (23/35m, 含預載)', '2026-11', 0.6, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': True}, 106.0, True),
-    ('11月 100% (25/40m, 含CarU)', '2026-11', 1.0, {'dwell_by_fab': FIELD_MED_25_40, 'include_car_u': True, 'preload_break_mode': False}, 102.0, False),
-    ('11月 60%  (25/40m, 5車無預載)', '2026-11', 0.6, {'dwell_by_fab': FIELD_MED_25_40, 'preload_break_mode': False}, 108.2, True),
-    ('12月 80%  (15m, 無預載)', '2026-12', 1.0, {'preload_break_mode': False}, 86.5, True),
-    ('12月 60%  (×0.75, 15m, 無預載)', '2026-12', 0.75, {'preload_break_mode': False}, 84.5, True),
-    ('12月 80%  (25/40m, 100%預載)', '2026-12', 1.0, {'dwell_by_fab': FIELD_MED_25_40, 'max_util_pct': 100.0, 'preload_break_mode': True}, 121.0, True),
-    ('12月 60%  (25/40m, 85%無預載)', '2026-12', 0.75, {'dwell_by_fab': FIELD_MED_25_40, 'max_util_pct': 85.0, 'preload_break_mode': False}, 117.0, True),
+    ('11月 60%  (23/35m, 含預載)', '2026-11', 0.6, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': True}, 100.0, True),
+    ('11月 100% (25/40m, 含CarU)', '2026-11', 1.0, {'dwell_by_fab': FIELD_MED_25_40, 'include_car_u': True, 'preload_break_mode': False}, 99.0, True),
+    ('11月 60%  (25/40m, 5車無預載)', '2026-11', 0.6, {'dwell_by_fab': FIELD_MED_25_40, 'preload_break_mode': False}, 104.0, True),
+    ('12月 80%  (15m, 無預載)', '2026-12', 1.0, {'preload_break_mode': False}, 83.6, True),
+    ('12月 60%  (×0.75, 15m, 無預載)', '2026-12', 0.75, {'preload_break_mode': False}, 82.5, True),
+    ('12月 80%  (25/40m, 100%預載)', '2026-12', 1.0, {'dwell_by_fab': FIELD_MED_25_40, 'max_util_pct': 100.0, 'preload_break_mode': True}, 117.6, True),
+    ('12月 60%  (25/40m, 85%無預載)', '2026-12', 0.75, {'dwell_by_fab': FIELD_MED_25_40, 'max_util_pct': 85.0, 'preload_break_mode': False}, 115.9, True),
 ]
 
 
@@ -155,23 +156,30 @@ def run_benchmark(enforce_gate: bool = True) -> int:
             soft2 = len(aud['rules']['soft_2_dest_diversity'].get('warnings', []))
             conn = sqlite3.connect(tmp_db)
             try:
+                car_filter = "" if extra.get('include_car_u') else " AND car_id != 'Car_U'"
                 rows = conn.execute(
-                    "SELECT mode, od_flow FROM plan_schedules WHERE year_month = ? AND plan_code = 'plan3' AND is_break = 0",
+                    f"SELECT mode, od_flow, shift FROM plan_schedules WHERE year_month = ? AND plan_code = 'plan3' AND is_break = 0{car_filter}",
                     (ym,),
                 ).fetchall()
             finally:
                 conn.close()
-            ring_cnt = sum(1 for m, _o in rows if '環廠' in m)
-            small_cnt = sum(1 for m, _o in rows if '小環' in m)
-            con_1st = sum(1 for _m, o in rows if '<br>' in (o or ''))
+            ring_cnt = sum(1 for m, _o, _sh in rows if '環廠' in m)
+            ring_day = sum(1 for m, _o, sh in rows if '環廠' in m and sh == 'day')
+            ring_night = sum(1 for m, _o, sh in rows if '環廠' in m and sh == 'night')
+            small_cnt = sum(1 for m, _o, _sh in rows if '小環' in m)
+            con_1st = sum(1 for _m, o, _sh in rows if '<br>' in (o or ''))
 
             tot = float(s['total_lead_time_mins'])
+            max_u = float(s['max_utilization'])
+            # 60% 低負載情境（11月 60% 全組 & 12月 60% 15m）嚴格鎖定 maxU <= 78.5%，禁止抽乾主幹走廊逼近 85% 紅線
+            is_low_load_buf = ('60%' in label) and not ('25/40m, 85%' in label)
+            buf_ok = (max_u <= 78.5) if is_low_load_buf else True
             hard_ok = (s['hard_pass_count'] == 6 and s['hard_total_count'] == 6)
             soft1_ok = (soft1 == 0) if check_soft1 else True
-            gate_ok = hard_ok and soft1_ok and (tot <= max_total_allowed)
+            gate_ok = hard_ok and soft1_ok and buf_ok and (tot <= max_total_allowed)
             if not gate_ok:
                 failures.append(
-                    f"[{label}] hard={s['hard_pass_count']}/6 soft1={soft1} total={tot:.1f} > gate {max_total_allowed:.1f}"
+                    f"[{label}] hard={s['hard_pass_count']}/6 soft1={soft1} maxU={max_u:.1f}% total={tot:.1f} > gate {max_total_allowed:.1f}"
                 )
 
             if label.startswith('11月 100% (23/35m'):
@@ -195,7 +203,8 @@ def run_benchmark(enforce_gate: bool = True) -> int:
                 f"[{mark}] {label:<30} | sc={s['overall_score']:>5.1f} hard={s['hard_pass_count']}/6 "
                 f"等={s['real_avg_wait_mins']:>5.1f} 在車={s['avg_ride_mins']:>4.1f} "
                 f"總={tot:>5.1f}(≤{max_total_allowed:.1f}) 最長={s['weighted_max_gap_mins']:>5.1f} "
-                f"空窗={s['fleet_blackout_mins']:>3} 環={ring_cnt}/小={small_cnt}(首{con_1st}) s1={soft1} s2={soft2}",
+                f"空窗={s['fleet_blackout_mins']:>3} maxU={s['max_utilization']:>4.1f}% "
+                f"環={ring_cnt}(日{ring_day}/夜{ring_night})/小={small_cnt}(首{con_1st}) s1={soft1} s2={soft2}",
                 flush=True,
             )
 

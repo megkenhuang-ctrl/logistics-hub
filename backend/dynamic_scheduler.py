@@ -90,6 +90,7 @@ GAP_SOFT_CEILING_MINS = 480.0
 GAP_PEAK_FACTOR = 1.35
 W_GAP_EXCESS = 0.015
 W_SOFT2_GOAL = 1.0
+CAR_U_START_OFFSET_MINS = 10
 # 固定工時開銷：午/晚餐前卸貨 15m + 用餐 60m + 終點回廠 15m + 跨班交接 60m = 150m
 # 保留 25m 餘裕供跨車碼頭錯峰微調 -> 可排班往返預算 545m (上限 570m)
 MAX_CYCLE_BUDGET_HARD = 570
@@ -219,8 +220,13 @@ def _order_trips_for_diversity(
     # 依出現次數多寡決定微小相位偏移，將低頻趟次置於中段而非末尾
     sig_keys = sorted(groups.keys(), key=lambda k: (-len(groups[k]), k))
     placed: List[Tuple[float, int, Tuple[str, ...]]] = []
-    num_sigs = max(1, len(sig_keys))
-    for s_idx, sig in enumerate(sig_keys):
+    singleton_keys = sorted(
+        (sig for sig in sig_keys if len(groups[sig]) == 1 and sig[0] in ('tri_od', 'tri')),
+        key=lambda k: (0 if k[0] == 'tri_od' else 1, k),
+    )
+    multi_keys = [sig for sig in sig_keys if not (len(groups[sig]) == 1 and sig[0] in ('tri_od', 'tri'))]
+    num_sigs = max(1, len(multi_keys))
+    for s_idx, sig in enumerate(multi_keys):
         lst = groups[sig]
         m = len(lst)
         jitter = (s_idx / num_sigs) * 0.15
@@ -229,6 +235,12 @@ def _order_trips_for_diversity(
             if reverse_phase:
                 phase = 1.0 - phase
             placed.append((phase, s_idx, tr))
+    n_single = len(singleton_keys)
+    for k_s, sig in enumerate(singleton_keys):
+        phase = (k_s + 0.5) / n_single
+        if reverse_phase:
+            phase = 1.0 - phase
+        placed.append((phase, len(multi_keys) + k_s, groups[sig][0]))
     placed.sort(key=lambda x: (x[0], x[1]))
     return [x[2] for x in placed]
 
@@ -311,7 +323,7 @@ def _build_car_shift_timeline(
     part2 = ordered_trips[split_idx:]
 
     stops: List[Dict[str, Any]] = []
-    cur_t = shift_start
+    cur_t = shift_start + (CAR_U_START_OFFSET_MINS if car_meta['car_id'] == 'Car_U' else 0)
     stop_no = 0
     extra_ptr = 0
 
@@ -618,7 +630,8 @@ def _optimize_shift_headways(
                 _trip_cost(c_meta['hub'], t, inner_dwell_mode, dwell_by_fab)
                 for t in trips
             )
-            slack = max(0, hard_budget - used)
+            start_offset = CAR_U_START_OFFSET_MINS if cid == 'Car_U' else 0
+            slack = max(0, hard_budget - start_offset - used)
             st_map[cid] = slack
             arr_ex = [0] * max(1, trip_stops_count)
             req_stagger = (
@@ -803,6 +816,8 @@ def solve_month_schedules(
 
     params = normalize_solver_params(solver_params)
     util_ratio = params['max_util_pct'] / 100.0
+    # 減容保留安全緩衝天花板（85% 紅線時預留至少 8% 波動餘裕至 77.0%，兼顧低負載成環空間與避免主幹抽乾）
+    convert_util_ratio = min(util_ratio, max(0.70, util_ratio - 0.08))
     scale_ratio = params['demand_scale_pct'] / 100.0
     if params['demand_scale_pct'] < 100.0:
         corridors = {k: max(1, math.ceil(v * scale_ratio)) for k, v in corridors.items()}
@@ -853,9 +868,10 @@ def solve_month_schedules(
         shift_dir_counts['day'][(o, d)] = c_d
         shift_dir_counts['night'][(o, d)] = c_n
     day_final_dir_caps: Dict[Tuple[str, str], int] = {}
+    day_tri_od_cnt = 0
 
     for shift in ('day', 'night'):
-        car_used = {c['car_id']: 0 for c in active_fleet}
+        car_used = {c['car_id']: (CAR_U_START_OFFSET_MINS if c['car_id'] == 'Car_U' else 0) for c in active_fleet}
         car_trips: Dict[str, List[Tuple[str, ...]]] = {c['car_id']: [] for c in active_fleet}
 
         # 先讓單一母港（如 Car A <-> 嘉晶外廠）落袋，再按高需求量優先配置給直屬母港車，避免 60m 直達變 130m 外派
@@ -1010,19 +1026,27 @@ def solve_month_schedules(
                             tot_c += t[6]
             return tot_c
 
-        def _od_marginal_benefit(o_fab: str, d_fab: str, n_dir: int, d_dir: int) -> float:
-            """嚴格對齊 Stage 2 目標規劃導數：需求加權 1440*D/(n(n+1)) + 1.35倍峰值係數超標偏差 d_od^+ 減少量。"""
+        def _od_marginal_benefit(
+            o_fab: str,
+            d_fab: str,
+            n_dir: int,
+            d_dir: int,
+            n_sh_override: Optional[int] = None,
+        ) -> float:
+            """嚴格對齊 Stage 2 目標規劃導數：需求加權 1440*D/(n(n+1)) + 班別意識最長班距超標偏差 d_od^+ 減少量。"""
             if d_dir <= 0:
                 return 0.0
             n_eff = max(1, n_dir)
+            n_sh = max(
+                1,
+                shift_dir_counts[shift].get((o_fab, d_fab), 0) if n_sh_override is None else n_sh_override,
+            )
             base = 1440.0 * float(d_dir) / (n_eff * (n_eff + 1))
-            gap_before = GAP_PEAK_FACTOR * 1440.0 / n_eff
-            gap_after = GAP_PEAK_FACTOR * 1440.0 / (n_eff + 1)
+            gap_before = max(GAP_PEAK_FACTOR * 1440.0 / n_eff, 720.0 / n_sh)
+            gap_after = max(GAP_PEAK_FACTOR * 1440.0 / (n_eff + 1), 720.0 / (n_sh + 1))
             delta_d_plus = max(0.0, gap_before - GAP_SOFT_CEILING_MINS) - max(0.0, gap_after - GAP_SOFT_CEILING_MINS)
             if delta_d_plus > 0.0:
                 base += W_GAP_EXCESS * delta_d_plus * total_dem_all
-            if shift == 'night' and shift_dir_counts['night'].get((o_fab, d_fab), 0) < shift_dir_counts['day'].get((o_fab, d_fab), 0):
-                base *= 1.5
             return base
 
         def _dir_gap_and_wait_gain(o_fab: str, d_fab: str) -> float:
@@ -1032,12 +1056,13 @@ def solve_month_schedules(
             return _od_marginal_benefit(o_fab, d_fab, dir_24h_count.get((o_fab, d_fab), 2), d_dir)
 
         def _dir_drop_loss(o_fab: str, d_fab: str) -> float:
-            """計算抽離 1 趟 (o_fab -> d_fab) 時，反方向既有班距與等候損失（與 _od_marginal_benefit 同口徑）。"""
+            """計算抽離 1 趟 (o_fab -> d_fab) 時，24H 與當班班距覆蓋損耗（與 _od_marginal_benefit 同口徑）。"""
             d_dir = dem_od_map.get((o_fab, d_fab), 0)
             if d_dir <= 0:
                 return 0.0
             n_cur = max(2, dir_24h_count.get((o_fab, d_fab), 2))
-            return _od_marginal_benefit(o_fab, d_fab, n_cur - 1, d_dir)
+            n_sh_cur = max(2, shift_dir_counts[shift].get((o_fab, d_fab), 2))
+            return _od_marginal_benefit(o_fab, d_fab, n_cur - 1, d_dir, n_sh_override=n_sh_cur - 1)
 
         def _fill_delta_z2() -> int:
             added = 0
@@ -1085,7 +1110,7 @@ def solve_month_schedules(
                                 dem_uh = dem_od_map.get((u, h), 0)
                                 dem_hv = dem_od_map.get((h, v), 0)
                                 dem_vh = dem_od_map.get((v, h), 0)
-                                # 逐有向 OD 扣除既有趟次運能（含他車與本車其餘趟次），嚴守 U <= 85%
+                                # 逐有向 OD 扣除既有趟次運能，減容轉換卡控安全緩衝天花板 convert_util_ratio（避免將主幹道抽乾至紅線）
                                 other_hu = _dir_shift_cap(h, u) - 48
                                 other_uh = _dir_shift_cap(u, h) - 48
                                 other_hv = _dir_shift_cap(h, v) - 48
@@ -1093,15 +1118,15 @@ def solve_month_schedules(
                                 if shift == 'day':
                                     n_base_u = req_shift_counts['night'].get(ku, 0) * 48
                                     n_base_v = req_shift_counts['night'].get(kv, 0) * 48
-                                    req_hu = max(dem_hu / (2.0 * util_ratio), float(math.ceil(dem_hu / util_ratio) - n_base_u))
-                                    req_uh = max(dem_uh / (2.0 * util_ratio), float(math.ceil(dem_uh / util_ratio) - n_base_u))
-                                    req_hv = max(dem_hv / (2.0 * util_ratio), float(math.ceil(dem_hv / util_ratio) - n_base_v))
-                                    req_vh = max(dem_vh / (2.0 * util_ratio), float(math.ceil(dem_vh / util_ratio) - n_base_v))
+                                    req_hu = max(dem_hu / (2.0 * convert_util_ratio), float(math.ceil(dem_hu / convert_util_ratio) - n_base_u))
+                                    req_uh = max(dem_uh / (2.0 * convert_util_ratio), float(math.ceil(dem_uh / convert_util_ratio) - n_base_u))
+                                    req_hv = max(dem_hv / (2.0 * convert_util_ratio), float(math.ceil(dem_hv / convert_util_ratio) - n_base_v))
+                                    req_vh = max(dem_vh / (2.0 * convert_util_ratio), float(math.ceil(dem_vh / convert_util_ratio) - n_base_v))
                                 else:
-                                    req_hu = float(math.ceil(dem_hu / util_ratio) - day_final_dir_caps.get((h, u), 0))
-                                    req_uh = float(math.ceil(dem_uh / util_ratio) - day_final_dir_caps.get((u, h), 0))
-                                    req_hv = float(math.ceil(dem_hv / util_ratio) - day_final_dir_caps.get((h, v), 0))
-                                    req_vh = float(math.ceil(dem_vh / util_ratio) - day_final_dir_caps.get((v, h), 0))
+                                    req_hu = float(math.ceil(dem_hu / convert_util_ratio) - day_final_dir_caps.get((h, u), 0))
+                                    req_uh = float(math.ceil(dem_uh / convert_util_ratio) - day_final_dir_caps.get((u, h), 0))
+                                    req_hv = float(math.ceil(dem_hv / convert_util_ratio) - day_final_dir_caps.get((h, v), 0))
+                                    req_vh = float(math.ceil(dem_vh / convert_util_ratio) - day_final_dir_caps.get((v, h), 0))
                                 need_u = max(0.0, req_hu - other_hu, req_uh - other_uh)
                                 need_v = max(0.0, req_hv - other_hv, req_vh - other_vh)
                                 if need_u > 48.0 or need_v > 48.0:
@@ -1137,6 +1162,10 @@ def solve_month_schedules(
                                 if net_gain > best_gain:
                                     best_gain = net_gain
                                     best_action = ('tri24', cid, rt_indices[u][0], rt_indices[v][0], u, v, c_u, c_v, delta_cost)
+
+                        shift_tri_od_cnt = sum(1 for c_m in active_fleet for tr_m in car_trips[c_m['car_id']] if tr_m[0] == 'tri_od')
+                        car_tri_od_cnt = sum(1 for tr_m in car_trips[cid] if tr_m[0] == 'tri_od')
+                        loop_bal_w = (0.75 ** car_tri_od_cnt) * (0.70 if (shift == 'night' and shift_tri_od_cnt >= max(1, day_tri_od_cnt)) else 1.0)
 
                         # 選項 3A：新建整趟跨走廊多站環廠 ('tri_od'：H->u->v->H)
                         if max_ops <= 0 or cur_stops + 3 <= max_ops:
@@ -1175,7 +1204,7 @@ def solve_month_schedules(
                                     if c_vh_l == 0:
                                         empty_mins += _fab_base_dwell(v, inner_dwell_mode, dwell_by_fab) + _transit_mins(v, h)
                                     eff_cost = c_tri + 0.5 * empty_mins
-                                    net_tri_od = (b_total - r_pen) / max(15.0, eff_cost)
+                                    net_tri_od = loop_bal_w * (b_total - r_pen) / max(15.0, eff_cost)
                                     if net_tri_od > best_gain:
                                         best_gain = net_tri_od
                                         best_action = ('tri_od', cid, u, v, c_hu_l, c_hv_l, c_uv_l, c_vh_l, c_tri)
@@ -1190,16 +1219,16 @@ def solve_month_schedules(
                                     continue
                                 other_uh = _dir_shift_cap(u, h) - 48
                                 if shift == 'day':
-                                    req_uh = max(dem_uh / (2.0 * util_ratio), float(math.ceil(dem_uh / util_ratio) - req_shift_counts['night'].get(ku, 0) * 48))
+                                    req_uh = max(dem_uh / (2.0 * convert_util_ratio), float(math.ceil(dem_uh / convert_util_ratio) - req_shift_counts['night'].get(ku, 0) * 48))
                                 else:
-                                    req_uh = float(math.ceil(dem_uh / util_ratio) - day_final_dir_caps.get((u, h), 0))
+                                    req_uh = float(math.ceil(dem_uh / convert_util_ratio) - day_final_dir_caps.get((u, h), 0))
                                 if other_uh < req_uh:
                                     continue
                                 other_hu = _dir_shift_cap(h, u) - 48
                                 if shift == 'day':
-                                    req_hu = max(dem_hu / (2.0 * util_ratio), float(math.ceil(dem_hu / util_ratio) - req_shift_counts['night'].get(ku, 0) * 48))
+                                    req_hu = max(dem_hu / (2.0 * convert_util_ratio), float(math.ceil(dem_hu / convert_util_ratio) - req_shift_counts['night'].get(ku, 0) * 48))
                                 else:
-                                    req_hu = float(math.ceil(dem_hu / util_ratio) - day_final_dir_caps.get((h, u), 0))
+                                    req_hu = float(math.ceil(dem_hu / convert_util_ratio) - day_final_dir_caps.get((h, u), 0))
                                 need_hu = max(0.0, req_hu - other_hu)
                                 if need_hu > 48.0:
                                     continue
@@ -1223,6 +1252,8 @@ def solve_month_schedules(
                                         c_hu_l = (min(48, max(24, int(math.ceil(need_hu)))) if use_bypass else 48)
                                     else:
                                         c_hu_l = 0
+                                    if dem_hu > 0 and c_hu_l == 0 and shift_dir_counts[shift].get((h, u), 0) < 2:
+                                        continue
                                     rem_leave_h = 48 - c_hu_l
                                     c_hv_l = min(24, rem_leave_h) if use_bypass else 0
                                     c_uv_l = 48 - c_hv_l
@@ -1230,8 +1261,11 @@ def solve_month_schedules(
                                         continue
                                     c_vh_l = 48 if dem_od_map.get((v, h), 0) > 0 else 0
                                     b_ext = _dir_gap_and_wait_gain(u, v) - _dir_drop_loss(u, h)
-                                    if c_hu_l == 0 and dem_hu > 0:
-                                        b_ext -= _dir_drop_loss(h, u)
+                                    if dem_hu > 0:
+                                        if c_hu_l == 0:
+                                            b_ext -= _dir_drop_loss(h, u)
+                                        elif c_hu_l < 48:
+                                            b_ext -= ((48 - c_hu_l) / 48.0) * 0.35 * _dir_gap_and_wait_gain(h, u)
                                     if c_vh_l > 0:
                                         b_ext += _dir_gap_and_wait_gain(v, h)
                                     if c_hv_l > 0:
@@ -1243,7 +1277,7 @@ def solve_month_schedules(
                                     if c_vh_l == 0:
                                         empty_mins += _fab_base_dwell(v, inner_dwell_mode, dwell_by_fab) + _transit_mins(v, h)
                                     eff_ext = max(15.0, float(delta_ext) + 0.5 * empty_mins)
-                                    net_ext = (b_ext - r_pen) / eff_ext
+                                    net_ext = loop_bal_w * (b_ext - r_pen) / eff_ext
                                     if net_ext > best_gain:
                                         best_gain = net_ext
                                         best_action = ('tri_od_ext', cid, idx_list[0], u, v, c_hu_l, c_hv_l, c_uv_l, c_vh_l, delta_ext)
@@ -1278,11 +1312,11 @@ def solve_month_schedules(
                     car_trips[cid].append(('tri_od', u, v, c_hu_l, c_hv_l, c_uv_l, c_vh_l))
                     car_used[cid] += delta_ext
                     if (u, hub_f) in dir_24h_count:
-                        dir_24h_count[(u, hub_f)] = max(1, dir_24h_count[(u, hub_f)] - 1)
-                        shift_dir_counts[shift][(u, hub_f)] = max(1, shift_dir_counts[shift][(u, hub_f)] - 1)
+                        dir_24h_count[(u, hub_f)] = max(0, dir_24h_count[(u, hub_f)] - 1)
+                        shift_dir_counts[shift][(u, hub_f)] = max(0, shift_dir_counts[shift][(u, hub_f)] - 1)
                     if c_hu_l == 0 and (hub_f, u) in dir_24h_count:
-                        dir_24h_count[(hub_f, u)] = max(1, dir_24h_count[(hub_f, u)] - 1)
-                        shift_dir_counts[shift][(hub_f, u)] = max(1, shift_dir_counts[shift][(hub_f, u)] - 1)
+                        dir_24h_count[(hub_f, u)] = max(0, dir_24h_count[(hub_f, u)] - 1)
+                        shift_dir_counts[shift][(hub_f, u)] = max(0, shift_dir_counts[shift][(hub_f, u)] - 1)
                     for ka, kb, w_inc in (
                         (hub_f, v, c_hv_l),
                         (u, v, c_uv_l),
@@ -1467,6 +1501,7 @@ def solve_month_schedules(
             for ka, kb in list(corridors.keys()):
                 day_final_dir_caps[(ka, kb)] = _dir_shift_cap(ka, kb)
                 day_final_dir_caps[(kb, ka)] = _dir_shift_cap(kb, ka)
+            day_tri_od_cnt = sum(1 for cid_m in car_trips for tr_m in car_trips[cid_m] if tr_m[0] == 'tri_od')
 
         assigned_by_shift[shift] = car_trips
 
@@ -1557,7 +1592,7 @@ def solve_month_schedules(
                 gmax = float(max(gs))
                 rwait = sum(g * g for g in gs) / 2880.0
             if gmax > GAP_SOFT_CEILING_MINS:
-                excess_gap_sum += (gmax - GAP_SOFT_CEILING_MINS)
+                excess_gap_sum += dem_val * (gmax - GAP_SOFT_CEILING_MINS)
             rcnt = od_ride_cnt.get((o, d), 0)
             rride = (od_ride_sum.get((o, d), 0.0) / rcnt) if rcnt > 0 else 0.0
             tot_gap_weighted += dem_val * gmax
@@ -1567,8 +1602,8 @@ def solve_month_schedules(
         avg_lead = tot_lead_weighted / sum_dem
         all_s = sorted(all_phases)
         blackout = max([all_s[k + 1] - all_s[k] for k in range(len(all_s) - 1)] + [1440 - all_s[-1] + all_s[0]]) if all_s else 1440
-        # 標準量綱目標函數（單位：分鐘）：總待運(1.0)為主軸 + 最長班距(0.35) + 偏差 d_od^+(0.004) + 全隊空窗(0.35) + soft2(1.0)
-        obj = 1.0 * avg_lead + 0.35 * avg_gap + 0.004 * excess_gap_sum + 0.35 * blackout + W_SOFT2_GOAL * soft2_confs
+        # 標準量綱目標函數（單位：分鐘）：總待運(1.0)為主軸 + 最長班距(0.35) + 需求加權偏差 d_od^+(0.02) + 全隊空窗(0.35) + soft2(1.0)
+        obj = 1.0 * avg_lead + 0.35 * avg_gap + 0.02 * (excess_gap_sum / sum_dem) + 0.35 * blackout + W_SOFT2_GOAL * soft2_confs
         return (dock_confs, obj, soft2_confs)
 
     init_assigned = {
@@ -1591,10 +1626,11 @@ def solve_month_schedules(
         nonlocal best_eval
         for _rnd in range(max_rounds):
             improved_rot = False
+            sweep_fleet = active_fleet if (_rnd % 2 == 0) else list(reversed(active_fleet))
             for sh in ('day', 'night'):
                 if rescue_fwd and best_eval[0] == 0:
                     return
-                for c_meta in active_fleet:
+                for c_meta in sweep_fleet:
                     cid = c_meta['car_id']
                     orig_seq = list(assigned_by_shift[sh][cid])
                     n_tr = len(orig_seq)
@@ -1606,8 +1642,8 @@ def solve_month_schedules(
                     best_local_rows = built_shifts[sh]
                     stag_opts = (False, True) if _can_stagger(sh, cid) else (False,)
                     cand_sequences = [(orig_seq[rot:] + orig_seq[:rot]) for rot in range(n_tr)]
-                    if best_eval[0] > 0 or best_eval[2] > 0 or n_tr <= 8:
-                        max_span = 5 if rescue_fwd else (n_tr if (best_eval[0] > 0 or n_tr <= 8) else 4)
+                    if best_eval[0] > 0 or best_eval[2] > 0 or n_tr <= 10:
+                        max_span = 5 if rescue_fwd else (n_tr if (best_eval[0] > 0 or n_tr <= 10) else 5)
                         for ii in range(n_tr):
                             for jj in range(ii + 1, min(n_tr, ii + max_span)):
                                 if orig_seq[ii] != orig_seq[jj]:
@@ -1667,7 +1703,7 @@ def solve_month_schedules(
                 if best_eval[0] == 0:
                     return
 
-    _run_stage2_rounds(max_rounds=2, rescue_fwd=False)
+    _run_stage2_rounds(max_rounds=3, rescue_fwd=False)
 
     # 若主搜尋後仍殘餘泊位衝突，依序以多階梯 reserve 與從初始序重啟 quick_borrow_fwd 座標搜尋補救（不拖慢主迴圈）
     if best_eval[0] > 0:
@@ -1690,6 +1726,40 @@ def solve_month_schedules(
                 _run_stage2_rounds(max_rounds=2, rescue_fwd=True)
             if best_eval[0] > 0:
                 _apply_multi_reserve_rescue()
+            if best_eval[0] > 0:
+                for sh_r in ('day', 'night'):
+                    sh_confs = _find_dock_conflicts({
+                        c_meta['car_id']: [r for r in built_shifts[sh_r] if r['car_id'] == c_meta['car_id']]
+                        for c_meta in active_fleet
+                    })
+                    if not sh_confs:
+                        continue
+                    conf_cids = {c for _, cb, _, ca, _, _ in sh_confs for c in (cb, ca)}
+                    for c_meta in active_fleet:
+                        cid_r = c_meta['car_id']
+                        if cid_r not in conf_cids:
+                            continue
+                        orig_sq = list(assigned_by_shift[sh_r][cid_r])
+                        for rot_r in range(1, len(orig_sq)):
+                            assigned_by_shift[sh_r][cid_r] = orig_sq[rot_r:] + orig_sq[:rot_r]
+                            mr_rows = _optimize_shift_headways(
+                                assigned_by_shift[sh_r], sh_r, dem24_map, seed=seed, fleet=active_fleet,
+                                inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
+                                preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh_r],
+                                allow_multi_reserve=True, quick_borrow_fwd=True,
+                            )
+                            mr_eval = _eval_24h_goal_cost(
+                                mr_rows if sh_r == 'day' else built_shifts['day'],
+                                mr_rows if sh_r == 'night' else built_shifts['night'],
+                            )
+                            if mr_eval < best_eval:
+                                best_eval = mr_eval
+                                built_shifts[sh_r] = mr_rows
+                                if best_eval[0] == 0:
+                                    break
+                        if best_eval[0] == 0:
+                            break
+                        assigned_by_shift[sh_r][cid_r] = orig_sq
             if saved_eval < best_eval:
                 built_shifts = saved_shifts
                 best_eval = saved_eval
