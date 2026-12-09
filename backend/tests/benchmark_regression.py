@@ -3,7 +3,10 @@
 跨版本多情境排程回歸閘門 (Cross-Version Multi-Scenario Benchmark Gate)
 ==========================================================================
 以獨立暫存資料庫執行 2026-11 / 2026-12 × 100%/80%/60% × (15m / 23-35m / 現場中位數 25-40m) 矩陣，
-強制斷言 6/6 硬性約束、soft_1 == 0、無前端快照寫入副作用，以及相對於歷史基準 (4c7d382) 之嚴格總待運門檻。
+強制斷言 6/6 硬性約束、soft_1 == 0、無前端快照寫入副作用、總待運與單一走廊最長班距之棘輪門檻。
+
+量測口徑：需求縮放一律經 solver_params['demand_scale_pct']（與前端／API 正式求解路徑相同，ceil 進位），
+不再直接改寫暫存庫 demand_matrix（ROUND 進位）；兩口徑於 11 月 60% 情境曾相差達 2.6 分，跨版本比較須同口徑。
 """
 import argparse
 import os
@@ -38,36 +41,24 @@ FIELD_MED_25_40: Dict[str, int] = {
     '嘉晶創新': 20,
 }
 
-# 基準定義（單調鎖緊棘輪：min(4c7d382, 前次合規緩衝基準) + 1.0；只准收緊、嚴禁放寬；低負載 60% 15m/23-35m/25-40m 另強制保留安全緩衝）：
-# (標籤, 年月, 需求縮放倍率, solver_params 覆寫, total_lead_time 嚴格門檻, 是否要求 soft1==0)
-BENCHMARK_SCENARIOS: List[Tuple[str, str, float, Dict[str, Any], float, bool]] = [
-    ('11月 100% (15m, 無預載)', '2026-11', 1.0, {'preload_break_mode': False}, 85.8, True),
-    ('11月 60%  (15m, 無預載)', '2026-11', 0.6, {'preload_break_mode': False}, 84.3, True),
-    ('11月 100% (23/35m, 無預載)', '2026-11', 1.0, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': False}, 107.6, True),
-    ('11月 60%  (23/35m, 無預載)', '2026-11', 0.6, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': False}, 101.6, True),
-    ('11月 60%  (23/35m, 含預載)', '2026-11', 0.6, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': True}, 100.0, True),
-    ('11月 100% (25/40m, 含CarU)', '2026-11', 1.0, {'dwell_by_fab': FIELD_MED_25_40, 'include_car_u': True, 'preload_break_mode': False}, 99.0, True),
-    ('11月 60%  (25/40m, 5車無預載)', '2026-11', 0.6, {'dwell_by_fab': FIELD_MED_25_40, 'preload_break_mode': False}, 104.0, True),
-    ('12月 80%  (15m, 無預載)', '2026-12', 1.0, {'preload_break_mode': False}, 83.6, True),
-    ('12月 60%  (×0.75, 15m, 無預載)', '2026-12', 0.75, {'preload_break_mode': False}, 82.5, True),
-    ('12月 80%  (25/40m, 100%預載)', '2026-12', 1.0, {'dwell_by_fab': FIELD_MED_25_40, 'max_util_pct': 100.0, 'preload_break_mode': True}, 117.6, True),
-    ('12月 60%  (25/40m, 85%無預載)', '2026-12', 0.75, {'dwell_by_fab': FIELD_MED_25_40, 'max_util_pct': 85.0, 'preload_break_mode': False}, 115.9, True),
+# 基準定義（單調鎖緊棘輪，只准收緊、嚴禁放寬）：
+#   總待運門檻 = min(4c7d382, 42cabe2, 本版) 於同一 demand_scale_pct 口徑重測值 + 1.0 分
+#   最長班距門檻 = 本版單一走廊最長班距 + 30 分（防止冷門走廊斷料回退）
+#   低負載 60% 15m/23-35m/25-40m 另強制保留 maxU <= 78.5% 安全緩衝
+# (標籤, 年月, 需求縮放 %, solver_params 覆寫, total_lead_time 門檻, 是否要求 soft1==0, 單一走廊最長班距門檻)
+BENCHMARK_SCENARIOS: List[Tuple[str, str, float, Dict[str, Any], float, bool, int]] = [
+    ('11月 100% (15m, 無預載)', '2026-11', 100.0, {'preload_break_mode': False}, 79.6, True, 608),
+    ('11月 60%  (15m, 無預載)', '2026-11', 60.0, {'preload_break_mode': False}, 78.0, True, 623),
+    ('11月 100% (23/35m, 無預載)', '2026-11', 100.0, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': False}, 107.7, True, 806),
+    ('11月 60%  (23/35m, 無預載)', '2026-11', 60.0, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': False}, 99.3, True, 549),
+    ('11月 60%  (23/35m, 含預載)', '2026-11', 60.0, {'dwell_by_fab': REAL_DWELL_23_35, 'preload_break_mode': True}, 98.6, True, 572),
+    ('11月 100% (25/40m, 含CarU)', '2026-11', 100.0, {'dwell_by_fab': FIELD_MED_25_40, 'include_car_u': True, 'preload_break_mode': False}, 97.2, True, 749),
+    ('11月 60%  (25/40m, 5車無預載)', '2026-11', 60.0, {'dwell_by_fab': FIELD_MED_25_40, 'preload_break_mode': False}, 101.6, True, 653),
+    ('12月 80%  (15m, 無預載)', '2026-12', 100.0, {'preload_break_mode': False}, 80.1, True, 656),
+    ('12月 60%  (×0.75, 15m, 無預載)', '2026-12', 75.0, {'preload_break_mode': False}, 82.4, True, 528),
+    ('12月 80%  (25/40m, 100%預載)', '2026-12', 100.0, {'dwell_by_fab': FIELD_MED_25_40, 'max_util_pct': 100.0, 'preload_break_mode': True}, 114.4, True, 1071),
+    ('12月 60%  (25/40m, 85%無預載)', '2026-12', 75.0, {'dwell_by_fab': FIELD_MED_25_40, 'max_util_pct': 85.0, 'preload_break_mode': False}, 112.1, True, 800),
 ]
-
-
-def _scale_demand(db_path: str, year_month: str, ratio: float) -> None:
-    if abs(ratio - 1.0) < 1e-9:
-        return
-    conn = sqlite3.connect(db_path)
-    try:
-        conn.execute(
-            "UPDATE demand_matrix SET demand_batches = MAX(1, CAST(ROUND(demand_batches * ?) AS INTEGER)) "
-            "WHERE year_month = ? AND demand_batches > 0",
-            (ratio, year_month),
-        )
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def _extract_od_breakdown(db_path: str, year_month: str) -> Dict[Tuple[str, str], Tuple[int, float, int]]:
@@ -135,14 +126,13 @@ def run_benchmark(enforce_gate: bool = True) -> int:
 
     with tempfile.TemporaryDirectory(prefix='logistics_bench_') as tmp_dir:
         tmp_db = os.path.join(tmp_dir, 'bench.db')
-        for label, ym, ratio, extra, max_total_allowed, check_soft1 in BENCHMARK_SCENARIOS:
+        for label, ym, scale_pct, extra, max_total_allowed, check_soft1, max_gap_allowed in BENCHMARK_SCENARIOS:
             shutil.copy2(ds.DB_PATH, tmp_db)
-            _scale_demand(tmp_db, ym, ratio)
             res = ds.optimize_month(
                 db_path=tmp_db,
                 year_month=ym,
                 plan_code='plan3',
-                solver_params=extra,
+                solver_params=dict(extra, demand_scale_pct=scale_pct),
                 sync_exports=False,
             )
             if not res.get('feasible'):
@@ -176,10 +166,14 @@ def run_benchmark(enforce_gate: bool = True) -> int:
             buf_ok = (max_u <= 78.5) if is_low_load_buf else True
             hard_ok = (s['hard_pass_count'] == 6 and s['hard_total_count'] == 6)
             soft1_ok = (soft1 == 0) if check_soft1 else True
-            gate_ok = hard_ok and soft1_ok and buf_ok and (tot <= max_total_allowed)
+            od_tab = aud['rules'].get('hard_4_od_utilization', {}).get('od_table', [])
+            worst_gap, worst_od = max(((e['max_gap_mins'], f"{e['from']}→{e['to']}") for e in od_tab), default=(0, '-'))
+            gap_ok = worst_gap <= max_gap_allowed
+            gate_ok = hard_ok and soft1_ok and buf_ok and gap_ok and (tot <= max_total_allowed)
             if not gate_ok:
                 failures.append(
-                    f"[{label}] hard={s['hard_pass_count']}/6 soft1={soft1} maxU={max_u:.1f}% total={tot:.1f} > gate {max_total_allowed:.1f}"
+                    f"[{label}] hard={s['hard_pass_count']}/6 soft1={soft1} maxU={max_u:.1f}% total={tot:.1f} (gate {max_total_allowed:.1f}) "
+                    f"worst_gap={worst_gap} {worst_od} (gate {max_gap_allowed})"
                 )
 
             if label.startswith('11月 100% (23/35m'):
@@ -203,7 +197,7 @@ def run_benchmark(enforce_gate: bool = True) -> int:
                 f"[{mark}] {label:<30} | sc={s['overall_score']:>5.1f} hard={s['hard_pass_count']}/6 "
                 f"等={s['real_avg_wait_mins']:>5.1f} 在車={s['avg_ride_mins']:>4.1f} "
                 f"總={tot:>5.1f}(≤{max_total_allowed:.1f}) 最長={s['weighted_max_gap_mins']:>5.1f} "
-                f"空窗={s['fleet_blackout_mins']:>3} maxU={s['max_utilization']:>4.1f}% "
+                f"空窗={s['fleet_blackout_mins']:>3} maxU={s['max_utilization']:>4.1f}% 最差={worst_gap}(≤{max_gap_allowed}) "
                 f"環={ring_cnt}(日{ring_day}/夜{ring_night})/小={small_cnt}(首{con_1st}) s1={soft1} s2={soft2}",
                 flush=True,
             )

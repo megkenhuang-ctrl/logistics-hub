@@ -90,6 +90,11 @@ GAP_SOFT_CEILING_MINS = 480.0
 GAP_PEAK_FACTOR = 1.35
 W_GAP_EXCESS = 0.015
 W_SOFT2_GOAL = 1.0
+# Stage 2 多起點搜尋：各起點於局部搜尋目標額外加入「各走廊等權」最長班距超標項（0 = 原目標），
+# 再以同一選解準則（原目標 + 斷料懲罰）擇優；原目標起點恆為候選之一，故選解準則不會劣於單起點。
+STAGE2_GAP_PROFILES = (0.0, 0.25, 0.5)
+STAGE2_STARVE_CEILING_MINS = 600.0
+W_STAGE2_STARVE_SELECT = 0.25
 CAR_U_START_OFFSET_MINS = 10
 # 固定工時開銷：午/晚餐前卸貨 15m + 用餐 60m + 終點回廠 15m + 跨班交接 60m = 150m
 # 保留 25m 餘裕供跨車碼頭錯峰微調 -> 可排班往返預算 545m (上限 570m)
@@ -1531,7 +1536,34 @@ def solve_month_schedules(
         if dval > 0:
             outbound_degrees.setdefault(norm_fab(fo), set()).add(norm_fab(fd))
 
-    def _eval_24h_goal_cost(rows_day: List[Dict[str, Any]], rows_night: List[Dict[str, Any]]) -> Tuple[int, float]:
+    stage2_cfg: Dict[str, float] = {'w_gap_unw': 0.0}
+
+    def _starving_ods(rows_all: List[Dict[str, Any]]) -> set:
+        """回傳 24H 最長班距 > STAGE2_STARVE_CEILING_MINS 之有向需求走廊集合（供 Stage 2 單趟搬移鄰域聚焦）。"""
+        phs_map: Dict[Tuple[str, str], List[int]] = {}
+        for r in rows_all:
+            if r['is_break'] == 0 and r['capacity_batches'] > 0:
+                ph = (r['dep_min'] - 455) % 1440
+                for fc, tc, _b in parse_od_pairs(r):
+                    phs_map.setdefault((fc, tc), []).append(ph)
+        out = set()
+        for (o, d), dem_val in dem24_map.items():
+            if dem_val <= 0:
+                continue
+            phs = sorted(phs_map.get((o, d), []))
+            if not phs:
+                out.add((o, d))
+                continue
+            gmax = max([phs[k + 1] - phs[k] for k in range(len(phs) - 1)] + [1440 - phs[-1] + phs[0]])
+            if gmax > STAGE2_STARVE_CEILING_MINS:
+                out.add((o, d))
+        return out
+
+    def _eval_24h_goal_cost(
+        rows_day: List[Dict[str, Any]],
+        rows_night: List[Dict[str, Any]],
+        with_starve: bool = False,
+    ) -> Tuple[Any, ...]:
         combined = rows_day + rows_night
         od_phases: Dict[Tuple[str, str], List[int]] = {}
         all_phases: List[int] = []
@@ -1580,6 +1612,9 @@ def solve_month_schedules(
         tot_lead_weighted = 0.0
         sum_dem = 0.0
         excess_gap_sum = 0.0
+        excess_unw_sum = 0.0
+        starve_unw_sum = 0.0
+        n_od_active = 0
         for (o, d), dem_val in dem24_map.items():
             if dem_val <= 0:
                 continue
@@ -1593,6 +1628,10 @@ def solve_month_schedules(
                 rwait = sum(g * g for g in gs) / 2880.0
             if gmax > GAP_SOFT_CEILING_MINS:
                 excess_gap_sum += dem_val * (gmax - GAP_SOFT_CEILING_MINS)
+                excess_unw_sum += (gmax - GAP_SOFT_CEILING_MINS)
+            if gmax > STAGE2_STARVE_CEILING_MINS:
+                starve_unw_sum += (gmax - STAGE2_STARVE_CEILING_MINS)
+            n_od_active += 1
             rcnt = od_ride_cnt.get((o, d), 0)
             rride = (od_ride_sum.get((o, d), 0.0) / rcnt) if rcnt > 0 else 0.0
             tot_gap_weighted += dem_val * gmax
@@ -1604,6 +1643,11 @@ def solve_month_schedules(
         blackout = max([all_s[k + 1] - all_s[k] for k in range(len(all_s) - 1)] + [1440 - all_s[-1] + all_s[0]]) if all_s else 1440
         # 標準量綱目標函數（單位：分鐘）：總待運(1.0)為主軸 + 最長班距(0.35) + 需求加權偏差 d_od^+(0.02) + 全隊空窗(0.35) + soft2(1.0)
         obj = 1.0 * avg_lead + 0.35 * avg_gap + 0.02 * (excess_gap_sum / sum_dem) + 0.35 * blackout + W_SOFT2_GOAL * soft2_confs
+        n_od_active = max(1, n_od_active)
+        # 多起點搜尋用：各走廊等權（不依需求量加權）之最長班距超標均值，避免低需求冷門走廊於需求加權中被稀釋
+        obj += stage2_cfg['w_gap_unw'] * (excess_unw_sum / n_od_active)
+        if with_starve:
+            return (dock_confs, obj, soft2_confs, starve_unw_sum / n_od_active)
         return (dock_confs, obj, soft2_confs)
 
     init_assigned = {
@@ -1612,157 +1656,194 @@ def solve_month_schedules(
     }
     init_stagger = {sh: dict(stagger_by_shift[sh]) for sh in ('day', 'night')}
 
-    built_shifts = {
-        sh: _optimize_shift_headways(
-            assigned_by_shift[sh], sh, dem24_map, seed=seed, fleet=active_fleet,
-            inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
-            preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh],
-        )
-        for sh in ('day', 'night')
-    }
-    best_eval = _eval_24h_goal_cost(built_shifts['day'], built_shifts['night'])
-
-    def _run_stage2_rounds(max_rounds: int, rescue_fwd: bool = False) -> None:
-        nonlocal best_eval
-        for _rnd in range(max_rounds):
-            improved_rot = False
-            sweep_fleet = active_fleet if (_rnd % 2 == 0) else list(reversed(active_fleet))
-            for sh in ('day', 'night'):
-                if rescue_fwd and best_eval[0] == 0:
-                    return
-                for c_meta in sweep_fleet:
-                    cid = c_meta['car_id']
-                    orig_seq = list(assigned_by_shift[sh][cid])
-                    n_tr = len(orig_seq)
-                    if n_tr <= 1:
-                        continue
-                    orig_stag = stagger_by_shift[sh][cid]
-                    best_local_seq = orig_seq
-                    best_local_stag = orig_stag
-                    best_local_rows = built_shifts[sh]
-                    stag_opts = (False, True) if _can_stagger(sh, cid) else (False,)
-                    cand_sequences = [(orig_seq[rot:] + orig_seq[:rot]) for rot in range(n_tr)]
-                    if best_eval[0] > 0 or best_eval[2] > 0 or n_tr <= 10:
-                        max_span = 5 if rescue_fwd else (n_tr if (best_eval[0] > 0 or n_tr <= 10) else 5)
-                        for ii in range(n_tr):
-                            for jj in range(ii + 1, min(n_tr, ii + max_span)):
-                                if orig_seq[ii] != orig_seq[jj]:
-                                    sw = list(orig_seq)
-                                    sw[ii], sw[jj] = sw[jj], sw[ii]
-                                    cand_sequences.append(sw)
-                    for c_idx_s, cand_seq in enumerate(cand_sequences):
-                        for cand_stag in (stag_opts if c_idx_s < n_tr else (best_local_stag,)):
-                            if not rescue_fwd and c_idx_s == 0 and cand_stag == orig_stag:
-                                continue
-                            assigned_by_shift[sh][cid] = cand_seq
-                            stagger_by_shift[sh][cid] = cand_stag
-                            cand_sh_rows = _optimize_shift_headways(
-                                assigned_by_shift[sh], sh, dem24_map, seed=seed, fleet=active_fleet,
-                                inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
-                                preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh],
-                                allow_multi_reserve=False, quick_borrow_fwd=rescue_fwd,
-                            )
-                            cand_eval = _eval_24h_goal_cost(
-                                cand_sh_rows if sh == 'day' else built_shifts['day'],
-                                cand_sh_rows if sh == 'night' else built_shifts['night'],
-                            )
-                            if cand_eval < best_eval:
-                                best_eval = cand_eval
-                                best_local_seq = cand_seq
-                                best_local_stag = cand_stag
-                                best_local_rows = cand_sh_rows
-                                improved_rot = True
-                                if rescue_fwd and best_eval[0] == 0:
-                                    break
-                        if rescue_fwd and best_eval[0] == 0:
-                            break
-                    assigned_by_shift[sh][cid] = best_local_seq
-                    stagger_by_shift[sh][cid] = best_local_stag
-                    built_shifts[sh] = best_local_rows
-                    if rescue_fwd and best_eval[0] == 0:
-                        return
-            if not improved_rot:
-                break
-
-    def _apply_multi_reserve_rescue() -> None:
-        nonlocal best_eval
-        for sh in ('day', 'night'):
-            rescued_rows = _optimize_shift_headways(
+    def _stage2_search() -> Tuple[Tuple[Any, ...], Dict[str, List[Dict[str, Any]]]]:
+        # 每個起點皆自 Stage 1.5 原始趟次序與錯峰旗標重新出發，互不污染
+        for sh0 in ('day', 'night'):
+            for cid0, seq0 in init_assigned[sh0].items():
+                assigned_by_shift[sh0][cid0] = list(seq0)
+            stagger_by_shift[sh0].clear()
+            stagger_by_shift[sh0].update(init_stagger[sh0])
+        built_shifts = {
+            sh: _optimize_shift_headways(
                 assigned_by_shift[sh], sh, dem24_map, seed=seed, fleet=active_fleet,
                 inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
                 preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh],
-                allow_multi_reserve=True,
             )
-            rescued_eval = _eval_24h_goal_cost(
-                rescued_rows if sh == 'day' else built_shifts['day'],
-                rescued_rows if sh == 'night' else built_shifts['night'],
-            )
-            if rescued_eval < best_eval:
-                best_eval = rescued_eval
-                built_shifts[sh] = rescued_rows
-                if best_eval[0] == 0:
-                    return
+            for sh in ('day', 'night')
+        }
+        best_eval = _eval_24h_goal_cost(built_shifts['day'], built_shifts['night'])
 
-    _run_stage2_rounds(max_rounds=3, rescue_fwd=False)
+        def _run_stage2_rounds(max_rounds: int, rescue_fwd: bool = False) -> None:
+            nonlocal best_eval
+            for _rnd in range(max_rounds):
+                improved_rot = False
+                sweep_fleet = active_fleet if (_rnd % 2 == 0) else list(reversed(active_fleet))
+                for sh in ('day', 'night'):
+                    if rescue_fwd and best_eval[0] == 0:
+                        return
+                    for c_meta in sweep_fleet:
+                        cid = c_meta['car_id']
+                        orig_seq = list(assigned_by_shift[sh][cid])
+                        n_tr = len(orig_seq)
+                        if n_tr <= 1:
+                            continue
+                        orig_stag = stagger_by_shift[sh][cid]
+                        best_local_seq = orig_seq
+                        best_local_stag = orig_stag
+                        best_local_rows = built_shifts[sh]
+                        stag_opts = (False, True) if _can_stagger(sh, cid) else (False,)
+                        cand_sequences = [(orig_seq[rot:] + orig_seq[:rot]) for rot in range(n_tr)]
+                        if best_eval[0] > 0 or best_eval[2] > 0 or n_tr <= 10:
+                            max_span = 5 if rescue_fwd else (n_tr if (best_eval[0] > 0 or n_tr <= 10) else 5)
+                            for ii in range(n_tr):
+                                for jj in range(ii + 1, min(n_tr, ii + max_span)):
+                                    if orig_seq[ii] != orig_seq[jj]:
+                                        sw = list(orig_seq)
+                                        sw[ii], sw[jj] = sw[jj], sw[ii]
+                                        cand_sequences.append(sw)
+                        # 斷料走廊（最長班距 > 600 分）單趟搬移鄰域：每班僅 1 趟之冷門走廊無法靠旋轉／鄰近互換
+                        # 移到對向班次的相對位置（如 17:08 與 23:47 → 班距 1041 分），故將該趟逐一插入其餘序位
+                        starving_ods = _starving_ods(built_shifts['day'] + built_shifts['night']) if stage2_cfg['w_gap_unw'] > 0.0 else set()
+                        if starving_ods and not rescue_fwd and stage2_cfg['w_gap_unw'] > 0.0:
+                            hub_c = ALL_FLEET_BY_ID[cid]['hub']
+                            for ii, tr_i in enumerate(orig_seq):
+                                touch = {hub_c} | {x for x in tr_i[1:3] if isinstance(x, str)}
+                                if not any(o_s in touch and d_s in touch for (o_s, d_s) in starving_ods):
+                                    continue
+                                rest = orig_seq[:ii] + orig_seq[ii + 1:]
+                                for jj in range(n_tr):
+                                    if jj == ii:
+                                        continue
+                                    mv = list(rest)
+                                    mv.insert(jj, tr_i)
+                                    if mv != orig_seq:
+                                        cand_sequences.append(mv)
+                        for c_idx_s, cand_seq in enumerate(cand_sequences):
+                            for cand_stag in (stag_opts if c_idx_s < n_tr else (best_local_stag,)):
+                                if not rescue_fwd and c_idx_s == 0 and cand_stag == orig_stag:
+                                    continue
+                                assigned_by_shift[sh][cid] = cand_seq
+                                stagger_by_shift[sh][cid] = cand_stag
+                                cand_sh_rows = _optimize_shift_headways(
+                                    assigned_by_shift[sh], sh, dem24_map, seed=seed, fleet=active_fleet,
+                                    inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
+                                    preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh],
+                                    allow_multi_reserve=False, quick_borrow_fwd=rescue_fwd,
+                                )
+                                cand_eval = _eval_24h_goal_cost(
+                                    cand_sh_rows if sh == 'day' else built_shifts['day'],
+                                    cand_sh_rows if sh == 'night' else built_shifts['night'],
+                                )
+                                if cand_eval < best_eval:
+                                    best_eval = cand_eval
+                                    best_local_seq = cand_seq
+                                    best_local_stag = cand_stag
+                                    best_local_rows = cand_sh_rows
+                                    improved_rot = True
+                                    if rescue_fwd and best_eval[0] == 0:
+                                        break
+                            if rescue_fwd and best_eval[0] == 0:
+                                break
+                        assigned_by_shift[sh][cid] = best_local_seq
+                        stagger_by_shift[sh][cid] = best_local_stag
+                        built_shifts[sh] = best_local_rows
+                        if rescue_fwd and best_eval[0] == 0:
+                            return
+                if not improved_rot:
+                    break
 
-    # 若主搜尋後仍殘餘泊位衝突，依序以多階梯 reserve 與從初始序重啟 quick_borrow_fwd 座標搜尋補救（不拖慢主迴圈）
-    if best_eval[0] > 0:
-        _apply_multi_reserve_rescue()
-        if best_eval[0] > 0:
-            saved_eval = best_eval
-            saved_shifts = {sh: list(rows) for sh, rows in built_shifts.items()}
+        def _apply_multi_reserve_rescue() -> None:
+            nonlocal best_eval
             for sh in ('day', 'night'):
-                for cid, seq in init_assigned[sh].items():
-                    assigned_by_shift[sh][cid] = list(seq)
-                stagger_by_shift[sh].update(init_stagger[sh])
-                built_shifts[sh] = _optimize_shift_headways(
+                rescued_rows = _optimize_shift_headways(
                     assigned_by_shift[sh], sh, dem24_map, seed=seed, fleet=active_fleet,
                     inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
                     preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh],
-                    allow_multi_reserve=False, quick_borrow_fwd=True,
+                    allow_multi_reserve=True,
                 )
-            best_eval = _eval_24h_goal_cost(built_shifts['day'], built_shifts['night'])
+                rescued_eval = _eval_24h_goal_cost(
+                    rescued_rows if sh == 'day' else built_shifts['day'],
+                    rescued_rows if sh == 'night' else built_shifts['night'],
+                )
+                if rescued_eval < best_eval:
+                    best_eval = rescued_eval
+                    built_shifts[sh] = rescued_rows
+                    if best_eval[0] == 0:
+                        return
+
+        _run_stage2_rounds(max_rounds=3, rescue_fwd=False)
+
+        # 若主搜尋後仍殘餘泊位衝突，依序以多階梯 reserve 與從初始序重啟 quick_borrow_fwd 座標搜尋補救（不拖慢主迴圈）
+        if best_eval[0] > 0:
+            _apply_multi_reserve_rescue()
             if best_eval[0] > 0:
-                _run_stage2_rounds(max_rounds=2, rescue_fwd=True)
-            if best_eval[0] > 0:
-                _apply_multi_reserve_rescue()
-            if best_eval[0] > 0:
-                for sh_r in ('day', 'night'):
-                    sh_confs = _find_dock_conflicts({
-                        c_meta['car_id']: [r for r in built_shifts[sh_r] if r['car_id'] == c_meta['car_id']]
-                        for c_meta in active_fleet
-                    })
-                    if not sh_confs:
-                        continue
-                    conf_cids = {c for _, cb, _, ca, _, _ in sh_confs for c in (cb, ca)}
-                    for c_meta in active_fleet:
-                        cid_r = c_meta['car_id']
-                        if cid_r not in conf_cids:
+                saved_eval = best_eval
+                saved_shifts = {sh: list(rows) for sh, rows in built_shifts.items()}
+                for sh in ('day', 'night'):
+                    for cid, seq in init_assigned[sh].items():
+                        assigned_by_shift[sh][cid] = list(seq)
+                    stagger_by_shift[sh].update(init_stagger[sh])
+                    built_shifts[sh] = _optimize_shift_headways(
+                        assigned_by_shift[sh], sh, dem24_map, seed=seed, fleet=active_fleet,
+                        inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
+                        preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh],
+                        allow_multi_reserve=False, quick_borrow_fwd=True,
+                    )
+                best_eval = _eval_24h_goal_cost(built_shifts['day'], built_shifts['night'])
+                if best_eval[0] > 0:
+                    _run_stage2_rounds(max_rounds=2, rescue_fwd=True)
+                if best_eval[0] > 0:
+                    _apply_multi_reserve_rescue()
+                if best_eval[0] > 0:
+                    for sh_r in ('day', 'night'):
+                        sh_confs = _find_dock_conflicts({
+                            c_meta['car_id']: [r for r in built_shifts[sh_r] if r['car_id'] == c_meta['car_id']]
+                            for c_meta in active_fleet
+                        })
+                        if not sh_confs:
                             continue
-                        orig_sq = list(assigned_by_shift[sh_r][cid_r])
-                        for rot_r in range(1, len(orig_sq)):
-                            assigned_by_shift[sh_r][cid_r] = orig_sq[rot_r:] + orig_sq[:rot_r]
-                            mr_rows = _optimize_shift_headways(
-                                assigned_by_shift[sh_r], sh_r, dem24_map, seed=seed, fleet=active_fleet,
-                                inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
-                                preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh_r],
-                                allow_multi_reserve=True, quick_borrow_fwd=True,
-                            )
-                            mr_eval = _eval_24h_goal_cost(
-                                mr_rows if sh_r == 'day' else built_shifts['day'],
-                                mr_rows if sh_r == 'night' else built_shifts['night'],
-                            )
-                            if mr_eval < best_eval:
-                                best_eval = mr_eval
-                                built_shifts[sh_r] = mr_rows
-                                if best_eval[0] == 0:
-                                    break
-                        if best_eval[0] == 0:
-                            break
-                        assigned_by_shift[sh_r][cid_r] = orig_sq
-            if saved_eval < best_eval:
-                built_shifts = saved_shifts
-                best_eval = saved_eval
+                        conf_cids = {c for _, cb, _, ca, _, _ in sh_confs for c in (cb, ca)}
+                        for c_meta in active_fleet:
+                            cid_r = c_meta['car_id']
+                            if cid_r not in conf_cids:
+                                continue
+                            orig_sq = list(assigned_by_shift[sh_r][cid_r])
+                            for rot_r in range(1, len(orig_sq)):
+                                assigned_by_shift[sh_r][cid_r] = orig_sq[rot_r:] + orig_sq[:rot_r]
+                                mr_rows = _optimize_shift_headways(
+                                    assigned_by_shift[sh_r], sh_r, dem24_map, seed=seed, fleet=active_fleet,
+                                    inner_dwell_mode=inner_dwell_mode, dwell_by_fab=dwell_by_fab,
+                                    preload_break_mode=preload_break_mode, stagger_flags=stagger_by_shift[sh_r],
+                                    allow_multi_reserve=True, quick_borrow_fwd=True,
+                                )
+                                mr_eval = _eval_24h_goal_cost(
+                                    mr_rows if sh_r == 'day' else built_shifts['day'],
+                                    mr_rows if sh_r == 'night' else built_shifts['night'],
+                                )
+                                if mr_eval < best_eval:
+                                    best_eval = mr_eval
+                                    built_shifts[sh_r] = mr_rows
+                                    if best_eval[0] == 0:
+                                        break
+                            if best_eval[0] == 0:
+                                break
+                            assigned_by_shift[sh_r][cid_r] = orig_sq
+                if saved_eval < best_eval:
+                    built_shifts = saved_shifts
+                    best_eval = saved_eval
+
+        return best_eval, built_shifts
+
+    stage2_candidates = []
+    for w_prof in STAGE2_GAP_PROFILES:
+        stage2_cfg['w_gap_unw'] = w_prof
+        _ev_search, cand_shifts = _stage2_search()
+        stage2_cfg['w_gap_unw'] = 0.0
+        sel = _eval_24h_goal_cost(cand_shifts['day'], cand_shifts['night'], with_starve=True)
+        # 選解準則：泊位衝突數優先，其次為原目標函數 + 斷料（最長班距 > 600 分）等權均值懲罰
+        sel_key = (sel[0], sel[1] + W_STAGE2_STARVE_SELECT * sel[3])
+        stage2_candidates.append((sel_key, len(stage2_candidates), cand_shifts))
+    built_shifts = min(stage2_candidates, key=lambda x: (x[0], x[1]))[2]
 
     all_rows: List[Dict[str, Any]] = built_shifts['day'] + built_shifts['night']
 
